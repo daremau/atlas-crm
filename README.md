@@ -24,19 +24,19 @@ None of these exist yet. They are the goals the build is working towards (see [t
 
 Versions that are installed today come from [PROGRESS.md D-012](PROGRESS.md) and the lockfile. Everything else is planned and will be pinned in the issue that introduces it (versions are re-verified then).
 
-| Area                    | Technology                                                            | Status                     |
-| ----------------------- | --------------------------------------------------------------------- | -------------------------- |
-| Language                | TypeScript 6.0.x (`~6.0.3`)                                           | installed                  |
-| Monorepo                | pnpm 10.32.1 workspaces + Turborepo 2.11.x (`^2.11.6`)                | installed                  |
-| Runtime                 | Node.js 24                                                            | required                   |
-| Lint / format           | ESLint 10.11.x, typescript-eslint 8.71.0, Prettier 3.9.x              | installed                  |
-| Web                     | Next.js 16.3.8, React 19.3.0, Tailwind CSS 4.3.3, shadcn/ui (Base UI) | installed                  |
-| API                     | NestJS 12.1.2 (ESM, built with the Nest CLI)                          | installed                  |
-| Validation              | Zod 4.6.x, shared via `packages/contracts`                            | planned                    |
-| Unit tests              | Vitest 5.0.x                                                          | planned (CRM-006)          |
-| Database, Auth, Storage | Supabase (Postgres with RLS)                                          | planned (CRM-004, CRM-007) |
-| Queue                   | Redis + BullMQ                                                        | planned (CRM-004, CRM-036) |
-| Observability           | OpenTelemetry, Pino                                                   | planned (CRM-010, CRM-063) |
+| Area                    | Technology                                                            | Status                                          |
+| ----------------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
+| Language                | TypeScript 6.0.x (`~6.0.3`)                                           | installed                                       |
+| Monorepo                | pnpm 10.32.1 workspaces + Turborepo 2.11.x (`^2.11.6`)                | installed                                       |
+| Runtime                 | Node.js 24                                                            | required                                        |
+| Lint / format           | ESLint 10.11.x, typescript-eslint 8.71.0, Prettier 3.9.x              | installed                                       |
+| Web                     | Next.js 16.3.8, React 19.3.0, Tailwind CSS 4.3.3, shadcn/ui (Base UI) | installed                                       |
+| API                     | NestJS 12.1.2 (ESM, built with the Nest CLI)                          | installed                                       |
+| Validation              | Zod 4.6.x, shared via `packages/contracts`                            | planned                                         |
+| Unit tests              | Vitest 5.0.x                                                          | planned (CRM-006)                               |
+| Database, Auth, Storage | Supabase (Postgres with RLS), local via Supabase CLI 2.119            | local stack (CRM-004); schema planned (CRM-007) |
+| Queue                   | Redis 8.4 (local via Compose) + BullMQ                                | Redis local (CRM-004); BullMQ planned (CRM-036) |
+| Observability           | OpenTelemetry, Pino                                                   | planned (CRM-010, CRM-063)                      |
 
 ## Architecture
 
@@ -76,10 +76,12 @@ packages/
   typescript-config/    Shared tsconfig bases (@atlas/typescript-config)
 docs/
   implementation-plan.md  The full specification
+supabase/               Local Supabase config (config.toml); migrations arrive in CRM-007
+docker-compose.yml      Local Redis
 AGENTS.md  CONTRIBUTING.md  PROGRESS.md  README.md
 ```
 
-Planned (see [AGENTS.md §4](AGENTS.md)): more `packages/*`, `supabase/`, `infrastructure/`, and more `docs/`.
+Planned (see [AGENTS.md §4](AGENTS.md)): more `packages/*`, `infrastructure/`, and more `docs/`.
 
 ## Getting started
 
@@ -87,7 +89,7 @@ Prerequisites:
 
 - Node.js 24 (see `.nvmrc`; `nvm use` works).
 - pnpm 10 via corepack: `corepack enable`. The exact version is pinned by `packageManager` in `package.json`.
-- Docker, for the local Supabase and Redis stack. Nothing needs it yet; it is required from CRM-004 onward.
+- Docker, for the local Supabase and Redis stack (`pnpm infra:start`). The Supabase CLI is a devDependency, so no global install is needed.
 
 Commands that work today:
 
@@ -110,7 +112,27 @@ WEB_PORT=3100 API_PORT=4100 pnpm dev
 
 Check the API with `curl localhost:4000/health/live`, which returns `{"status":"ok"}`. (This endpoint is intentionally outside the `/api/v1` prefix.) Typed environment configuration replaces these variables in CRM-005.
 
-More commands arrive with later issues: `pnpm infra:start` / `infra:stop` (CRM-004), `pnpm db:*` (CRM-007), `pnpm test` (CRM-006). The full table with status is in [AGENTS.md §5](AGENTS.md).
+### Local infrastructure
+
+```bash
+pnpm infra:start    # Redis (Docker Compose) + local Supabase (Supabase CLI)
+pnpm infra:status   # container status and Supabase URLs/keys
+pnpm infra:stop     # stop both; data is kept
+```
+
+The first `pnpm infra:start` pulls several Docker images and takes several minutes. Both `infra:start` and `infra:stop` are safe to run repeatedly. Data lives in Docker volumes and survives `infra:stop`. To wipe it, use `pnpm exec supabase stop --no-backup` for Supabase and `docker compose down -v` for Redis.
+
+| Service                | URL / port               | Purpose                                       |
+| ---------------------- | ------------------------ | --------------------------------------------- |
+| Supabase API (gateway) | `http://127.0.0.1:54321` | PostgREST (`/rest/v1`), Auth, Storage         |
+| Postgres               | `127.0.0.1:54322`        | Application database                          |
+| Supabase Studio        | `http://127.0.0.1:54323` | Database and Auth admin UI                    |
+| Mail inbox (Mailpit)   | `http://127.0.0.1:54324` | Captures emails sent by local Auth            |
+| Redis 8.4              | `127.0.0.1:6379`         | Queues and rate limits (BullMQ, from CRM-036) |
+
+Supabase realtime, edge runtime and analytics are disabled in `supabase/config.toml` (see D-014 in [PROGRESS.md](PROGRESS.md)). Redis has no password and listens on localhost only; set `REDIS_PORT` to change its host port. Run `pnpm infra:status` to see the local API keys; they are local-only and must never be committed.
+
+More commands arrive with later issues: `pnpm db:*` (CRM-007), `pnpm test` (CRM-006). The full table with status is in [AGENTS.md §5](AGENTS.md).
 
 ## Documentation
 

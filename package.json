@@ -12,10 +12,14 @@
     "typecheck": "turbo run typecheck",
     "dev": "turbo run dev",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "infra:start": "docker compose up -d --wait redis && supabase start",
+    "infra:stop": "supabase stop && docker compose down",
+    "infra:status": "docker compose ps; supabase status"
   },
   "devDependencies": {
     "prettier": "^3.9.9",
+    "supabase": "^2.119.0",
     "turbo": "^2.11.6",
     "typescript": "~6.0.3"
   }
