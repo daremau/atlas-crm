@@ -28,7 +28,22 @@ Non-goals (do not build): email inbox, calendar sync, SMS/WhatsApp, invoicing, c
 
 ---
 
-## 2. Working loop
+## 2. Roles and working loop
+
+Work is tracked as GitHub issues in `daremau/atlas-crm`, where issue **#N is CRM-N** (for example #24 is CRM-024). Issues belong to milestones M0–M4 and carry `area:*` labels. `needs-human` marks external blockers.
+
+There are two roles:
+
+- **Supervisor**: picks the next issue and posts a detailed **implementation plan** as an issue comment. The plan lists files, schema, endpoints, tests and verification commands. The supervisor then hands the issue to a coder, reviews the PR against the plan and AGENTS.md, requests fixes or fixes small things itself, and squash-merges.
+- **Coder**: implements **one issue** from the supervisor's plan:
+  1. `git checkout main && git pull`, then `git checkout -b crm-NNN-short-slug`.
+  2. Implement the plan. If the plan is wrong, impossible, or needs a significant deviation, make the smallest sensible choice, keep going, and list it under **Deviations** in the PR. Never silently skip a plan item.
+  3. Run the verification commands from the plan, at minimum §5's minimum set, and fix failures.
+  4. Update docs and `PROGRESS.md`: tick the issue, update the Next line, and add any decisions.
+  5. Commit (§12), push the branch, and open a PR with `gh pr create`. The body has: `Closes #N`, a summary, a verification section with the commands run and their results, and Deviations / Open questions.
+  6. **Do not merge.** Report the PR URL plus anything unverified.
+
+The general loop below applies to whoever is implementing:
 
 ```text
 1. Read AGENTS.md and PROGRESS.md.
@@ -36,15 +51,17 @@ Non-goals (do not build): email inbox, calendar sync, SMS/WhatsApp, invoicing, c
    If PROGRESS.md disagrees with the repo, trust the repo and fix PROGRESS.md.
 3. Take the issue under "Next" in PROGRESS.md (normally the lowest-numbered
    unchecked, unblocked issue). Move it to "In Progress".
-4. Read its spec in docs/implementation-plan.md §52, the sections it touches,
-   and §6 "Plan adjustments" in this file.
+4. Read the GitHub issue (`gh issue view N --comments`), including the
+   supervisor's implementation plan. Read its spec in
+   docs/implementation-plan.md §52, the sections it touches, and §6
+   "Plan adjustments" in this file.
 5. Implement the smallest coherent change that satisfies the issue.
 6. Verify: relevant tests, then lint, typecheck, build (see §5).
 7. Update affected docs (README, docs/*, .env.example, this file if a
    command or convention changed).
 8. Update PROGRESS.md: check the issue off, set the next one, and record any
    decisions or known issues.
-9. Commit (see §11).
+9. Commit (see §12), push the branch, open a PR.
 10. Continue to the next issue without asking.
 ```
 
@@ -245,7 +262,8 @@ Rules:
 - Prefer one issue per commit. Split large issues into a few coherent commits, each of which passes verification.
 - The `PROGRESS.md` update goes in the same commit that completes the issue.
 - Never commit `.env*` files (except `.env.example`), keys, tokens, or generated secrets. Check `git diff --staged` before committing.
-- Work on `main` locally until a remote and PR workflow exist. Then use short-lived branches named `crm-024-stage-move`.
+- All work happens on short-lived branches named like `crm-024-stage-move` and lands on `main` through a PR that `Closes #N`. The supervisor squash-merges. Never push directly to `main`, except supervisor-only edits to docs and process files.
+- End commit messages with a `Co-Authored-By:` trailer for the AI model that wrote the change, if any.
 
 ---
 

@@ -184,3 +184,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 ## Session Log
 
 - 2026-10-01: Repository initialized (`git init`, no commits). Added `docs/implementation-plan.md` (original spec, verbatim), `AGENTS.md`, `PROGRESS.md`, and `CLAUDE.md` (imports AGENTS.md). No application code yet.
+- 2026-10-01: Created private GitHub repo `daremau/atlas-crm`; created milestones M0–M4, `area:*` labels and issues #1–#110 (#N == CRM-N). Adopted supervisor (plans + review + merge) / coder subagent (implements via PR) workflow (AGENTS.md §2).
