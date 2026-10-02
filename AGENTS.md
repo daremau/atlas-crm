@@ -132,25 +132,26 @@ Inside a NestJS domain module: **controller** (HTTP only) → **service** (appli
 
 ## 5. Commands
 
-Target root commands, from plan §59. Each one becomes real in the issue noted. Until then it does not exist; don't fake it with a no-op script. **Status** reflects the root `package.json` scripts as of CRM-004: ✅ available means it exists and works; ⏳ planned means it does not exist yet. Update the Status column in the issue that introduces a command.
+Target root commands, from plan §59. Each one becomes real in the issue noted. Until then it does not exist; don't fake it with a no-op script. **Status** reflects the root `package.json` scripts as of CRM-005: ✅ available means it exists and works; ⏳ planned means it does not exist yet. Update the Status column in the issue that introduces a command.
 
-| Command                             | Purpose                                 | Introduced                        | Status       |
-| ----------------------------------- | --------------------------------------- | --------------------------------- | ------------ |
-| `pnpm install`                      | Install workspace                       | CRM-001                           | ✅ available |
-| `pnpm dev`                          | Run web + api + worker                  | CRM-003                           | ✅ available |
-| `pnpm build`                        | Build everything (Turborepo)            | CRM-001                           | ✅ available |
-| `pnpm lint`                         | ESLint                                  | CRM-001                           | ✅ available |
-| `pnpm format` / `pnpm format:check` | Prettier write / check                  | CRM-001                           | ✅ available |
-| `pnpm typecheck`                    | `tsc --noEmit` everywhere               | CRM-001                           | ✅ available |
-| `pnpm test` / `test:unit`           | Vitest unit tests                       | CRM-006                           | ⏳ planned   |
-| `pnpm test:integration`             | Against local Supabase + Redis          | CRM-015                           | ⏳ planned   |
-| `pnpm test:e2e`                     | Playwright                              | CRM-073 (smoke earlier if useful) | ⏳ planned   |
-| `pnpm infra:start` / `infra:stop`   | Supabase local + Redis (Docker Compose) | CRM-004                           | ✅ available |
-| `pnpm db:start` / `db:stop`         | Supabase local only                     | CRM-007                           | ⏳ planned   |
-| `pnpm db:reset`                     | Recreate DB from migrations + seed      | CRM-007                           | ⏳ planned   |
-| `pnpm db:migrate`                   | Apply pending migrations                | CRM-007                           | ⏳ planned   |
-| `pnpm db:types`                     | Regenerate `packages/database-types`    | CRM-007                           | ⏳ planned   |
-| `pnpm seed`                         | Deterministic demo seed                 | CRM-087 (basic seed in CRM-007)   | ⏳ planned   |
+| Command                             | Purpose                                        | Introduced                        | Status       |
+| ----------------------------------- | ---------------------------------------------- | --------------------------------- | ------------ |
+| `pnpm install`                      | Install workspace                              | CRM-001                           | ✅ available |
+| `pnpm dev`                          | Run web + api + worker                         | CRM-003                           | ✅ available |
+| `pnpm build`                        | Build everything (Turborepo)                   | CRM-001                           | ✅ available |
+| `pnpm lint`                         | ESLint                                         | CRM-001                           | ✅ available |
+| `pnpm format` / `pnpm format:check` | Prettier write / check                         | CRM-001                           | ✅ available |
+| `pnpm typecheck`                    | `tsc --noEmit` everywhere                      | CRM-001                           | ✅ available |
+| `pnpm test` / `test:unit`           | Vitest unit tests                              | CRM-005                           | ✅ available |
+| `pnpm test:integration`             | Against local Supabase + Redis                 | CRM-015                           | ⏳ planned   |
+| `pnpm test:e2e`                     | Playwright                                     | CRM-073 (smoke earlier if useful) | ⏳ planned   |
+| `pnpm infra:start` / `infra:stop`   | Supabase local + Redis (Docker Compose)        | CRM-004                           | ✅ available |
+| `pnpm env:local`                    | Write per-app `.env` files from local Supabase | CRM-005                           | ✅ available |
+| `pnpm db:start` / `db:stop`         | Supabase local only                            | CRM-007                           | ⏳ planned   |
+| `pnpm db:reset`                     | Recreate DB from migrations + seed             | CRM-007                           | ⏳ planned   |
+| `pnpm db:migrate`                   | Apply pending migrations                       | CRM-007                           | ⏳ planned   |
+| `pnpm db:types`                     | Regenerate `packages/database-types`           | CRM-007                           | ⏳ planned   |
+| `pnpm seed`                         | Deterministic demo seed                        | CRM-087 (basic seed in CRM-007)   | ⏳ planned   |
 
 Minimum verification before every commit: `pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build`. Add `pnpm test:integration` for any change touching migrations, RLS, RPC functions, repositories, guards, or the worker.
 

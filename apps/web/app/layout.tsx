@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+// Side-effect import: validates NEXT_PUBLIC_* at build/start so a missing variable fails fast.
+import "@/lib/env";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
