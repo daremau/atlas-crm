@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export default function Home() {
   return (
@@ -8,9 +9,9 @@ export default function Home() {
       <p className="max-w-md text-lg text-muted-foreground">
         A multi-tenant CRM for small sales teams: contacts, companies, deals and tasks in one place.
       </p>
-      <Button size="lg" nativeButton={false} render={<Link href="/sign-in" />}>
+      <Link href="/sign-in" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}>
         Sign in
-      </Button>
+      </Link>
     </main>
   );
 }
