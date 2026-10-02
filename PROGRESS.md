@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-001 Repository bootstrap
+CRM-002 Documentation foundation
 
 ---
 
@@ -25,7 +25,7 @@ CRM-001 Repository bootstrap
 
 ### M0 — Foundation
 
-- [ ] CRM-001 Repository bootstrap: pnpm workspace, Turborepo, `.nvmrc`/`engines`, strict TS, ESLint, Prettier, `.editorconfig`, `.gitignore`, version verification (see D-007)
+- [x] CRM-001 Repository bootstrap: pnpm workspace, Turborepo, `.nvmrc`/`engines`, strict TS, ESLint, Prettier, `.editorconfig`, `.gitignore`, version verification (see D-007)
 - [ ] CRM-002 Documentation foundation: README.md, CONTRIBUTING.md (AGENTS.md and PROGRESS.md already exist; refresh their command tables once real)
 - [ ] CRM-003 Scaffold apps/web, apps/api, apps/worker; each runs independently; `GET /health/live`
 - [ ] CRM-004 Local infrastructure: Supabase CLI (devDependency), Redis via Docker Compose, `pnpm infra:start/stop`
@@ -136,7 +136,7 @@ CRM-001 Repository bootstrap
 - [ ] CRM-100 Final CI
 - [ ] CRM-101 Production Dockerfile API
 - [ ] CRM-102 Production Dockerfile Worker
-- [ ] CRM-103 Deployment configuration *(likely needs human: cloud credentials)*
+- [ ] CRM-103 Deployment configuration _(likely needs human: cloud credentials)_
 - [ ] CRM-104 Database migration deployment
 - [ ] CRM-105 Production smoke test
 
@@ -165,13 +165,21 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-009 Service-role usage is confined.** It is allowed in `apps/worker`. In `apps/api` it is allowed only for modules listed here (none yet). Every service-role query filters by an explicit, trusted `organization_id`.
 - **D-010 Tenant-consistent composite FKs.** Parents expose `unique (organization_id, id)`. Children reference them with `(organization_id, <fk>)`, so cross-tenant references are impossible at the schema level.
 - **D-011 Money as decimal strings in API contracts.** The DB uses `numeric(14,2)` + `currency char(3)`. There is no JS float arithmetic on money.
+- **D-012 Verified tool versions (CRM-001, checked against the npm registry 2026-10-01).**
+
+  | Package      | Version | Note                                                                                                                                                                                                         |
+  | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | typescript   | ~6.0.3  | TS 7.0.2 is the latest, but `typescript-eslint@8.71` peer-requires `<6.1.0` and `@nestjs/cli@12` uses `~6.0.2`. Stay on 6.0.x until typescript-eslint supports 7. Do not install TS 7.                       |
+  | turbo        | ^2.11   | Installed 2.11.6.                                                                                                                                                                                            |
+  | eslint       | ^10.11  | Installed 10.11.0. `@eslint/js` 10.0.1, `typescript-eslint` 8.71.0, `eslint-config-prettier` 10.1.8 and `@eslint-community/eslint-plugin-eslint-comments` 4.8.1 all work with it.                            |
+  | prettier     | ^3.9    | Installed 3.9.9.                                                                                                                                                                                             |
+  | Later issues |         | next 16.3.8, react 19.3.0, @nestjs/core 12.1.x (12.1.2 exists), tailwindcss 4.3.3, vitest 5.0.x, zod 4.6.x. Recorded only; install in the issue that needs them and re-verify with `pnpm view` at that time. |
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - Non-member access to an org route: respond `404` (hides existence) or `403`? Decide in CRM-011/014.
 - Zod → OpenAPI generation approach (e.g. `nestjs-zod` vs. `zod-openapi`): decide in CRM-010 or CRM-016.
 - JWT verification method: JWKS with `jose` vs. `supabase.auth.getClaims()`. Decide in CRM-010 based on the local Supabase signing-key setup.
-- Does a "NestJS 12" release exist? Check in CRM-001 (D-007).
 
 ## Known Issues
 
@@ -185,3 +193,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 
 - 2026-10-01: Repository initialized (`git init`, no commits). Added `docs/implementation-plan.md` (original spec, verbatim), `AGENTS.md`, `PROGRESS.md`, and `CLAUDE.md` (imports AGENTS.md). No application code yet.
 - 2026-10-01: Created private GitHub repo `daremau/atlas-crm`; created milestones M0–M4, `area:*` labels and issues #1–#110 (#N == CRM-N). Adopted supervisor (plans + review + merge) / coder subagent (implements via PR) workflow (AGENTS.md §2).
+- 2026-10-01: CRM-001 implemented on branch `crm-001-repo-bootstrap`: pnpm workspace, Turborepo, Node 24 pin, `@atlas/typescript-config`, `@atlas/eslint-config`, placeholder `@atlas/contracts`, Prettier/EditorConfig/gitignore. Versions recorded as D-012. Deviation from plan: `library.json` sets `outDir`/`rootDir` via `${configDir}` because plain relative paths resolve against the shared config package, not the consuming package.

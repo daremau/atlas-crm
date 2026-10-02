@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+dist
+.next
+.turbo
+coverage
+supabase/.temp
+packages/database-types/src/**
+docs/implementation-plan.md
