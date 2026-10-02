@@ -1,3 +1,10 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Optional native build scripts we deliberately do not run: esbuild and unrs-resolver ship
+# prebuilt binaries as optional dependencies; sharp is only used by next/image optimisation.
+ignoredBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver
