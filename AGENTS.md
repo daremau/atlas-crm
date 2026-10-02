@@ -132,12 +132,12 @@ Inside a NestJS domain module: **controller** (HTTP only) → **service** (appli
 
 ## 5. Commands
 
-Target root commands, from plan §59. Each one becomes real in the issue noted. Until then it does not exist; don't fake it with a no-op script. **Status** reflects the root `package.json` scripts as of CRM-002: ✅ available means it exists and works; ⏳ planned means it does not exist yet. (`pnpm dev` is defined as `turbo run dev`, but there are no apps yet, so it runs zero tasks; it is marked planned until CRM-003.) Update the Status column in the issue that introduces a command.
+Target root commands, from plan §59. Each one becomes real in the issue noted. Until then it does not exist; don't fake it with a no-op script. **Status** reflects the root `package.json` scripts as of CRM-003: ✅ available means it exists and works; ⏳ planned means it does not exist yet. Update the Status column in the issue that introduces a command.
 
 | Command                             | Purpose                                 | Introduced                        | Status       |
 | ----------------------------------- | --------------------------------------- | --------------------------------- | ------------ |
 | `pnpm install`                      | Install workspace                       | CRM-001                           | ✅ available |
-| `pnpm dev`                          | Run web + api + worker                  | CRM-003                           | ⏳ planned   |
+| `pnpm dev`                          | Run web + api + worker                  | CRM-003                           | ✅ available |
 | `pnpm build`                        | Build everything (Turborepo)            | CRM-001                           | ✅ available |
 | `pnpm lint`                         | ESLint                                  | CRM-001                           | ✅ available |
 | `pnpm format` / `pnpm format:check` | Prettier write / check                  | CRM-001                           | ✅ available |

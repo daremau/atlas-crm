@@ -4,7 +4,7 @@ Atlas CRM is a multi-tenant B2B CRM for small sales teams: organizations, member
 
 It is a software-engineering portfolio project. The CRM is the vehicle; the real product is the engineering story behind it (tenant isolation, atomic transactions, concurrency control, async processing, observability, layered tests).
 
-> 🚧 **Under active development.** See [PROGRESS.md](PROGRESS.md) and the [milestones](https://github.com/daremau/atlas-crm/milestones). Only the monorepo tooling exists today; none of the application features below are built yet.
+> 🚧 **Under active development.** See [PROGRESS.md](PROGRESS.md) and the [milestones](https://github.com/daremau/atlas-crm/milestones). The monorepo tooling and the three application shells (web, API, worker) exist; none of the application features below are built yet.
 
 ## Engineering highlights (planned)
 
@@ -24,19 +24,19 @@ None of these exist yet. They are the goals the build is working towards (see [t
 
 Versions that are installed today come from [PROGRESS.md D-012](PROGRESS.md) and the lockfile. Everything else is planned and will be pinned in the issue that introduces it (versions are re-verified then).
 
-| Area                    | Technology                                               | Status                     |
-| ----------------------- | -------------------------------------------------------- | -------------------------- |
-| Language                | TypeScript 6.0.x (`~6.0.3`)                              | installed                  |
-| Monorepo                | pnpm 10.32.1 workspaces + Turborepo 2.11.x (`^2.11.6`)   | installed                  |
-| Runtime                 | Node.js 24                                               | required                   |
-| Lint / format           | ESLint 10.11.x, typescript-eslint 8.71.0, Prettier 3.9.x | installed                  |
-| Web                     | Next.js 16.3.x, React 19.x, Tailwind CSS 4.3.x           | planned (CRM-003)          |
-| API                     | NestJS 12.1.x                                            | planned (CRM-003)          |
-| Validation              | Zod 4.6.x, shared via `packages/contracts`               | planned                    |
-| Unit tests              | Vitest 5.0.x                                             | planned (CRM-006)          |
-| Database, Auth, Storage | Supabase (Postgres with RLS)                             | planned (CRM-004, CRM-007) |
-| Queue                   | Redis + BullMQ                                           | planned (CRM-004, CRM-036) |
-| Observability           | OpenTelemetry, Pino                                      | planned (CRM-010, CRM-063) |
+| Area                    | Technology                                                            | Status                     |
+| ----------------------- | --------------------------------------------------------------------- | -------------------------- |
+| Language                | TypeScript 6.0.x (`~6.0.3`)                                           | installed                  |
+| Monorepo                | pnpm 10.32.1 workspaces + Turborepo 2.11.x (`^2.11.6`)                | installed                  |
+| Runtime                 | Node.js 24                                                            | required                   |
+| Lint / format           | ESLint 10.11.x, typescript-eslint 8.71.0, Prettier 3.9.x              | installed                  |
+| Web                     | Next.js 16.3.8, React 19.3.0, Tailwind CSS 4.3.3, shadcn/ui (Base UI) | installed                  |
+| API                     | NestJS 12.1.2 (ESM, built with the Nest CLI)                          | installed                  |
+| Validation              | Zod 4.6.x, shared via `packages/contracts`                            | planned                    |
+| Unit tests              | Vitest 5.0.x                                                          | planned (CRM-006)          |
+| Database, Auth, Storage | Supabase (Postgres with RLS)                                          | planned (CRM-004, CRM-007) |
+| Queue                   | Redis + BullMQ                                                        | planned (CRM-004, CRM-036) |
+| Observability           | OpenTelemetry, Pino                                                   | planned (CRM-010, CRM-063) |
 
 ## Architecture
 
@@ -66,6 +66,10 @@ It is a modular monolith: one API process, one worker process, with clear module
 Present today:
 
 ```text
+apps/
+  web/                  Next.js app (@atlas/web), port 3000
+  api/                  NestJS app (@atlas/api), port 4000
+  worker/               Background worker (@atlas/worker)
 packages/
   contracts/            Placeholder for shared Zod schemas and types (@atlas/contracts)
   eslint-config/        Shared ESLint config (@atlas/eslint-config)
@@ -75,7 +79,7 @@ docs/
 AGENTS.md  CONTRIBUTING.md  PROGRESS.md  README.md
 ```
 
-Planned (see [AGENTS.md §4](AGENTS.md)): `apps/web`, `apps/api`, `apps/worker`, more `packages/*`, `supabase/`, `infrastructure/`, and more `docs/`.
+Planned (see [AGENTS.md §4](AGENTS.md)): more `packages/*`, `supabase/`, `infrastructure/`, and more `docs/`.
 
 ## Getting started
 
@@ -89,13 +93,24 @@ Commands that work today:
 
 ```bash
 pnpm install        # install the workspace
+pnpm dev            # run web, api and worker together (Turborepo)
 pnpm build          # build all packages (Turborepo)
 pnpm lint           # ESLint
 pnpm typecheck      # tsc --noEmit
 pnpm format:check   # Prettier check (use `pnpm format` to fix)
 ```
 
-More commands arrive with later issues: `pnpm dev` (CRM-003, currently a no-op because there is nothing to run), `pnpm infra:start` / `infra:stop` (CRM-004), `pnpm db:*` (CRM-007), `pnpm test` (CRM-006). The full table with status is in [AGENTS.md §5](AGENTS.md).
+Each app can also run alone, for example `pnpm --filter @atlas/api dev`. After `pnpm build`, `pnpm --filter <app> start` runs the production build.
+
+Default ports are 3000 (web) and 4000 (API). Override them with environment variables, for example when something else already uses 3000:
+
+```bash
+WEB_PORT=3100 API_PORT=4100 pnpm dev
+```
+
+Check the API with `curl localhost:4000/health/live`, which returns `{"status":"ok"}`. (This endpoint is intentionally outside the `/api/v1` prefix.) Typed environment configuration replaces these variables in CRM-005.
+
+More commands arrive with later issues: `pnpm infra:start` / `infra:stop` (CRM-004), `pnpm db:*` (CRM-007), `pnpm test` (CRM-006). The full table with status is in [AGENTS.md §5](AGENTS.md).
 
 ## Documentation
 
