@@ -1,0 +1,109 @@
+# Atlas CRM
+
+Atlas CRM is a multi-tenant B2B CRM for small sales teams: organizations, members and roles, companies, contacts, deals in pipelines, tasks, activities, search, CSV import, dashboards, simple automations, and audit history.
+
+It is a software-engineering portfolio project. The CRM is the vehicle; the real product is the engineering story behind it (tenant isolation, atomic transactions, concurrency control, async processing, observability, layered tests).
+
+> 🚧 **Under active development.** See [PROGRESS.md](PROGRESS.md) and the [milestones](https://github.com/daremau/atlas-crm/milestones). Only the monorepo tooling exists today; none of the application features below are built yet.
+
+## Engineering highlights (planned)
+
+None of these exist yet. They are the goals the build is working towards (see [the plan](docs/implementation-plan.md), section 62):
+
+- **Multi-tenancy:** application-level RBAC plus PostgreSQL Row Level Security isolate organizations from each other.
+- **Optimistic concurrency:** deal versions prevent silent overwrites and return `409` on conflict.
+- **Transactions:** a deal stage move updates several tables atomically in one Postgres RPC.
+- **Async processing:** CSV imports run in a worker, outside the HTTP request.
+- **Reliability:** retries and idempotency keep workers safe to re-run.
+- **Transactional outbox:** domain events cannot be lost between a database write and the queue.
+- **Security:** JWT verification, capability-based authorization, Zod validation, rate limits, private Storage, and cross-tenant tests.
+- **Observability:** request IDs, structured logs, traces, and metrics.
+- **Testing:** unit, integration, RLS, worker, and browser tests, each covering a different class of failure.
+
+## Tech stack
+
+Versions that are installed today come from [PROGRESS.md D-012](PROGRESS.md) and the lockfile. Everything else is planned and will be pinned in the issue that introduces it (versions are re-verified then).
+
+| Area                    | Technology                                               | Status                     |
+| ----------------------- | -------------------------------------------------------- | -------------------------- |
+| Language                | TypeScript 6.0.x (`~6.0.3`)                              | installed                  |
+| Monorepo                | pnpm 10.32.1 workspaces + Turborepo 2.11.x (`^2.11.6`)   | installed                  |
+| Runtime                 | Node.js 24                                               | required                   |
+| Lint / format           | ESLint 10.11.x, typescript-eslint 8.71.0, Prettier 3.9.x | installed                  |
+| Web                     | Next.js 16.3.x, React 19.x, Tailwind CSS 4.3.x           | planned (CRM-003)          |
+| API                     | NestJS 12.1.x                                            | planned (CRM-003)          |
+| Validation              | Zod 4.6.x, shared via `packages/contracts`               | planned                    |
+| Unit tests              | Vitest 5.0.x                                             | planned (CRM-006)          |
+| Database, Auth, Storage | Supabase (Postgres with RLS)                             | planned (CRM-004, CRM-007) |
+| Queue                   | Redis + BullMQ                                           | planned (CRM-004, CRM-036) |
+| Observability           | OpenTelemetry, Pino                                      | planned (CRM-010, CRM-063) |
+
+## Architecture
+
+Target architecture (not yet built):
+
+```text
+Browser
+  │  HTTPS
+  ▼
+Next.js (apps/web): UI, SSR session cookies, TanStack Query. No business rules.
+  │  REST + Bearer JWT, /api/v1
+  ▼
+NestJS (apps/api): auth, org context, RBAC, validation, domain logic,
+  │                error translation, logging, tracing
+  │  user-scoped Supabase client (RLS applies)
+  ▼
+Supabase: Postgres (RLS, constraints, RPC functions, outbox, FTS), Auth, Storage
+  │  outbox dispatcher → BullMQ / Redis
+  ▼
+Worker (apps/worker): CSV imports, domain events, automations, maintenance
+```
+
+It is a modular monolith: one API process, one worker process, with clear module boundaries.
+
+## Repository layout
+
+Present today:
+
+```text
+packages/
+  contracts/            Placeholder for shared Zod schemas and types (@atlas/contracts)
+  eslint-config/        Shared ESLint config (@atlas/eslint-config)
+  typescript-config/    Shared tsconfig bases (@atlas/typescript-config)
+docs/
+  implementation-plan.md  The full specification
+AGENTS.md  CONTRIBUTING.md  PROGRESS.md  README.md
+```
+
+Planned (see [AGENTS.md §4](AGENTS.md)): `apps/web`, `apps/api`, `apps/worker`, more `packages/*`, `supabase/`, `infrastructure/`, and more `docs/`.
+
+## Getting started
+
+Prerequisites:
+
+- Node.js 24 (see `.nvmrc`; `nvm use` works).
+- pnpm 10 via corepack: `corepack enable`. The exact version is pinned by `packageManager` in `package.json`.
+- Docker, for the local Supabase and Redis stack. Nothing needs it yet; it is required from CRM-004 onward.
+
+Commands that work today:
+
+```bash
+pnpm install        # install the workspace
+pnpm build          # build all packages (Turborepo)
+pnpm lint           # ESLint
+pnpm typecheck      # tsc --noEmit
+pnpm format:check   # Prettier check (use `pnpm format` to fix)
+```
+
+More commands arrive with later issues: `pnpm dev` (CRM-003, currently a no-op because there is nothing to run), `pnpm infra:start` / `infra:stop` (CRM-004), `pnpm db:*` (CRM-007), `pnpm test` (CRM-006). The full table with status is in [AGENTS.md §5](AGENTS.md).
+
+## Documentation
+
+- [AGENTS.md](AGENTS.md): operating manual, conventions, commands, definition of done.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute (workflow, commits, pull requests).
+- [PROGRESS.md](PROGRESS.md): current state, next issue, recorded decisions.
+- [docs/implementation-plan.md](docs/implementation-plan.md): the full specification.
+
+## License
+
+TBD.
