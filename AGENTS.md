@@ -32,7 +32,7 @@ Non-goals (do not build): email inbox, calendar sync, SMS/WhatsApp, invoicing, c
 
 Work is tracked as GitHub issues in `daremau/atlas-crm`, where issue **#N is CRM-N** (for example #24 is CRM-024). Issues belong to milestones M0–M4 and carry `area:*` labels. `needs-human` marks external blockers.
 
-There are three roles:
+There are three roles. The coder and tester are reusable Claude Code subagent definitions in `.claude/agents/` (`atlas-coder`, `atlas-tester`; both run Sonnet). Each issue gets a **fresh** coder; fix rounds on a PR go back to the same one. The supervisor's procedure is in [`docs/process/supervisor-playbook.md`](docs/process/supervisor-playbook.md).
 
 - **Supervisor**: picks the next issue and posts a detailed **implementation plan** as an issue comment. The plan lists files, schema, endpoints, tests and verification commands. The supervisor then hands the issue to a coder, reviews the PR against the plan and AGENTS.md, has the tester run a QA pass on UI-affecting PRs, requests fixes or fixes small things itself, and squash-merges.
 - **Coder**: implements **one issue** from the supervisor's plan:

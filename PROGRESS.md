@@ -196,6 +196,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
+- The worker's generated `.env` uses the legacy `service_role` JWT (`SUPABASE_SERVICE_ROLE_KEY`). When the worker first uses Supabase (CRM-037), evaluate switching to the newer `sb_secret_…` secret key and rename the variable consistently.
+
 ## Environment Notes
 
 Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Docker 29.8.1. Supabase CLI not installed globally (see D-008).
@@ -209,3 +211,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-01: CRM-003 implemented on branch `crm-003-scaffold-apps`: `apps/web` (Next 16.3.8, Tailwind 4.3.3, shadcn Base UI button, landing page), `apps/api` (NestJS 12.1.2, `GET /health/live`), `apps/worker` (heartbeat + SIGTERM/SIGINT shutdown), new `nestjs`/`nextjs`/`node-app` tsconfig variants, shared `nest` ESLint export. `pnpm dev` is now real.
 - 2026-10-01: CRM-004 implemented on branch `crm-004-local-infra`: `supabase` CLI 2.119 as root devDependency, `supabase/config.toml` (project_id `atlas-crm`), root `docker-compose.yml` (Redis 8.4), `pnpm infra:start/stop/status`. Verified start (twice) and stop (twice) against real Docker; infra left stopped. See D-014.
 - 2026-10-01: CRM-005 implemented on branch `crm-005-env-config`: `packages/config` (`@atlas/config`, Zod 4.6.5), fail-fast config in api and worker, validated public env in web, `.env.example` per app, `pnpm env:local` generator, Vitest 5.0.3 with 27 unit tests, Turbo `test` task. Verified fail-fast (exit 1, names only), real api/worker start against local Supabase + Redis, and `next build` failing without `NEXT_PUBLIC_*`.
+- 2026-10-01: Added reusable subagent definitions `.claude/agents/atlas-coder.md` and `atlas-tester.md`, plus `docs/process/supervisor-playbook.md`. Knowledge learned during the build now lives in these files, not in agent context.
