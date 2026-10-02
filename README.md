@@ -32,8 +32,8 @@ Versions that are installed today come from [PROGRESS.md D-012](PROGRESS.md) and
 | Lint / format           | ESLint 10.11.x, typescript-eslint 8.71.0, Prettier 3.9.x              | installed                                       |
 | Web                     | Next.js 16.3.8, React 19.3.0, Tailwind CSS 4.3.3, shadcn/ui (Base UI) | installed                                       |
 | API                     | NestJS 12.1.2 (ESM, built with the Nest CLI)                          | installed                                       |
-| Validation              | Zod 4.6.x, shared via `packages/contracts`                            | planned                                         |
-| Unit tests              | Vitest 5.0.x                                                          | planned (CRM-006)                               |
+| Validation              | Zod 4.6.x (`@atlas/config` now; `packages/contracts` planned)         | installed (config)                              |
+| Unit tests              | Vitest 5.0.x                                                          | installed (CI wiring in CRM-006)                |
 | Database, Auth, Storage | Supabase (Postgres with RLS), local via Supabase CLI 2.119            | local stack (CRM-004); schema planned (CRM-007) |
 | Queue                   | Redis 8.4 (local via Compose) + BullMQ                                | Redis local (CRM-004); BullMQ planned (CRM-036) |
 | Observability           | OpenTelemetry, Pino                                                   | planned (CRM-010, CRM-063)                      |
@@ -71,6 +71,7 @@ apps/
   api/                  NestJS app (@atlas/api), port 4000
   worker/               Background worker (@atlas/worker)
 packages/
+  config/               Typed environment loading and validation, fail fast (@atlas/config)
   contracts/            Placeholder for shared Zod schemas and types (@atlas/contracts)
   eslint-config/        Shared ESLint config (@atlas/eslint-config)
   typescript-config/    Shared tsconfig bases (@atlas/typescript-config)
@@ -78,6 +79,7 @@ docs/
   implementation-plan.md  The full specification
 supabase/               Local Supabase config (config.toml); migrations arrive in CRM-007
 docker-compose.yml      Local Redis
+scripts/                Repo tooling (write-local-env.mjs, behind `pnpm env:local`)
 AGENTS.md  CONTRIBUTING.md  PROGRESS.md  README.md
 ```
 
@@ -100,6 +102,8 @@ pnpm build          # build all packages (Turborepo)
 pnpm lint           # ESLint
 pnpm typecheck      # tsc --noEmit
 pnpm format:check   # Prettier check (use `pnpm format` to fix)
+pnpm test           # Vitest unit tests (also `pnpm test:unit`)
+pnpm env:local      # write per-app .env files from local Supabase (see Configuration)
 ```
 
 Each app can also run alone, for example `pnpm --filter @atlas/api dev`. After `pnpm build`, `pnpm --filter <app> start` runs the production build.
@@ -110,7 +114,7 @@ Default ports are 3000 (web) and 4000 (API). Override them with environment vari
 WEB_PORT=3100 API_PORT=4100 pnpm dev
 ```
 
-Check the API with `curl localhost:4000/health/live`, which returns `{"status":"ok"}`. (This endpoint is intentionally outside the `/api/v1` prefix.) Typed environment configuration replaces these variables in CRM-005.
+Check the API with `curl localhost:4000/health/live`, which returns `{"status":"ok"}`. (This endpoint is intentionally outside the `/api/v1` prefix.) The apps read their port and other settings through typed configuration; see [Configuration](#configuration).
 
 ### Local infrastructure
 
@@ -132,7 +136,52 @@ The first `pnpm infra:start` pulls several Docker images and takes several minut
 
 Supabase realtime, edge runtime and analytics are disabled in `supabase/config.toml` (see D-014 in [PROGRESS.md](PROGRESS.md)). Redis has no password and listens on localhost only; set `REDIS_PORT` to change its host port. Run `pnpm infra:status` to see the local API keys; they are local-only and must never be committed.
 
-More commands arrive with later issues: `pnpm db:*` (CRM-007), `pnpm test` (CRM-006). The full table with status is in [AGENTS.md §5](AGENTS.md).
+More commands arrive with later issues: `pnpm db:*` (CRM-007), `pnpm test:integration` (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
+
+## Configuration
+
+Each app validates its environment at startup through `@atlas/config` (Zod). If anything is missing or malformed, the process prints every offending variable by **name and reason** (never the value, since values may be secrets) and exits with code 1 before doing any work. `next build` fails the same way when a `NEXT_PUBLIC_*` variable is missing.
+
+Quick start for local development:
+
+```bash
+pnpm infra:start && pnpm env:local
+```
+
+`pnpm env:local` reads `supabase status` and writes `apps/api/.env`, `apps/worker/.env` and `apps/web/.env.local` with the local Supabase URL and keys, `REDIS_URL=redis://localhost:6379`, and the defaults. It refuses to overwrite existing files unless you pass `--force` (`pnpm env:local --force`). These files are gitignored and must never be committed. Each app also has a committed `.env.example` with a one-line explanation per variable.
+
+Precedence: variables already set in the real environment win over the `.env` file (verified by a unit test), so `API_PORT=4100 pnpm --filter @atlas/api start` overrides the file. Blank values count as unset. Next.js loads `apps/web/.env.local` itself.
+
+`apps/api` (`.env`):
+
+| Variable                   | Required | Default                 | Meaning                                                |
+| -------------------------- | -------- | ----------------------- | ------------------------------------------------------ |
+| `NODE_ENV`                 | no       | `development`           | `development`, `test` or `production`                  |
+| `API_PORT`                 | no       | `4000`                  | Listen port (1-65535)                                  |
+| `LOG_LEVEL`                | no       | `info`                  | `fatal`, `error`, `warn`, `info`, `debug` or `trace`   |
+| `WEB_ORIGIN`               | no       | `http://localhost:3000` | Browser origin allowed by CORS (enforced from CRM-057) |
+| `SUPABASE_URL`             | yes      |                         | Supabase API URL (http or https)                       |
+| `SUPABASE_PUBLISHABLE_KEY` | yes      |                         | Publishable key; RLS applies via the caller's JWT      |
+
+`apps/worker` (`.env`):
+
+| Variable                    | Required | Default       | Meaning                                                                     |
+| --------------------------- | -------- | ------------- | --------------------------------------------------------------------------- |
+| `NODE_ENV`                  | no       | `development` | `development`, `test` or `production`                                       |
+| `LOG_LEVEL`                 | no       | `info`        | Same levels as the API                                                      |
+| `REDIS_URL`                 | yes      |               | `redis://` or `rediss://` URL                                               |
+| `SUPABASE_URL`              | yes      |               | Supabase API URL                                                            |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes      |               | **Secret.** Bypasses RLS; worker only (D-009); never in the web app or logs |
+
+`apps/web` (`.env.local`). All of these are public: Next.js inlines them into the browser bundle at build time, so they must be set when you run `next build`, and they must never hold a secret.
+
+| Variable                               | Required | Default                 | Meaning                   |
+| -------------------------------------- | -------- | ----------------------- | ------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | yes      |                         | Supabase API URL          |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes      |                         | Supabase publishable key  |
+| `NEXT_PUBLIC_API_URL`                  | no       | `http://localhost:4000` | Base URL of the Atlas API |
+
+The web app has no server-side secrets. `apps/web/lib/env.ts` reads each `NEXT_PUBLIC_*` variable literally (`process.env.NEXT_PUBLIC_X`), because Next.js only inlines variables it can see referenced by name; passing `process.env` as a whole would leave them empty in the browser.
 
 ## Documentation
 

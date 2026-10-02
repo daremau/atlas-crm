@@ -17,7 +17,8 @@
     "infra:stop": "supabase stop && docker compose down",
     "infra:status": "docker compose ps; supabase status",
     "test": "turbo run test",
-    "test:unit": "turbo run test"
+    "test:unit": "turbo run test",
+    "env:local": "node scripts/write-local-env.mjs"
   },
   "devDependencies": {
     "prettier": "^3.9.9",
