@@ -306,6 +306,7 @@ An issue is complete only when every **applicable** item holds and has been **ve
 - Never use floating point for money.
 - Never silently overwrite another user's edits; use version checks and return 409.
 - Never invent benchmark numbers. Performance claims must come from recorded measurements (environment, dataset, runtime).
+- Never stop processes by name pattern (`pkill`, `killall`, `pkill -f …`). Other people's processes and containers share the machine. Record the PIDs you start and stop exactly those (or their process group).
 - Never add non-goal features (§1) or new infrastructure (microservices, k8s, GraphQL) without a recorded decision.
 
 <!-- BEGIN:turborepo-agent-rules -->

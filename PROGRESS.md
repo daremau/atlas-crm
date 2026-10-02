@@ -187,6 +187,11 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - `eslint-plugin-react@7.37.5` (pulled in by `eslint-config-next@16.3.8`) crashes under ESLint 10 while auto-detecting the React version (`context.getFilename` was removed). `apps/web/eslint.config.js` sets `settings.react.version` explicitly as a workaround. Remove it once the plugin supports ESLint 10.
 
+- QA follow-ups from CRM-003 (tester):
+  - **F2:** console 404 from Next prefetching `/sign-in`. Re-check in CRM-009, where it should disappear.
+  - **F5:** the theme follows the `.dark` class only, not `prefers-color-scheme`. Decide on theming (e.g. system preference + toggle) in CRM-086.
+  - **F6:** the landing description leaves an orphan word at 390px. Use `text-balance` in CRM-086.
+
 ## Environment Notes
 
 Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Docker 29.8.1. Supabase CLI not installed globally (see D-008).
