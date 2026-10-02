@@ -50,3 +50,14 @@ export const base = tseslint.config(
   // Must stay last: turns off formatting rules that conflict with Prettier.
   prettier,
 );
+
+/**
+ * Extra rules for NestJS apps. Use after `base`: `export default [...base, ...nest];`
+ * Nest modules are empty classes decorated with `@Module()`, and controllers rely on
+ * parameter decorators, so only those two patterns are relaxed.
+ */
+export const nest = tseslint.config({
+  rules: {
+    "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
+  },
+});

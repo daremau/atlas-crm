@@ -1,0 +1,21 @@
+{
+  "name": "@atlas/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@atlas/eslint-config": "workspace:*",
+    "@atlas/typescript-config": "workspace:*",
+    "@types/node": "^24.19.1",
+    "eslint": "^10.11.0",
+    "tsx": "4.23.15",
+    "typescript": "~6.0.3"
+  }
+}

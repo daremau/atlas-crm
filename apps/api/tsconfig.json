@@ -1,0 +1,4 @@
+{
+  "extends": "@atlas/typescript-config/nestjs.json",
+  "include": ["src"]
+}

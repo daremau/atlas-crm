@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-003 Scaffold apps/web, apps/api, apps/worker
+CRM-004 Local infrastructure: Supabase CLI (devDependency), Redis via Docker Compose, `pnpm infra:start/stop`
 
 ---
 
@@ -27,7 +27,7 @@ CRM-003 Scaffold apps/web, apps/api, apps/worker
 
 - [x] CRM-001 Repository bootstrap: pnpm workspace, Turborepo, `.nvmrc`/`engines`, strict TS, ESLint, Prettier, `.editorconfig`, `.gitignore`, version verification (see D-007)
 - [x] CRM-002 Documentation foundation: README.md, CONTRIBUTING.md (AGENTS.md and PROGRESS.md already exist; refresh their command tables once real)
-- [ ] CRM-003 Scaffold apps/web, apps/api, apps/worker; each runs independently; `GET /health/live`
+- [x] CRM-003 Scaffold apps/web, apps/api, apps/worker; each runs independently; `GET /health/live`
 - [ ] CRM-004 Local infrastructure: Supabase CLI (devDependency), Redis via Docker Compose, `pnpm infra:start/stop`
 - [ ] CRM-005 Environment validation: `packages/config`, fail fast, `.env.example` with descriptions
 - [ ] CRM-006 Initial CI: format, lint, typecheck, unit tests, build
@@ -175,6 +175,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
   | prettier     | ^3.9    | Installed 3.9.9.                                                                                                                                                                                             |
   | Later issues |         | next 16.3.8, react 19.3.0, @nestjs/core 12.1.x (12.1.2 exists), tailwindcss 4.3.3, vitest 5.0.x, zod 4.6.x. Recorded only; install in the issue that needs them and re-verify with `pnpm view` at that time. |
 
+- **D-013 ESM API, Nest CLI build, tsx only for the worker.** API and shared packages are ESM (`"type": "module"`, NodeNext, `.js` extensions on relative imports). The API builds and runs through the Nest CLI with the `tsc` builder (`nest build`, `nest start --watch`) because DI needs `emitDecoratorMetadata`, which tsx/esbuild drops. The worker has no decorators, so it uses `tsx watch` in dev and `tsc` for builds. Ports come from `WEB_PORT` (default 3000) and `API_PORT` (default 4000) until CRM-005 adds typed config; `turbo.json` passes both through to `dev` tasks. `GET /health/live` is excluded from the `/api/v1` prefix.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - Non-member access to an org route: respond `404` (hides existence) or `403`? Decide in CRM-011/014.
@@ -183,7 +185,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 ## Known Issues
 
-None yet.
+- `eslint-plugin-react@7.37.5` (pulled in by `eslint-config-next@16.3.8`) crashes under ESLint 10 while auto-detecting the React version (`context.getFilename` was removed). `apps/web/eslint.config.js` sets `settings.react.version` explicitly as a workaround. Remove it once the plugin supports ESLint 10.
 
 ## Environment Notes
 
@@ -195,3 +197,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-01: Created private GitHub repo `daremau/atlas-crm`; created milestones M0–M4, `area:*` labels and issues #1–#110 (#N == CRM-N). Adopted supervisor (plans + review + merge) / coder subagent (implements via PR) workflow (AGENTS.md §2).
 - 2026-10-01: CRM-001 implemented on branch `crm-001-repo-bootstrap`: pnpm workspace, Turborepo, Node 24 pin, `@atlas/typescript-config`, `@atlas/eslint-config`, placeholder `@atlas/contracts`, Prettier/EditorConfig/gitignore. Versions recorded as D-012. Deviation from plan: `library.json` sets `outDir`/`rootDir` via `${configDir}` because plain relative paths resolve against the shared config package, not the consuming package.
 - 2026-10-01: CRM-002 implemented on branch `crm-002-docs-foundation`: added README.md, CONTRIBUTING.md and `.github/pull_request_template.md`; added a Status column (available/planned) to the AGENTS.md §5 command table. Docs only; `pnpm dev` is marked planned because it runs zero tasks until CRM-003.
+- 2026-10-01: CRM-003 implemented on branch `crm-003-scaffold-apps`: `apps/web` (Next 16.3.8, Tailwind 4.3.3, shadcn Base UI button, landing page), `apps/api` (NestJS 12.1.2, `GET /health/live`), `apps/worker` (heartbeat + SIGTERM/SIGINT shutdown), new `nestjs`/`nextjs`/`node-app` tsconfig variants, shared `nest` ESLint export. `pnpm dev` is now real.
