@@ -32,9 +32,9 @@ Non-goals (do not build): email inbox, calendar sync, SMS/WhatsApp, invoicing, c
 
 Work is tracked as GitHub issues in `daremau/atlas-crm`, where issue **#N is CRM-N** (for example #24 is CRM-024). Issues belong to milestones M0–M4 and carry `area:*` labels. `needs-human` marks external blockers.
 
-There are two roles:
+There are three roles:
 
-- **Supervisor**: picks the next issue and posts a detailed **implementation plan** as an issue comment. The plan lists files, schema, endpoints, tests and verification commands. The supervisor then hands the issue to a coder, reviews the PR against the plan and AGENTS.md, requests fixes or fixes small things itself, and squash-merges.
+- **Supervisor**: picks the next issue and posts a detailed **implementation plan** as an issue comment. The plan lists files, schema, endpoints, tests and verification commands. The supervisor then hands the issue to a coder, reviews the PR against the plan and AGENTS.md, has the tester run a QA pass on UI-affecting PRs, requests fixes or fixes small things itself, and squash-merges.
 - **Coder**: implements **one issue** from the supervisor's plan:
   1. `git checkout main && git pull`, then `git checkout -b crm-NNN-short-slug`.
   2. Implement the plan. If the plan is wrong, impossible, or needs a significant deviation, make the smallest sensible choice, keep going, and list it under **Deviations** in the PR. Never silently skip a plan item.
@@ -42,6 +42,11 @@ There are two roles:
   4. Update docs and `PROGRESS.md`: tick the issue, update the Next line, and add any decisions.
   5. Commit (§12), push the branch, and open a PR with `gh pr create`. The body has: `Closes #N`, a summary, a verification section with the commands run and their results, and Deviations / Open questions.
   6. **Do not merge.** Report the PR URL plus anything unverified.
+- **Tester**: exercises the running app in a real headless browser. It never edits product code.
+  - **When:** on every PR that touches `apps/web` or user-visible API behavior, after the supervisor's code review passes and before merge. Also once per milestone as an acceptance pass over the plan §60 journeys that exist so far.
+  - **Setup:** check out the PR branch, then run `pnpm install`, `pnpm infra:start`, `pnpm db:reset` and `pnpm dev` once those commands exist. Use the QA harness at `/home/darem/dev/upwork/atlas-qa`, which is outside this repo; see its README.
+  - **Covers:** the PR's use cases end to end (happy path plus validation errors, empty, loading and error states, permission denials); responsiveness at 390 / 768 / 1440 px (no horizontal scroll, nothing clipped or overlapping, usable controls); keyboard-only operation and visible focus; serious and critical axe violations; console errors and 5xx responses.
+  - **Output:** a PR comment titled `QA report`. It contains a PASS/FAIL verdict and a findings table (severity, viewport, steps to reproduce, expected vs actual, local screenshot path). Defects that block the PR's acceptance criteria → FAIL, and the coder fixes them. Defects outside the PR's scope → a new issue labeled `bug` + `qa`.
 
 The general loop below applies to whoever is implementing:
 
