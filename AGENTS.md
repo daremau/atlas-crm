@@ -92,12 +92,12 @@ Worker (apps/worker): CSV imports, domain events, automations, maintenance
 
 Responsibilities:
 
-| Layer | Owns | Must not |
-|---|---|---|
-| `apps/web` | Rendering, forms, client validation (UX only), optimistic UI, session cookies via `@supabase/ssr` | Hold business rules, call Postgres tables directly for CRM data, see the service-role key |
-| `apps/api` | AuthN verification, org membership, capabilities, Zod validation, domain rules, Problem Details, logs/traces | Trust client-supplied org IDs, owner IDs, or versions without checks; bypass RLS for user requests |
-| Postgres RPC | Atomic multi-table writes, such as `move_deal_to_stage`, `create_organization`, `accept_invitation`, `complete_task` | Become a dumping ground for logic that doesn't need atomicity |
-| `apps/worker` | Async jobs: import, outbox consumption, automation, maintenance | Run a query without an explicit `organization_id` scope |
+| Layer         | Owns                                                                                                                 | Must not                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `apps/web`    | Rendering, forms, client validation (UX only), optimistic UI, session cookies via `@supabase/ssr`                    | Hold business rules, call Postgres tables directly for CRM data, see the service-role key          |
+| `apps/api`    | AuthN verification, org membership, capabilities, Zod validation, domain rules, Problem Details, logs/traces         | Trust client-supplied org IDs, owner IDs, or versions without checks; bypass RLS for user requests |
+| Postgres RPC  | Atomic multi-table writes, such as `move_deal_to_stage`, `create_organization`, `accept_invitation`, `complete_task` | Become a dumping ground for logic that doesn't need atomicity                                      |
+| `apps/worker` | Async jobs: import, outbox consumption, automation, maintenance                                                      | Run a query without an explicit `organization_id` scope                                            |
 
 It is a modular monolith: one API process, one worker process, with clear module boundaries. The queue sits behind a `JobQueue` interface; BullMQ is the first adapter.
 
@@ -129,23 +129,23 @@ Inside a NestJS domain module: **controller** (HTTP only) → **service** (appli
 
 Target root commands, from plan §59. Each one becomes real in the issue noted. Until then it does not exist; don't fake it with a no-op script.
 
-| Command | Purpose | Introduced |
-|---|---|---|
-| `pnpm install` | Install workspace | CRM-001 |
-| `pnpm dev` | Run web + api + worker | CRM-003 |
-| `pnpm build` | Build everything (Turborepo) | CRM-001 |
-| `pnpm lint` | ESLint | CRM-001 |
-| `pnpm format` / `pnpm format:check` | Prettier write / check | CRM-001 |
-| `pnpm typecheck` | `tsc --noEmit` everywhere | CRM-001 |
-| `pnpm test` / `test:unit` | Vitest unit tests | CRM-006 |
-| `pnpm test:integration` | Against local Supabase + Redis | CRM-015 |
-| `pnpm test:e2e` | Playwright | CRM-073 (smoke earlier if useful) |
-| `pnpm infra:start` / `infra:stop` | Supabase local + Redis (Docker Compose) | CRM-004 |
-| `pnpm db:start` / `db:stop` | Supabase local only | CRM-007 |
-| `pnpm db:reset` | Recreate DB from migrations + seed | CRM-007 |
-| `pnpm db:migrate` | Apply pending migrations | CRM-007 |
-| `pnpm db:types` | Regenerate `packages/database-types` | CRM-007 |
-| `pnpm seed` | Deterministic demo seed | CRM-087 (basic seed in CRM-007) |
+| Command                             | Purpose                                 | Introduced                        |
+| ----------------------------------- | --------------------------------------- | --------------------------------- |
+| `pnpm install`                      | Install workspace                       | CRM-001                           |
+| `pnpm dev`                          | Run web + api + worker                  | CRM-003                           |
+| `pnpm build`                        | Build everything (Turborepo)            | CRM-001                           |
+| `pnpm lint`                         | ESLint                                  | CRM-001                           |
+| `pnpm format` / `pnpm format:check` | Prettier write / check                  | CRM-001                           |
+| `pnpm typecheck`                    | `tsc --noEmit` everywhere               | CRM-001                           |
+| `pnpm test` / `test:unit`           | Vitest unit tests                       | CRM-006                           |
+| `pnpm test:integration`             | Against local Supabase + Redis          | CRM-015                           |
+| `pnpm test:e2e`                     | Playwright                              | CRM-073 (smoke earlier if useful) |
+| `pnpm infra:start` / `infra:stop`   | Supabase local + Redis (Docker Compose) | CRM-004                           |
+| `pnpm db:start` / `db:stop`         | Supabase local only                     | CRM-007                           |
+| `pnpm db:reset`                     | Recreate DB from migrations + seed      | CRM-007                           |
+| `pnpm db:migrate`                   | Apply pending migrations                | CRM-007                           |
+| `pnpm db:types`                     | Regenerate `packages/database-types`    | CRM-007                           |
+| `pnpm seed`                         | Deterministic demo seed                 | CRM-087 (basic seed in CRM-007)   |
 
 Minimum verification before every commit: `pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build`. Add `pnpm test:integration` for any change touching migrations, RLS, RPC functions, repositories, guards, or the worker.
 
@@ -195,11 +195,11 @@ The plan's issue order has a few dependency gaps. Follow these rules. Each one i
 
 ## 8. Supabase clients and credentials
 
-| Client | Where | Key | RLS |
-|---|---|---|---|
-| Browser/SSR client | `apps/web` | publishable key only | yes; used for **auth/session only**, not CRM data |
-| User-scoped client | `apps/api`, created per request | publishable key + caller's `Authorization: Bearer <jwt>` | yes; **default for every user-initiated operation** |
-| Service-role client | `apps/worker`; in `apps/api` only for modules listed in PROGRESS.md decisions (e.g. outbox dispatcher) | service-role key | **bypassed** |
+| Client              | Where                                                                                                  | Key                                                      | RLS                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | --------------------------------------------------- |
+| Browser/SSR client  | `apps/web`                                                                                             | publishable key only                                     | yes; used for **auth/session only**, not CRM data   |
+| User-scoped client  | `apps/api`, created per request                                                                        | publishable key + caller's `Authorization: Bearer <jwt>` | yes; **default for every user-initiated operation** |
+| Service-role client | `apps/worker`; in `apps/api` only for modules listed in PROGRESS.md decisions (e.g. outbox dispatcher) | service-role key                                         | **bypassed**                                        |
 
 Rules:
 
@@ -238,13 +238,13 @@ Rules:
 
 ## 11. Testing expectations
 
-| Layer | Tool | Location / naming | Runs against |
-|---|---|---|---|
-| Unit | Vitest | `*.test.ts` next to the code | Nothing external |
-| Integration (DB, RLS, RPC, API, worker) | Vitest | `*.int.test.ts` | Local Supabase + Redis |
-| Tenant isolation | Vitest | `apps/api/test/tenant-isolation/` | Local Supabase, real signed-in users |
-| E2E | Playwright | `apps/web/tests/e2e/` | Full local stack |
-| Accessibility | Playwright + axe | alongside E2E | Full local stack |
+| Layer                                   | Tool             | Location / naming                 | Runs against                         |
+| --------------------------------------- | ---------------- | --------------------------------- | ------------------------------------ |
+| Unit                                    | Vitest           | `*.test.ts` next to the code      | Nothing external                     |
+| Integration (DB, RLS, RPC, API, worker) | Vitest           | `*.int.test.ts`                   | Local Supabase + Redis               |
+| Tenant isolation                        | Vitest           | `apps/api/test/tenant-isolation/` | Local Supabase, real signed-in users |
+| E2E                                     | Playwright       | `apps/web/tests/e2e/`             | Full local stack                     |
+| Accessibility                           | Playwright + axe | alongside E2E                     | Full local stack                     |
 
 - RLS tests use **real users signed in through local Supabase Auth**, with publishable-key clients carrying their JWTs. That exercises the actual production path. Use `packages/testing` helpers to create users and orgs with unique, random identifiers.
 - Tests are deterministic and independent: no ordering dependencies, and no reliance on demo seed data except in E2E demo journeys.
@@ -302,3 +302,14 @@ An issue is complete only when every **applicable** item holds and has been **ve
 - Never silently overwrite another user's edits; use version checks and return 409.
 - Never invent benchmark numbers. Performance claims must come from recorded measurements (environment, dataset, runtime).
 - Never add non-goal features (§1) or new infrastructure (microservices, k8s, GraphQL) without a recorded decision.
+
+<!-- BEGIN:turborepo-agent-rules -->
+
+# This is NOT the Turborepo you know
+
+Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+
+Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+
+This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
+<!-- END:turborepo-agent-rules -->
