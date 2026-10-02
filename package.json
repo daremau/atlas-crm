@@ -15,7 +15,9 @@
     "format:check": "prettier --check .",
     "infra:start": "docker compose up -d --wait redis && supabase start",
     "infra:stop": "supabase stop && docker compose down",
-    "infra:status": "docker compose ps; supabase status"
+    "infra:status": "docker compose ps; supabase status",
+    "test": "turbo run test",
+    "test:unit": "turbo run test"
   },
   "devDependencies": {
     "prettier": "^3.9.9",

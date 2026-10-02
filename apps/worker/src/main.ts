@@ -1,3 +1,6 @@
+import { ConfigError, loadEnvFileIfPresent, loadWorkerConfig } from "@atlas/config";
+import type { WorkerConfig } from "@atlas/config";
+
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
 function log(message: string): void {
@@ -20,8 +23,23 @@ export function registerShutdown(heartbeat: NodeJS.Timeout): void {
   process.on("SIGINT", shutdown);
 }
 
+/** Fail fast: an invalid environment stops the process before any work starts. */
+function loadConfigOrExit(): WorkerConfig {
+  try {
+    loadEnvFileIfPresent();
+    return loadWorkerConfig();
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(1);
+    }
+    throw error;
+  }
+}
+
 function main(): void {
-  log("worker started");
+  const config = loadConfigOrExit();
+  log(`worker started (env=${config.nodeEnv}, logLevel=${config.logLevel})`);
   const heartbeat = setInterval(() => {
     log("worker heartbeat");
   }, HEARTBEAT_INTERVAL_MS);

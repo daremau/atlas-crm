@@ -1,0 +1,51 @@
+import { z } from "zod";
+import {
+  httpUrlSchema,
+  logLevelSchema,
+  nodeEnvSchema,
+  nonEmptySecretSchema,
+  portSchema,
+} from "./common.js";
+import type { LogLevel, NodeEnv } from "./common.js";
+import { parseEnv } from "./parse-env.js";
+import type { EnvSource } from "./parse-env.js";
+
+export interface ApiConfig {
+  readonly nodeEnv: NodeEnv;
+  readonly port: number;
+  readonly logLevel: LogLevel;
+  /** Browser origin allowed by CORS (enforced from CRM-057). */
+  readonly webOrigin: string;
+  readonly supabase: {
+    readonly url: string;
+    readonly publishableKey: string;
+  };
+}
+
+/** Environment variables read by the API, keyed by variable name. */
+export const apiConfigSchema = z
+  .object({
+    NODE_ENV: nodeEnvSchema,
+    API_PORT: portSchema.default(4000),
+    LOG_LEVEL: logLevelSchema,
+    WEB_ORIGIN: httpUrlSchema.default("http://localhost:3000"),
+    SUPABASE_URL: httpUrlSchema,
+    SUPABASE_PUBLISHABLE_KEY: nonEmptySecretSchema,
+  })
+  .transform((env): ApiConfig =>
+    Object.freeze({
+      nodeEnv: env.NODE_ENV,
+      port: env.API_PORT,
+      logLevel: env.LOG_LEVEL,
+      webOrigin: env.WEB_ORIGIN,
+      supabase: Object.freeze({
+        url: env.SUPABASE_URL,
+        publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
+      }),
+    }),
+  );
+
+/** Loads and validates the API configuration. Throws `ConfigError` listing every problem. */
+export function loadApiConfig(env: EnvSource = process.env): ApiConfig {
+  return parseEnv(apiConfigSchema, env, "API");
+}
