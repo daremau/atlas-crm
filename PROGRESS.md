@@ -193,6 +193,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
   - **F5:** the theme follows the `.dark` class only, not `prefers-color-scheme`. Decide on theming (e.g. system preference + toggle) in CRM-086.
   - **F6:** the landing description leaves an orphan word at 390px. Use `text-balance` in CRM-086.
 
+- `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
+
 ## Environment Notes
 
 Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Docker 29.8.1. Supabase CLI not installed globally (see D-008).
