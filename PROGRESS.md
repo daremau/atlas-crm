@@ -1,0 +1,186 @@
+# Atlas CRM Progress
+
+> Single source of truth for build state. Update this file in the same commit that completes an issue.
+> A checked box means **implemented and verified** (see AGENTS.md §13). Specs: `docs/implementation-plan.md` §52.
+
+## Current milestone
+
+M0 — Foundation (CRM-001 → CRM-015)
+
+## In Progress
+
+None
+
+## Blocked
+
+None
+
+## Next
+
+CRM-001 Repository bootstrap
+
+---
+
+## Issues
+
+### M0 — Foundation
+
+- [ ] CRM-001 Repository bootstrap: pnpm workspace, Turborepo, `.nvmrc`/`engines`, strict TS, ESLint, Prettier, `.editorconfig`, `.gitignore`, version verification (see D-007)
+- [ ] CRM-002 Documentation foundation: README.md, CONTRIBUTING.md (AGENTS.md and PROGRESS.md already exist; refresh their command tables once real)
+- [ ] CRM-003 Scaffold apps/web, apps/api, apps/worker; each runs independently; `GET /health/live`
+- [ ] CRM-004 Local infrastructure: Supabase CLI (devDependency), Redis via Docker Compose, `pnpm infra:start/stop`
+- [ ] CRM-005 Environment validation: `packages/config`, fail fast, `.env.example` with descriptions
+- [ ] CRM-006 Initial CI: format, lint, typecheck, unit tests, build
+- [ ] CRM-007 Supabase setup: migrations, seed, `pnpm db:*` scripts, type generation into `packages/database-types`
+- [ ] CRM-008 Profiles linked to `auth.users` (trigger on sign-up), with RLS
+- [ ] CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
+- [ ] CRM-010 NestJS auth: JWT verification, request user context, 401s, request IDs, Pino, Problem Details (D-003, D-006)
+- [ ] CRM-011 Organizations: create (atomic RPC, D-002), list, select
+- [ ] CRM-012 Memberships: `organization_members`, roles, membership APIs
+- [ ] CRM-013 Invitations: create, accept, expiry, role assignment
+- [ ] CRM-014 RBAC: central capability map, NestJS guards/decorators
+- [ ] CRM-015 RLS foundation: cross-tenant test harness + audit of all existing tables (D-001)
+
+### M1 — Functional CRM
+
+- [ ] CRM-016 Companies database/API
+- [ ] CRM-017 Companies UI
+- [ ] CRM-018 Contacts database/API
+- [ ] CRM-019 Contacts UI
+- [ ] CRM-020 Pipelines + stages; default pipeline created with each org (D-002)
+- [ ] CRM-021 Deals database/API
+- [ ] CRM-022 Deals UI
+- [ ] CRM-023 Pipeline board (dnd-kit)
+- [ ] CRM-024 Transactional stage change; creates `audit_events` + `outbox_events` tables (D-004)
+- [ ] CRM-025 Optimistic concurrency (version, expectedVersion, 409, UI handling)
+- [ ] CRM-026 Activities
+- [ ] CRM-027 Activity timeline
+- [ ] CRM-028 Tasks
+- [ ] CRM-029 Task UI
+- [ ] CRM-030 Global search (Postgres-backed)
+- [ ] CRM-031 Filtering
+- [ ] CRM-032 Dashboard
+
+### M2 — Engineering Depth
+
+- [ ] CRM-033 Audit infrastructure
+- [ ] CRM-034 Audit UI
+- [ ] CRM-035 Transactional outbox dispatcher
+- [ ] CRM-036 Redis/BullMQ behind `JobQueue` interface
+- [ ] CRM-037 Worker application
+- [ ] CRM-038 Domain event consumer (`deal.stage_changed`)
+- [ ] CRM-039 Supabase Storage (`crm-imports` private bucket)
+- [ ] CRM-040 Import API
+- [ ] CRM-041 Streaming CSV parser
+- [ ] CRM-042 Contact row validation
+- [ ] CRM-043 Duplicate handling
+- [ ] CRM-044 Batch persistence
+- [ ] CRM-045 Import progress
+- [ ] CRM-046 Reject report
+- [ ] CRM-047 Import UI
+- [ ] CRM-048 Automation model
+- [ ] CRM-049 Automation API
+- [ ] CRM-050 Automation UI
+- [ ] CRM-051 Automation evaluator
+- [ ] CRM-052 Automation idempotency
+- [ ] CRM-053 Create-task action
+- [ ] CRM-054 Full RLS audit
+- [ ] CRM-055 Authorization audit
+- [ ] CRM-056 Rate limits
+- [ ] CRM-057 HTTP hardening
+- [ ] CRM-058 Storage security tests
+- [ ] CRM-059 CSV security tests
+- [ ] CRM-060 Security documentation
+
+### M3 — Production Quality
+
+- [ ] CRM-061 Request IDs everywhere (extends D-003)
+- [ ] CRM-062 Pino logging (extends D-003)
+- [ ] CRM-063 OpenTelemetry
+- [ ] CRM-064 Metrics
+- [ ] CRM-065 Health checks (readiness)
+- [ ] CRM-066 Observability local environment
+- [ ] CRM-067 Unit test completion
+- [ ] CRM-068 Database integration tests
+- [ ] CRM-069 API integration tests
+- [ ] CRM-070 Worker integration tests
+- [ ] CRM-071 Tenant isolation suite
+- [ ] CRM-072 Concurrent update tests
+- [ ] CRM-073 Playwright E2E
+- [ ] CRM-074 Accessibility tests
+- [ ] CRM-075 Query review
+- [ ] CRM-076 Index review (EXPLAIN ANALYZE)
+- [ ] CRM-077 Search optimization
+- [ ] CRM-078 Dashboard optimization
+- [ ] CRM-079 Import stress test (measured, not invented)
+- [ ] CRM-080 Application navigation
+- [ ] CRM-081 Loading states
+- [ ] CRM-082 Empty states
+- [ ] CRM-083 Error states
+- [ ] CRM-084 Responsive pass
+- [ ] CRM-085 Keyboard pass
+- [ ] CRM-086 Visual consistency
+- [ ] CRM-087 Deterministic seed
+- [ ] CRM-088 Realistic deal distribution
+- [ ] CRM-089 Demo credentials (local only)
+- [ ] CRM-090 Architecture documentation
+- [ ] CRM-091 Database documentation
+- [ ] CRM-092 Authorization documentation
+- [ ] CRM-093 Outbox ADR
+- [ ] CRM-094 Modular monolith ADR
+- [ ] CRM-095 Supabase ADR
+- [ ] CRM-096 Queue ADR
+- [ ] CRM-097 Concurrency ADR
+- [ ] CRM-098 Testing documentation
+- [ ] CRM-099 Deployment documentation
+- [ ] CRM-100 Final CI
+- [ ] CRM-101 Production Dockerfile API
+- [ ] CRM-102 Production Dockerfile Worker
+- [ ] CRM-103 Deployment configuration *(likely needs human: cloud credentials)*
+- [ ] CRM-104 Database migration deployment
+- [ ] CRM-105 Production smoke test
+
+### M4 — Portfolio Release
+
+- [ ] CRM-106 Screenshots
+- [ ] CRM-107 Architecture diagram
+- [ ] CRM-108 Final README
+- [ ] CRM-109 Repository cleanup
+- [ ] CRM-110 Final engineering audit
+
+---
+
+## Architectural Decisions
+
+Binding unless superseded by a later entry. Promote significant ones to `docs/adr/` during CRM-093 → CRM-097.
+
+- **D-001 RLS ships with every table.** Each migration that creates a tenant table enables RLS and adds its policies. CRM-015 adds the shared cross-tenant harness and audits; it is not the first appearance of RLS.
+- **D-002 Atomic organization creation.** The `create_organization()` RPC inserts the org and the creator's OWNER membership in one transaction. From CRM-020 it also creates the default pipeline with stages Lead, Qualified, Proposal, Negotiation, Won, Lost.
+- **D-003 Request IDs + Pino from CRM-010.** Problem Details need `requestId`. CRM-061/062 extend propagation to DB, outbox, queue, and worker.
+- **D-004 `audit_events` and `outbox_events` tables are created in CRM-024**, because the stage-move RPC writes them. CRM-033 adds broader audit coverage and read APIs. CRM-035 adds the dispatcher.
+- **D-005 Org context in the route:** `/api/v1/organizations/:orgId/...`. Membership is verified server-side on every request.
+- **D-006 Problem Details + error-code registry** live in `packages/contracts` from CRM-010. Postgres RPCs raise stable codes (`raise exception 'CODE' using errcode = 'P0001'`), which the API maps.
+- **D-007 Versions are verified at CRM-001.** The plan names Next.js 16.3.x, React 19, NestJS 12, and Tailwind 4.3. Use the latest stable, patched releases confirmed via the npm registry, and record the actual versions here.
+- **D-008 Supabase CLI is a root devDependency** (`supabase` npm package), invoked via pnpm scripts. It is not installed globally on the dev machine.
+- **D-009 Service-role usage is confined.** It is allowed in `apps/worker`. In `apps/api` it is allowed only for modules listed here (none yet). Every service-role query filters by an explicit, trusted `organization_id`.
+- **D-010 Tenant-consistent composite FKs.** Parents expose `unique (organization_id, id)`. Children reference them with `(organization_id, <fk>)`, so cross-tenant references are impossible at the schema level.
+- **D-011 Money as decimal strings in API contracts.** The DB uses `numeric(14,2)` + `currency char(3)`. There is no JS float arithmetic on money.
+
+## Open Questions (decide in the named issue, then record as a decision)
+
+- Non-member access to an org route: respond `404` (hides existence) or `403`? Decide in CRM-011/014.
+- Zod → OpenAPI generation approach (e.g. `nestjs-zod` vs. `zod-openapi`): decide in CRM-010 or CRM-016.
+- JWT verification method: JWKS with `jose` vs. `supabase.auth.getClaims()`. Decide in CRM-010 based on the local Supabase signing-key setup.
+- Does a "NestJS 12" release exist? Check in CRM-001 (D-007).
+
+## Known Issues
+
+None yet.
+
+## Environment Notes
+
+Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Docker 29.8.1. Supabase CLI not installed globally (see D-008).
+
+## Session Log
+
+- 2026-10-01: Repository initialized (`git init`, no commits). Added `docs/implementation-plan.md` (original spec, verbatim), `AGENTS.md`, `PROGRESS.md`, and `CLAUDE.md` (imports AGENTS.md). No application code yet.
