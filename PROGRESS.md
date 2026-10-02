@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-002 Documentation foundation
+CRM-003 Scaffold apps/web, apps/api, apps/worker
 
 ---
 
@@ -26,7 +26,7 @@ CRM-002 Documentation foundation
 ### M0 — Foundation
 
 - [x] CRM-001 Repository bootstrap: pnpm workspace, Turborepo, `.nvmrc`/`engines`, strict TS, ESLint, Prettier, `.editorconfig`, `.gitignore`, version verification (see D-007)
-- [ ] CRM-002 Documentation foundation: README.md, CONTRIBUTING.md (AGENTS.md and PROGRESS.md already exist; refresh their command tables once real)
+- [x] CRM-002 Documentation foundation: README.md, CONTRIBUTING.md (AGENTS.md and PROGRESS.md already exist; refresh their command tables once real)
 - [ ] CRM-003 Scaffold apps/web, apps/api, apps/worker; each runs independently; `GET /health/live`
 - [ ] CRM-004 Local infrastructure: Supabase CLI (devDependency), Redis via Docker Compose, `pnpm infra:start/stop`
 - [ ] CRM-005 Environment validation: `packages/config`, fail fast, `.env.example` with descriptions
@@ -194,3 +194,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-01: Repository initialized (`git init`, no commits). Added `docs/implementation-plan.md` (original spec, verbatim), `AGENTS.md`, `PROGRESS.md`, and `CLAUDE.md` (imports AGENTS.md). No application code yet.
 - 2026-10-01: Created private GitHub repo `daremau/atlas-crm`; created milestones M0–M4, `area:*` labels and issues #1–#110 (#N == CRM-N). Adopted supervisor (plans + review + merge) / coder subagent (implements via PR) workflow (AGENTS.md §2).
 - 2026-10-01: CRM-001 implemented on branch `crm-001-repo-bootstrap`: pnpm workspace, Turborepo, Node 24 pin, `@atlas/typescript-config`, `@atlas/eslint-config`, placeholder `@atlas/contracts`, Prettier/EditorConfig/gitignore. Versions recorded as D-012. Deviation from plan: `library.json` sets `outDir`/`rootDir` via `${configDir}` because plain relative paths resolve against the shared config package, not the consuming package.
+- 2026-10-01: CRM-002 implemented on branch `crm-002-docs-foundation`: added README.md, CONTRIBUTING.md and `.github/pull_request_template.md`; added a Status column (available/planned) to the AGENTS.md §5 command table. Docs only; `pnpm dev` is marked planned because it runs zero tasks until CRM-003.
