@@ -5,6 +5,9 @@
   "type": "module",
   "files": [
     "base.json",
-    "library.json"
+    "library.json",
+    "nestjs.json",
+    "nextjs.json",
+    "node-app.json"
   ]
 }
