@@ -1,0 +1,20 @@
+# Local Redis for Atlas CRM (queues and rate limits). Supabase runs separately through the
+# Supabase CLI (`supabase start`); `pnpm infra:start` starts both.
+# Bound to localhost only, no password: this is a local development service.
+name: atlas-crm
+
+services:
+  redis:
+    image: redis:8.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  redis-data:

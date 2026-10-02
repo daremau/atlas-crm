@@ -8,3 +8,7 @@ ignoredBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# The Supabase CLI npm package downloads its platform binary in a postinstall script.
+onlyBuiltDependencies:
+  - supabase
