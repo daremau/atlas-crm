@@ -12,6 +12,16 @@ import type { RequestUser } from "./request-user.js";
 /** Only asymmetric algorithms: HS256 and `none` must never be accepted. */
 const ALLOWED_ALGORITHMS = ["ES256", "RS256"];
 
+/** jose errors that mean "this token is bad". Everything else is treated as a server failure. */
+const INVALID_TOKEN_ERRORS = [
+  errors.JWSSignatureVerificationFailed,
+  errors.JWTClaimValidationFailed,
+  errors.JWSInvalid,
+  errors.JWTInvalid,
+  errors.JWKSNoMatchingKey,
+  errors.JOSEAlgNotAllowed,
+];
+
 const claimsSchema = z.object({
   sub: z.uuid(),
   role: z.literal("authenticated"),
@@ -46,7 +56,13 @@ export class JwtVerifier {
       if (error instanceof errors.JWTExpired) {
         throw new DomainError("AUTH_TOKEN_EXPIRED", { cause: error });
       }
-      throw new DomainError("AUTH_INVALID_TOKEN", { cause: error });
+      if (INVALID_TOKEN_ERRORS.some((type) => error instanceof type)) {
+        throw new DomainError("AUTH_INVALID_TOKEN", { cause: error });
+      }
+      // Anything else (JWKS timeout, unreachable endpoint, malformed JWKS, bugs) is an
+      // infrastructure failure, not the client's fault: surface a 500, never a 401, so clients do
+      // not sign users out during an outage.
+      throw new DomainError("INTERNAL_ERROR", { cause: error });
     }
 
     // `role` rejects the publishable/anon key and service-role tokens used as a Bearer.

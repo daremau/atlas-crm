@@ -139,7 +139,7 @@ The first `pnpm infra:start` pulls several Docker images and takes several minut
 
 Supabase realtime, edge runtime and analytics are disabled in `supabase/config.toml` (see D-014 in [PROGRESS.md](PROGRESS.md)). Redis has no password and listens on localhost only; set `REDIS_PORT` to change its host port. Run `pnpm infra:status` to see the local API keys; they are local-only and must never be committed.
 
-`pnpm infra:start` also generates a local ES256 JWT signing key in `supabase/signing_keys.json` the first time it runs (via `scripts/ensure-signing-keys.mjs`). The file is gitignored, is never printed and must never be committed; Supabase then signs access tokens asymmetrically, like production, and the API verifies them against the JWKS endpoint. If you started the stack before this change, run `pnpm infra:stop && pnpm infra:start` once.
+`pnpm infra:start` (and `pnpm db:start`) also generates a local ES256 JWT signing key in `supabase/signing_keys.json` the first time it runs (via `scripts/ensure-signing-keys.mjs`). The file is gitignored, is never printed and must never be committed; Supabase then signs access tokens asymmetrically, like production, and the API verifies them against the JWKS endpoint. If you started the stack before this change, run `pnpm infra:stop && pnpm infra:start` once.
 
 `pnpm test:integration` runs the API integration tests against the local stack (`pnpm infra:start` and `pnpm env:local` first). They are not in CI yet (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
 

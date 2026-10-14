@@ -11,10 +11,15 @@ import { issuerFor, JwtVerifier } from "./jwt-verifier.js";
   providers: [
     {
       // Fetched once and cached by jose; there is no Auth call per request. Tests override it.
+      // timeoutDuration 5s (jose default 5s, stated explicitly) bounds a slow JWKS fetch;
+      // cooldownDuration 30s (jose default) limits refetches when an unknown kid arrives.
       provide: JWKS,
       inject: [API_CONFIG],
       useFactory: (config: ApiConfig) =>
-        createRemoteJWKSet(new URL(`${issuerFor(config.supabase.url)}/.well-known/jwks.json`)),
+        createRemoteJWKSet(new URL(`${issuerFor(config.supabase.url)}/.well-known/jwks.json`), {
+          timeoutDuration: 5000,
+          cooldownDuration: 30_000,
+        }),
     },
     JwtVerifier,
     { provide: APP_GUARD, useClass: AuthGuard },

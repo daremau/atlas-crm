@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
-import type { CryptoKey, JWTPayload } from "jose";
+import type { CryptoKey, JWTPayload, JWTVerifyGetKey } from "jose";
 import type { ApiConfig } from "@atlas/config";
 import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
@@ -83,6 +83,8 @@ export interface TestApp {
   keys: TestKeys;
   logs: LogCapture;
   /** Stubbed repository: change its behaviour per test with `mockResolvedValue` etc. */
+  /** Replace the JWKS key resolver, e.g. to simulate an outage. Reset with `setJwks(keys.jwks)`. */
+  setJwks: (getKey: JWTVerifyGetKey) => void;
   findProfile: Mock<ProfilesRepository["findById"]>;
 }
 
@@ -98,18 +100,28 @@ export async function createTestApp(): Promise<TestApp> {
   const findProfile = vi.fn<ProfilesRepository["findById"]>(() =>
     Promise.resolve({ id: TEST_USER_ID, displayName: "Test User", avatarUrl: null }),
   );
+  let current: JWTVerifyGetKey = keys.jwks;
+  const jwksProxy: JWTVerifyGetKey = (header, token) => current(header, token);
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot(testConfig, { logDestination: logs.destination })],
   })
     .overrideProvider(JWKS)
-    .useValue(keys.jwks)
+    .useValue(jwksProxy)
     .overrideProvider(ProfilesRepository)
     .useValue({ findById: findProfile })
     .compile();
   const app = moduleRef.createNestApplication({ bufferLogs: true });
   configureApp(app);
   await app.init();
-  return { app, keys, logs, findProfile };
+  return {
+    app,
+    keys,
+    logs,
+    findProfile,
+    setJwks: (getKey) => {
+      current = getKey;
+    },
+  };
 }
 
 /** `getHttpServer()` is typed `any`; supertest takes a Node HTTP server. */

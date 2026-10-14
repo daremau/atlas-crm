@@ -1,6 +1,6 @@
 import request from "supertest";
-import { SignJWT } from "jose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { errors, SignJWT } from "jose";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { problemDetailsSchema } from "@atlas/contracts";
 import type { ErrorCode } from "@atlas/contracts";
 import {
@@ -122,5 +122,27 @@ describe("authentication", () => {
     const token = await mintToken(t.keys.privateKey, { claims: { role } });
     const res = await request(httpServer(t.app)).get(ME).set("Authorization", `Bearer ${token}`);
     expectProblem(res, "AUTH_INVALID_TOKEN", 401);
+  });
+
+  describe("JWKS outage is a server error, not a 401", () => {
+    afterEach(() => {
+      t.setJwks(t.keys.jwks);
+    });
+
+    it.each([
+      ["JWKSTimeout", () => new errors.JWKSTimeout()],
+      ["fetch failed TypeError", () => new TypeError("fetch failed")],
+    ])("returns 500 problem+json when the JWKS getter fails with %s", async (_name, makeError) => {
+      t.setJwks(() => Promise.reject(makeError()));
+      t.logs.clear();
+      const token = await mintToken(t.keys.privateKey);
+      const res = await request(httpServer(t.app)).get(ME).set("Authorization", `Bearer ${token}`);
+      expectProblem(res, "INTERNAL_ERROR", 500);
+      expect(problemDetailsSchema.parse(res.body).detail).toBe("An unexpected error occurred.");
+      const logged = t.logs
+        .lines()
+        .find((line) => line["msg"] === "Unhandled error while processing request");
+      expect(logged?.["requestId"]).toBe(res.headers["x-request-id"]);
+    });
   });
 });

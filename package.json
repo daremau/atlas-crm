@@ -21,7 +21,7 @@
     "test:e2e": "turbo run test:e2e",
     "test:integration": "turbo run test:integration",
     "env:local": "node scripts/write-local-env.mjs",
-    "db:start": "supabase start",
+    "db:start": "node scripts/ensure-signing-keys.mjs && supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:migrate": "supabase migration up",
