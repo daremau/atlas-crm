@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-012 Memberships: `organization_members`, roles, membership APIs
+CRM-013 Invitations: create, accept, expiry, role assignment
 
 ---
 
@@ -36,7 +36,7 @@ CRM-012 Memberships: `organization_members`, roles, membership APIs
 - [x] CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
 - [x] CRM-010 NestJS auth: JWT verification, request user context, 401s, request IDs, Pino, Problem Details (D-003, D-006)
 - [x] CRM-011 Organizations: create (atomic RPC, D-002), list, select
-- [ ] CRM-012 Memberships: `organization_members`, roles, membership APIs
+- [x] CRM-012 Memberships: `organization_members`, roles, membership APIs
 - [ ] CRM-013 Invitations: create, accept, expiry, role assignment
 - [ ] CRM-014 RBAC: central capability map, NestJS guards/decorators
 - [ ] CRM-015 RLS foundation: cross-tenant test harness + audit of all existing tables (D-001)
@@ -195,11 +195,14 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-028 Organization selection is UX only.** The web app remembers the current org in an `atlas_org` cookie (httpOnly, sameSite lax). It is never trusted for authorization; a stale or forged value falls back to the first org. `selectOrganization` re-checks membership via the API before writing it.
 - **D-029 RLS helper and RPC patterns (CRM-011).** `private.is_org_member(org_id)` and `private.has_org_role(org_id, roles[])` are `stable security definer set search_path = ''`, executable by `authenticated` only. Tenant tables grant `select` only and have no write policies; writes go through RPCs. `create_organization` is `security definer` (callers have no insert rights), authenticates via `auth.uid()` and raises `AUTH_REQUIRED`, `ORGANIZATION_SLUG_TAKEN`, `VALIDATION_FAILED` as `P0001`. Repositories map PostgREST errors with `mapPostgrestError` (P0001 + registry code becomes that DomainError; anything else is logged and becomes `INTERNAL_ERROR`).
 - **D-030 Body parsing and 4xx mapping.** The JSON body limit is an explicit `100kb`. Body-parser failures reach `ProblemDetailsFilter`: bad JSON becomes `400 MALFORMED_REQUEST`, oversized bodies `413 PAYLOAD_TOO_LARGE`, and any other `HttpException` 4xx without its own registry code becomes `400 MALFORMED_REQUEST` instead of a 500.
+- **D-031 Capability map pulled forward (CRM-012).** Member management needs authorization, and AGENTS.md section 9 forbids role checks outside the central map. `packages/contracts/src/authz.ts` now holds `CAPABILITIES`, `ROLE_CAPABILITIES` and `hasCapability` for `organization.read`, `members.read`, `members.manage` and `members.manage_owners` only. CRM-014 adds the domain capabilities, the full endpoint x role matrix test, and audits every endpoint. The DB RPCs mirror the map in SQL; keep them in sync.
+- **D-032 403 vs 404.** Non-members get `404 NOT_FOUND` (unchanged, D-025); members lacking a capability get `403 FORBIDDEN`. `OrganizationMembershipGuard` (validates `:orgId`, loads the caller's membership with their user-scoped client, sets `req.membership`) and `CapabilityGuard` (`@RequireCapability`, fails closed when a handler declares none) are applied with `@OrgScoped()`. `FORBIDDEN` is also the generic code for any framework 403.
+- **D-033 Test-only service role.** Until invitations exist, tests seed members with a service-role client built from `supabase status -o json` at run time (`apps/api/test/support/members.ts`, `apps/web/tests/e2e/helpers.ts`). The key is never in app config, env files or logs, and no app code uses it (D-009 unchanged). CRM-015 moves this into `packages/testing`.
+- **D-034 Owner rules and last-owner lock.** `public.change_member_role` and `public.remove_member` are `security definer` (no write grants, D-029) and share `private.authorize_member_change`: caller must be a member (else `NOT_FOUND`), OWNER/ADMIN (else `FORBIDDEN`); only an OWNER may grant, revoke or remove ownership; an invalid role is `VALIDATION_FAILED`. Before checking the last-owner rule the function locks the organization's owner rows (`for update`, ordered by `user_id`) and re-reads the caller's and target's roles under the lock, so concurrent demotions serialize and an organization can never reach zero owners. Consequence: when two owners demote each other simultaneously, exactly one succeeds and the other gets `403 FORBIDDEN` (it lost ownership while waiting) or `409 LAST_OWNER`, depending on interleaving; simultaneous self-demotions deterministically give one `409 LAST_OWNER`. `list_members` (security invoker SQL function) keeps the `(display_name, user_id)` keyset in SQL because PostgREST cannot order or filter a parent by an embedded column. Co-members see each other's memberships and profiles (`organization_members_select_member`, `profiles_select_co_member` via `private.shares_org_with`).
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - Zod → OpenAPI generation approach (e.g. `nestjs-zod` vs. `zod-openapi`): decide in CRM-010 or CRM-016.
-- JWT verification method: JWKS with `jose` vs. `supabase.auth.getClaims()`. Decide in CRM-010 based on the local Supabase signing-key setup.
 
 ## Known Issues
 
@@ -243,3 +246,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-14: CRM-009 implemented on branch `crm-009-auth-ui`: sign-up/sign-in/sign-out pages and Server Actions, `proxy.ts` session refresh and route protection, `/app` placeholder, shadcn input/label/card/field, Vitest unit tests and 4 Playwright smoke tests. See D-020.
 - 2026-10-14: CRM-010 implemented on branch `crm-010-api-auth`: ES256 local signing key, `@atlas/contracts` error registry/Problem Details/`/me` schema, `@atlas/logger`, API request IDs, global `AuthGuard` with JWKS verification, `ProblemDetailsFilter`, nestjs-pino, `GET /api/v1/me`, unit and integration tests (`pnpm test:integration`). See D-021 to D-024.
 - 2026-10-14: CRM-011 implemented on branch `crm-011-organizations`: `organizations`/`organization_members` tables, RLS helpers, `create_organization` RPC (pgTAP, 30 tests), contracts (errors, organization, pagination), API organizations module with PostgREST error mapping, cursor helper and body-limit/4xx handling, web onboarding, org switcher and server-only API client. See D-025 to D-030.
+- 2026-10-14: CRM-012 implemented on branch `crm-012-memberships`: capability map and guards (`@OrgScoped`, `@RequireCapability`), co-member RLS, `list_members` / `change_member_role` / `remove_member` with last-owner row lock (pgTAP 49 tests), members API and `/app/settings/members` UI, date-fns, concurrency integration tests, Playwright specs. See D-031 to D-034.
