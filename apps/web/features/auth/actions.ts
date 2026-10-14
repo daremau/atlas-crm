@@ -31,8 +31,9 @@ export async function signIn(input: SignInInput, next?: string | null): Promise<
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    // Generic on purpose: never reveal whether the account exists.
-    const isCredentials = error.code === "invalid_credentials" || error.status === 400;
+    // Generic on purpose: never reveal whether the account exists. Other codes (for example
+    // email_not_confirmed once confirmations are on) must not be reported as bad credentials.
+    const isCredentials = error.code === "invalid_credentials";
     return { ok: false, formError: isCredentials ? "Invalid email or password" : GENERIC_ERROR };
   }
 
@@ -65,6 +66,12 @@ export async function signUp(input: SignUpInput): Promise<FormState> {
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    // The Auth server could not revoke the session (supabase-js then keeps the local session).
+    // Still clear this browser's cookies so the user is signed out here; rethrow if even that fails.
+    const local = await supabase.auth.signOut({ scope: "local" });
+    if (local.error) throw new Error("Sign-out failed", { cause: local.error });
+  }
   redirect("/sign-in");
 }
