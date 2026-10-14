@@ -1,5 +1,5 @@
 {
   "extends": "@atlas/typescript-config/nestjs.json",
   "compilerOptions": { "rootDir": "." },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "test", "vitest.config.ts", "vitest.integration.config.ts"]
 }

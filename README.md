@@ -139,7 +139,9 @@ The first `pnpm infra:start` pulls several Docker images and takes several minut
 
 Supabase realtime, edge runtime and analytics are disabled in `supabase/config.toml` (see D-014 in [PROGRESS.md](PROGRESS.md)). Redis has no password and listens on localhost only; set `REDIS_PORT` to change its host port. Run `pnpm infra:status` to see the local API keys; they are local-only and must never be committed.
 
-More commands arrive with later issues, such as `pnpm test:integration` (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
+`pnpm infra:start` (and `pnpm db:start`) also generates a local ES256 JWT signing key in `supabase/signing_keys.json` the first time it runs (via `scripts/ensure-signing-keys.mjs`). The file is gitignored, is never printed and must never be committed; Supabase then signs access tokens asymmetrically, like production, and the API verifies them against the JWKS endpoint. If you started the stack before this change, run `pnpm infra:stop && pnpm infra:start` once.
+
+`pnpm test:integration` runs the API integration tests against the local stack (`pnpm infra:start` and `pnpm env:local` first). They are not in CI yet (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
 
 ### Database workflow
 
@@ -157,6 +159,22 @@ With local infrastructure running (`pnpm infra:start`):
 Sign-up and sign-in use email and password through Supabase Auth, with cookie sessions via `@supabase/ssr` (`apps/web/proxy.ts` refreshes the session; `/app` is protected). Locally, email confirmations are off (`enable_confirmations = false`), so signing up signs you in immediately, and the minimum password length is 8. Open the app at `http://localhost:3000`, not `127.0.0.1`: the Auth `site_url` is `localhost`, and cookies differ between the two hosts. After changing `supabase/config.toml`, restart with `pnpm infra:stop && pnpm infra:start`.
 
 `pnpm test:e2e` runs the Playwright smoke tests (`apps/web/tests/e2e`). It needs `pnpm infra:start` and `pnpm env:local` first, and starts `pnpm dev` itself unless a server is already running (set `WEB_PORT` for another port). The first run may need `pnpm --filter @atlas/web exec playwright install chromium`.
+
+### API authentication (local)
+
+Every `/api/v1` route requires `Authorization: Bearer <access token>` unless it is marked `@Public()` (only `GET /health/live` is). The API verifies the Supabase access token locally (ES256 via JWKS, issuer, audience `authenticated`, `role = authenticated`), and every response carries an `X-Request-ID` header. Errors are `application/problem+json` with a stable `code` and the same `requestId` (see D-021 to D-024 in [PROGRESS.md](PROGRESS.md)).
+
+Try `GET /api/v1/me` without printing the token (replace the credentials with an account you created in the web app):
+
+```bash
+set -a; . apps/api/.env; set +a
+TOKEN=$(curl -s "$SUPABASE_URL/auth/v1/token?grant_type=password" \
+  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"your-password"}' \
+  | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).access_token')
+curl -s -H "Authorization: Bearer $TOKEN" localhost:4000/api/v1/me   # with the API running
+curl -si localhost:4000/api/v1/me                                    # 401 problem+json
+```
 
 ## Configuration
 
