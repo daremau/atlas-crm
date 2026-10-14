@@ -1,5 +1,7 @@
 # Atlas CRM
 
+![CI](https://github.com/daremau/atlas-crm/actions/workflows/ci.yml/badge.svg)
+
 Atlas CRM is a multi-tenant B2B CRM for small sales teams: organizations, members and roles, companies, contacts, deals in pipelines, tasks, activities, search, CSV import, dashboards, simple automations, and audit history.
 
 It is a software-engineering portfolio project. The CRM is the vehicle; the real product is the engineering story behind it (tenant isolation, atomic transactions, concurrency control, async processing, observability, layered tests).
@@ -33,7 +35,7 @@ Versions that are installed today come from [PROGRESS.md D-012](PROGRESS.md) and
 | Web                     | Next.js 16.3.8, React 19.3.0, Tailwind CSS 4.3.3, shadcn/ui (Base UI) | installed                                       |
 | API                     | NestJS 12.1.2 (ESM, built with the Nest CLI)                          | installed                                       |
 | Validation              | Zod 4.6.x (`@atlas/config` now; `packages/contracts` planned)         | installed (config)                              |
-| Unit tests              | Vitest 5.0.x                                                          | installed (CI wiring in CRM-006)                |
+| Unit tests              | Vitest 5.0.x                                                          | installed, runs in CI                           |
 | Database, Auth, Storage | Supabase (Postgres with RLS), local via Supabase CLI 2.119            | local stack (CRM-004); schema planned (CRM-007) |
 | Queue                   | Redis 8.4 (local via Compose) + BullMQ                                | Redis local (CRM-004); BullMQ planned (CRM-036) |
 | Observability           | OpenTelemetry, Pino                                                   | planned (CRM-010, CRM-063)                      |
