@@ -196,9 +196,13 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - `eslint-plugin-react@7.37.5` (pulled in by `eslint-config-next@16.3.8`) crashes under ESLint 10 while auto-detecting the React version (`context.getFilename` was removed). `apps/web/eslint.config.js` sets `settings.react.version` explicitly as a workaround. Remove it once the plugin supports ESLint 10.
 
 - QA follow-ups from CRM-003 (tester):
-  - **F2:** console 404 from Next prefetching `/sign-in`. Re-check in CRM-009, where it should disappear.
   - **F5:** the theme follows the `.dark` class only, not `prefers-color-scheme`. Decide on theming (e.g. system preference + toggle) in CRM-086.
   - **F6:** the landing description leaves an orphan word at 390px. Use `text-balance` in CRM-086.
+  - (F2, the `/sign-in` prefetch 404, was confirmed gone in the CRM-009 QA pass.)
+
+- QA follow-ups from CRM-009 (tester, PR #119):
+  - **F-1:** touch targets under 44px at 390px on `/sign-in`, `/sign-up` and `/app`: 32px inputs, 36px submit button, 18px text links and a 32px "Sign out" button. Fix globally (input and button sizes on touch, padded inline links) in CRM-084 (responsive pass).
+  - **F-2 (nit):** Chromium logs `net::ERR_ABORTED` for in-flight `/sign-in?_rsc=` prefetches when a navigation follows immediately. This is browser noise, not an error and not a 4xx/5xx. No action.
 
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
