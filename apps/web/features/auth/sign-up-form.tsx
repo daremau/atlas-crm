@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { signUp } from "./actions";
-import { FormError, TextField } from "./form-parts";
+import { FormError, TextField } from "@/components/form-parts";
 import { signUpSchema, type SignUpInput } from "./schemas";
 
 export function SignUpForm() {

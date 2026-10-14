@@ -1,0 +1,97 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { createOrganization, signUp, uniqueEmail, uniqueSuffix } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+const suffix = uniqueSuffix();
+const first = { name: `First ${suffix}`, slug: `first-${suffix}` };
+const second = { name: `Second ${suffix}`, slug: `second-${suffix}` };
+
+async function openSwitcher(page: Page) {
+  await page.getByRole("button", { name: "Switch organization" }).click();
+}
+
+test("sign-up lands on onboarding; slug follows the name until edited; org is created", async ({
+  page,
+}) => {
+  await signUp(page, uniqueEmail());
+  await expect(page.getByRole("heading", { name: "Create your organization" })).toBeVisible();
+
+  await page.getByLabel("Organization name").fill("Café Münster");
+  await expect(page.getByLabel("URL name")).toHaveValue("cafe-munster");
+
+  await page.getByLabel("URL name").fill(first.slug);
+  await page.getByLabel("Organization name").fill(first.name);
+  await expect(page.getByLabel("URL name")).toHaveValue(first.slug);
+
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+});
+
+test("validation errors are shown on the form", async ({ page }) => {
+  await signUp(page, uniqueEmail());
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByLabel("Organization name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page).toHaveURL(/\/onboarding$/);
+});
+
+test("a second organization via the switcher, then switching back", async ({ page }) => {
+  await signUp(page, uniqueEmail());
+  await createOrganization(page, first.name, `${first.slug}-b`);
+  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+
+  await openSwitcher(page);
+  await page.getByRole("menuitem", { name: "Create organization" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByRole("heading", { name: "Create an organization" })).toBeVisible();
+
+  await createOrganization(page, second.name, second.slug);
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { name: `${second.name} · Owner` })).toBeVisible();
+
+  await openSwitcher(page);
+  await page.getByRole("menuitem", { name: new RegExp(first.name) }).click();
+  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+
+  // The choice survives a reload (cookie).
+  await page.reload();
+  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+});
+
+test("the switcher works with the keyboard", async ({ page }) => {
+  await signUp(page, uniqueEmail());
+  await createOrganization(page, first.name, `${first.slug}-k`);
+  const trigger = page.getByRole("button", { name: "Switch organization" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Create organization" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "Create organization" })).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("a duplicate slug shows a field error", async ({ page }) => {
+  await signUp(page, uniqueEmail());
+  const slug = `dup-${uniqueSuffix()}`;
+  await createOrganization(page, "Original", slug);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto("/onboarding");
+  await createOrganization(page, "Duplicate", slug);
+  await expect(page.getByText("That URL name is already taken")).toBeVisible();
+  await expect(page.getByLabel("URL name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page).toHaveURL(/\/onboarding$/);
+});
+
+test("signing out still works from the app header", async ({ page }) => {
+  await signUp(page, uniqueEmail());
+  await createOrganization(page, "Bye", `bye-${uniqueSuffix()}`);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("/onboarding requires sign-in", async ({ page }) => {
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/sign-in/);
+});
