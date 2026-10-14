@@ -4,6 +4,5 @@ dist
 .turbo
 coverage
 supabase/.temp
-packages/database-types/src/**
 docs/implementation-plan.md
 .claude/settings.local.json

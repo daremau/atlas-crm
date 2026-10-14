@@ -18,7 +18,15 @@
     "infra:status": "docker compose ps; supabase status",
     "test": "turbo run test",
     "test:unit": "turbo run test",
-    "env:local": "node scripts/write-local-env.mjs"
+    "env:local": "node scripts/write-local-env.mjs",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:migrate": "supabase migration up",
+    "db:new": "supabase migration new",
+    "db:lint": "supabase db lint --level warning",
+    "db:types": "node scripts/gen-db-types.mjs",
+    "seed": "supabase db reset"
   },
   "devDependencies": {
     "prettier": "^3.9.9",
