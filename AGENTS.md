@@ -143,7 +143,7 @@ Target root commands, from plan §59. Each one becomes real in the issue noted. 
 | `pnpm format` / `pnpm format:check` | Prettier write / check                         | CRM-001                           | ✅ available       |
 | `pnpm typecheck`                    | `tsc --noEmit` everywhere                      | CRM-001                           | ✅ available       |
 | `pnpm test` / `test:unit`           | Vitest unit tests                              | CRM-005                           | ✅ available       |
-| `pnpm test:integration`             | Against local Supabase + Redis                 | CRM-015                           | ⏳ planned         |
+| `pnpm test:integration`             | Against local Supabase + Redis                 | CRM-010 (tenant harness: CRM-015) | ✅ available       |
 | `pnpm test:e2e`                     | Playwright                                     | CRM-073 (smoke earlier if useful) | ✅ smoke (CRM-009) |
 | `pnpm infra:start` / `infra:stop`   | Supabase local + Redis (Docker Compose)        | CRM-004                           | ✅ available       |
 | `pnpm env:local`                    | Write per-app `.env` files from local Supabase | CRM-005                           | ✅ available       |

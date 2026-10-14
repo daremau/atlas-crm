@@ -1,0 +1,23 @@
+/**
+ * Stable error-code registry. Every Problem Details response carries one of these codes.
+ * Add a code only when something uses it.
+ */
+export const ERROR_CODES = {
+  AUTH_REQUIRED: { status: 401, title: "Authentication required" },
+  AUTH_INVALID_TOKEN: { status: 401, title: "Invalid access token" },
+  AUTH_TOKEN_EXPIRED: { status: 401, title: "Access token expired" },
+  VALIDATION_FAILED: { status: 400, title: "Validation failed" },
+  NOT_FOUND: { status: 404, title: "Resource not found" },
+  INTERNAL_ERROR: { status: 500, title: "Internal server error" },
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+export const ERROR_CODE_VALUES = Object.keys(ERROR_CODES) as [ErrorCode, ...ErrorCode[]];
+
+const PROBLEM_TYPE_BASE = "https://atlas.local/problems/";
+
+/** `AUTH_INVALID_TOKEN` -> `https://atlas.local/problems/auth-invalid-token`. */
+export function problemType(code: ErrorCode): string {
+  return `${PROBLEM_TYPE_BASE}${code.toLowerCase().replaceAll("_", "-")}`;
+}

@@ -1,15 +1,42 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
+import { APP_FILTER } from "@nestjs/core";
+import { LoggerModule } from "nestjs-pino";
 import type { ApiConfig } from "@atlas/config";
+import type { DestinationStream } from "pino";
+import { AuthModule } from "./auth/auth.module.js";
+import { ProblemDetailsFilter } from "./common/errors/problem-details.filter.js";
+import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { ApiConfigModule } from "./config/config.module.js";
+import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
+import { MeModule } from "./me/me.module.js";
+import { SupabaseModule } from "./supabase/supabase.module.js";
+
+export interface AppModuleOptions {
+  /** Log destination override (tests capture output in memory). Defaults to stdout. */
+  logDestination?: DestinationStream;
+}
 
 @Module({})
 export class AppModule {
-  static forRoot(config: ApiConfig): DynamicModule {
+  static forRoot(config: ApiConfig, options: AppModuleOptions = {}): DynamicModule {
     return {
       module: AppModule,
-      imports: [ApiConfigModule.forRoot(config), HealthModule],
+      imports: [
+        ApiConfigModule.forRoot(config),
+        LoggerModule.forRootAsync({
+          inject: [API_CONFIG],
+          useFactory: (apiConfig: ApiConfig) => ({
+            pinoHttp: createHttpLoggerOptions(apiConfig, options.logDestination),
+          }),
+        }),
+        SupabaseModule,
+        AuthModule,
+        HealthModule,
+        MeModule,
+      ],
+      providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };
   }
 }
