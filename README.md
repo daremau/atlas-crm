@@ -152,6 +152,12 @@ With local infrastructure running (`pnpm infra:start`):
 
 `pnpm db:lint` checks SQL functions. `pnpm seed` is an alias of `db:reset`, because the Supabase CLI has no seed-only command. The `private` schema (RLS helpers) is not exposed through the API.
 
+### Authentication (local)
+
+Sign-up and sign-in use email and password through Supabase Auth, with cookie sessions via `@supabase/ssr` (`apps/web/proxy.ts` refreshes the session; `/app` is protected). Locally, email confirmations are off (`enable_confirmations = false`), so signing up signs you in immediately, and the minimum password length is 8. Open the app at `http://localhost:3000`, not `127.0.0.1`: the Auth `site_url` is `localhost`, and cookies differ between the two hosts. After changing `supabase/config.toml`, restart with `pnpm infra:stop && pnpm infra:start`.
+
+`pnpm test:e2e` runs the Playwright smoke tests (`apps/web/tests/e2e`). It needs `pnpm infra:start` and `pnpm env:local` first, and starts `pnpm dev` itself unless a server is already running (set `WEB_PORT` for another port). The first run may need `pnpm --filter @atlas/web exec playwright install chromium`.
+
 ## Configuration
 
 Each app validates its environment at startup through `@atlas/config` (Zod). If anything is missing or malformed, the process prints every offending variable by **name and reason** (never the value, since values may be secrets) and exits with code 1 before doing any work. `next build` fails the same way when a `NEXT_PUBLIC_*` variable is missing.
