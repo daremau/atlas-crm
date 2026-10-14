@@ -12,20 +12,28 @@ import type { FieldError } from "./domain-error.js";
 const GENERIC_DETAIL = "An unexpected error occurred.";
 
 /**
- * Maps an HTTP status to the registry code that carries it.
+ * Generic codes an `HttpException` may be mapped to by status alone. Domain-specific codes (for
+ * example ORGANIZATION_SLUG_TAKEN, also 409) are only ever raised explicitly, so a framework error
+ * that happens to share a status must not be reported as one of them.
+ */
+const GENERIC_CODE_BY_STATUS: ReadonlyMap<number, ErrorCode> = new Map<number, ErrorCode>([
+  [400, "MALFORMED_REQUEST"],
+  [401, "AUTH_REQUIRED"],
+  [404, "NOT_FOUND"],
+  [413, "PAYLOAD_TOO_LARGE"],
+]);
+
+/**
+ * Maps an `HttpException` status to a generic registry code.
  *
- * - 404 is NOT_FOUND and any status with a registry entry (401, 413, ...) uses that entry.
- * - Every other 4xx has no code of its own, so it becomes MALFORMED_REQUEST (HTTP 400): the
+ * - Statuses in GENERIC_CODE_BY_STATUS use that code.
+ * - Every other 4xx has no generic code yet, so it becomes MALFORMED_REQUEST (HTTP 400): the
  *   client sent something the API cannot process. It must never surface as a 500.
  * - 5xx is INTERNAL_ERROR.
  */
-function codeForStatus(status: number): ErrorCode {
-  if (status === 404) return "NOT_FOUND";
-  if (status === 400) return "MALFORMED_REQUEST";
-  const match = (Object.keys(ERROR_CODES) as ErrorCode[]).find(
-    (code) => ERROR_CODES[code].status === status,
-  );
-  if (match !== undefined) return match;
+export function codeForStatus(status: number): ErrorCode {
+  const generic = GENERIC_CODE_BY_STATUS.get(status);
+  if (generic !== undefined) return generic;
   return status >= 400 && status < 500 ? "MALFORMED_REQUEST" : "INTERNAL_ERROR";
 }
 

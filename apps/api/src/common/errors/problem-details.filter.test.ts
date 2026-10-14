@@ -33,6 +33,9 @@ describe("ProblemDetailsFilter status mapping", () => {
     [405, 400, "MALFORMED_REQUEST"],
     [415, 400, "MALFORMED_REQUEST"],
     [429, 400, "MALFORMED_REQUEST"],
+    // Regression: a framework 409 must not be reported as the domain code ORGANIZATION_SLUG_TAKEN.
+    [409, 400, "MALFORMED_REQUEST"],
+    [500, 500, "INTERNAL_ERROR"],
     [413, 413, "PAYLOAD_TOO_LARGE"],
     [404, 404, "NOT_FOUND"],
     [401, 401, "AUTH_REQUIRED"],
