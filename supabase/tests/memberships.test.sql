@@ -106,7 +106,7 @@ select is(has_function_privilege('authenticated', 'public.list_members(uuid, int
 select is(has_function_privilege('anon', 'private.shares_org_with(uuid)', 'execute'), false, 'anon cannot execute private.shares_org_with(uuid)');
 select is(has_function_privilege('authenticated', 'private.shares_org_with(uuid)', 'execute'), true, 'authenticated can execute private.shares_org_with(uuid)');
 select is(has_function_privilege('anon', 'private.authorize_member_change(uuid, uuid, text)', 'execute'), false, 'anon cannot execute private.authorize_member_change(uuid, uuid, text)');
-select is(has_function_privilege('authenticated', 'private.authorize_member_change(uuid, uuid, text)', 'execute'), true, 'authenticated can execute private.authorize_member_change(uuid, uuid, text)');
+select is(has_function_privilege('authenticated', 'private.authorize_member_change(uuid, uuid, text)', 'execute'), false, 'authenticated cannot execute private.authorize_member_change(uuid, uuid, text) (only the RPCs call it)');
 
 select * from finish();
 rollback;

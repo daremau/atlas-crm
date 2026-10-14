@@ -154,8 +154,9 @@ begin
 end;
 $$;
 
-revoke execute on function private.authorize_member_change(uuid, uuid, text) from public, anon;
-grant execute on function private.authorize_member_change(uuid, uuid, text) to authenticated;
+-- Only the security-definer RPCs below call this helper, and they run as the function owner, so no
+-- client role needs execute on it (least privilege).
+revoke execute on function private.authorize_member_change(uuid, uuid, text) from public, anon, authenticated;
 
 -- 5. Role change. Security definer for the same reason as the helper (no direct write grants).
 create or replace function public.change_member_role(p_org_id uuid, p_user_id uuid, p_role text)
