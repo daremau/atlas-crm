@@ -24,6 +24,7 @@
     "db:reset": "supabase db reset",
     "db:migrate": "supabase migration up",
     "db:new": "supabase migration new",
+    "db:test": "supabase test db",
     "db:lint": "supabase db lint --level warning",
     "db:types": "node scripts/gen-db-types.mjs",
     "seed": "supabase db reset"
