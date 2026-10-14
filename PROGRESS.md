@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
+CRM-010 NestJS auth: JWT verification, request user context, 401s, request IDs, Pino, Problem Details (D-003, D-006)
 
 ---
 
@@ -33,7 +33,7 @@ CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
 - [x] CRM-006 Initial CI: format, lint, typecheck, unit tests, build (Vitest introduced in CRM-005, D-015)
 - [x] CRM-007 Supabase setup: migrations, seed, `pnpm db:*` scripts, type generation into `packages/database-types`
 - [x] CRM-008 Profiles linked to `auth.users` (trigger on sign-up), with RLS
-- [ ] CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
+- [x] CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
 - [ ] CRM-010 NestJS auth: JWT verification, request user context, 401s, request IDs, Pino, Problem Details (D-003, D-006)
 - [ ] CRM-011 Organizations: create (atomic RPC, D-002), list, select
 - [ ] CRM-012 Memberships: `organization_members`, roles, membership APIs
@@ -183,6 +183,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-018 DB behaviour is tested with pgTAP via `supabase test db`** (`pnpm db:test`, tests in `supabase/tests/*.test.sql`): constraints, triggers, RLS and RPCs. The JS cross-tenant harness through real Auth sessions still arrives in CRM-015; the two complement each other. `db:test` is not in CI until Supabase runs in CI (CRM-015); the local run is the evidence.
 - **D-019 Profiles are created by a security-definer trigger on `auth.users`** (`private.handle_new_user`, execute revoked from public/anon/authenticated). Users may only update `display_name` and `avatar_url` (column grants + RLS); no insert/delete policies. `private.set_updated_at()` execute is revoked from public/anon/authenticated (trigger functions are not execute-checked at fire time).
 
+- **D-020 Web auth.** `@supabase/ssr` cookie sessions; `apps/web/proxy.ts` refreshes the session (`getClaims()`) and does optimistic redirects; the `/app` layout re-checks with `getClaims()`; auth mutations are Server Actions that re-validate with the shared Zod schemas in `features/auth/schemas.ts`; the `next` redirect param is restricted to `/app` paths (`safeNext`). Local Auth: `site_url` is `http://localhost:3000`, minimum password length 8, email confirmations off. `tests/no-service-role.test.ts` permanently asserts the web app never mentions service-role or secret keys. Playwright smoke tests (`pnpm test:e2e`) are not in CI until CRM-073.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - Non-member access to an org route: respond `404` (hides existence) or `403`? Decide in CRM-011/014.
@@ -220,3 +222,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-14: CRM-006 implemented on branch `crm-006-initial-ci`: Vitest wired into api (SWC), worker (`lifecycle.ts` extracted from `main.ts`), web and contracts; GitHub Actions workflow `ci.yml`; CI badge in README. See D-016.
 - 2026-10-14: CRM-007 implemented on branch `crm-007-db-setup`: `db:*`/`seed` scripts, `private` schema + `set_updated_at()` base migration, stub seed, `@atlas/database-types` with `pnpm db:types` (D-017). Verified db:reset, db:lint, types diff-stable, private schema not exposed.
 - 2026-10-14: CRM-008 implemented on branch `crm-008-profiles`: `profiles` table + sign-up trigger + RLS + column grants, pgTAP suite (22 tests) and `pnpm db:test`, regenerated database types. See D-018, D-019.
+- 2026-10-14: CRM-009 implemented on branch `crm-009-auth-ui`: sign-up/sign-in/sign-out pages and Server Actions, `proxy.ts` session refresh and route protection, `/app` placeholder, shadcn input/label/card/field, Vitest unit tests and 4 Playwright smoke tests. See D-020.

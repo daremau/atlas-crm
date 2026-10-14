@@ -9,9 +9,17 @@ export default function Home() {
       <p className="max-w-md text-lg text-muted-foreground">
         A multi-tenant CRM for small sales teams: contacts, companies, deals and tasks in one place.
       </p>
-      <Link href="/sign-in" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}>
-        Sign in
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Link href="/sign-in" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}>
+          Sign in
+        </Link>
+        <Link
+          href="/sign-up"
+          className={cn(buttonVariants({ size: "lg", variant: "outline" }), "h-11 px-5 text-base")}
+        >
+          Create account
+        </Link>
+      </div>
     </main>
   );
 }
