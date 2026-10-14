@@ -75,13 +75,14 @@ apps/
 packages/
   config/               Typed environment loading and validation, fail fast (@atlas/config)
   contracts/            Placeholder for shared Zod schemas and types (@atlas/contracts)
+  database-types/       Generated Supabase types (@atlas/database-types)
   eslint-config/        Shared ESLint config (@atlas/eslint-config)
   typescript-config/    Shared tsconfig bases (@atlas/typescript-config)
 docs/
   implementation-plan.md  The full specification
-supabase/               Local Supabase config (config.toml); migrations arrive in CRM-007
+supabase/               Local Supabase config, migrations, seed
 docker-compose.yml      Local Redis
-scripts/                Repo tooling (write-local-env.mjs, behind `pnpm env:local`)
+scripts/                Repo tooling (write-local-env.mjs, gen-db-types.mjs)
 AGENTS.md  CONTRIBUTING.md  PROGRESS.md  README.md
 ```
 
@@ -138,7 +139,18 @@ The first `pnpm infra:start` pulls several Docker images and takes several minut
 
 Supabase realtime, edge runtime and analytics are disabled in `supabase/config.toml` (see D-014 in [PROGRESS.md](PROGRESS.md)). Redis has no password and listens on localhost only; set `REDIS_PORT` to change its host port. Run `pnpm infra:status` to see the local API keys; they are local-only and must never be committed.
 
-More commands arrive with later issues: `pnpm db:*` (CRM-007), `pnpm test:integration` (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
+More commands arrive with later issues, such as `pnpm test:integration` (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
+
+### Database workflow
+
+With local infrastructure running (`pnpm infra:start`):
+
+1. `pnpm db:new add_something` creates `supabase/migrations/<timestamp>_add_something.sql`. Write the SQL, with RLS in the same migration for any tenant table.
+2. `pnpm db:reset` recreates the local database from all migrations plus `supabase/seed.sql`. `pnpm db:migrate` applies only pending migrations.
+3. `pnpm db:types` regenerates `packages/database-types/src/database.ts` (formatted with Prettier, so reruns are diff-stable). CI has no database, so this file is committed.
+4. Commit the migration and the regenerated types together. Never edit a committed migration or the generated file by hand.
+
+`pnpm db:lint` checks SQL functions. `pnpm seed` is an alias of `db:reset`, because the Supabase CLI has no seed-only command. The `private` schema (RLS helpers) is not exposed through the API.
 
 ## Configuration
 
