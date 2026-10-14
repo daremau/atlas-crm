@@ -152,6 +152,7 @@ Target root commands, from plan §59. Each one becomes real in the issue noted. 
 | `pnpm db:migrate`                   | Apply pending migrations                       | CRM-007                           | ✅ available |
 | `pnpm db:new <name>`                | Create a new migration file                    | CRM-007                           | ✅ available |
 | `pnpm db:lint`                      | Lint SQL functions (warnings fail)             | CRM-007                           | ✅ available |
+| `pnpm db:test`                      | pgTAP tests (`supabase test db`)               | CRM-008                           | ✅ available |
 | `pnpm db:types`                     | Regenerate `packages/database-types`           | CRM-007                           | ✅ available |
 | `pnpm seed`                         | Alias of `db:reset` (CLI has no seed-only cmd) | CRM-087 (basic seed in CRM-007)   | ✅ available |
 
@@ -192,6 +193,7 @@ The plan's issue order has a few dependency gaps. Follow these rules. Each one i
   - Always `set search_path = ''` and schema-qualify everything.
   - Raise domain errors with a stable code in the message, for example `raise exception 'DEAL_VERSION_CONFLICT' using errcode = 'P0001'`. The API maps these codes to Problem Details. Never let raw Postgres errors reach clients.
   - `revoke execute … from public, anon`; grant only to `authenticated` (or `service_role` for worker-only functions).
+- **Least-privilege grants**: revoke defaults from `anon`/`authenticated`, grant only the needed commands, and use column-level `update` grants for user-editable columns.
 - **RLS**:
   - Enable it on every table in `public`, with no exceptions. Lookup tables are read-only through policy.
   - Membership checks go through helper functions in a non-exposed `private` schema, for example `private.is_org_member(org_id uuid)` and `private.has_org_role(org_id uuid, roles text[])`. Make them `stable security definer set search_path = ''` to avoid recursive policies on `organization_members`.
@@ -250,6 +252,7 @@ Rules:
 | --------------------------------------- | ---------------- | --------------------------------- | ------------------------------------ |
 | Unit                                    | Vitest           | `*.test.ts` next to the code      | Nothing external                     |
 | Integration (DB, RLS, RPC, API, worker) | Vitest           | `*.int.test.ts`                   | Local Supabase + Redis               |
+| DB (constraints, triggers, RLS, RPC)    | pgTAP            | `supabase/tests/*.test.sql`       | Local Supabase DB (`pnpm db:test`)   |
 | Tenant isolation                        | Vitest           | `apps/api/test/tenant-isolation/` | Local Supabase, real signed-in users |
 | E2E                                     | Playwright       | `apps/web/tests/e2e/`             | Full local stack                     |
 | Accessibility                           | Playwright + axe | alongside E2E                     | Full local stack                     |
