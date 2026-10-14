@@ -5,10 +5,12 @@ import type { CreateOrganizationRequest, Organization, Page, PageQuery } from "@
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { RequestUser } from "../auth/request-user.js";
 import { ZodValidationPipe } from "../common/errors/zod-validation.pipe.js";
+import { OrgScoped } from "./membership/org-scoped.decorator.js";
+import { RequireCapability } from "./membership/require-capability.decorator.js";
 import { OrganizationsService } from "./organizations.service.js";
 
-// Org selection here is by id for the caller's own organizations only; membership is enforced by
-// RLS in the repository (non-members get 404, D-025). CRM-014 adds the guard for org-scoped routes.
+// `GET :orgId` is organization-scoped: the membership guard answers 404 for non-members (D-025,
+// D-032). The list and create routes are not scoped to one organization.
 @Controller("organizations")
 export class OrganizationsController {
   constructor(private readonly organizations: OrganizationsService) {}
@@ -31,6 +33,8 @@ export class OrganizationsController {
   }
 
   @Get(":orgId")
+  @OrgScoped()
+  @RequireCapability("organization.read")
   get(
     @CurrentUser() user: RequestUser,
     @Param("orgId", new ZodValidationPipe(z.uuid())) orgId: string,

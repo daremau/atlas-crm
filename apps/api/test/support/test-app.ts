@@ -10,6 +10,8 @@ import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
 import { JWKS } from "../../src/auth/auth.tokens.js";
 import { ProfilesRepository } from "../../src/me/profiles.repository.js";
+import { MembersRepository } from "../../src/members/members.repository.js";
+import { MembershipRepository } from "../../src/organizations/membership/membership.repository.js";
 import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
 
 export const TEST_SUPABASE_URL = "http://127.0.0.1:54321";
@@ -93,6 +95,15 @@ export interface TestApp {
     findForUser: Mock<OrganizationsRepository["findForUser"]>;
     create: Mock<OrganizationsRepository["create"]>;
   };
+  /** Stubbed membership lookup used by `OrganizationMembershipGuard` (default: OWNER). */
+  membership: { findRole: Mock<MembershipRepository["findRole"]> };
+  /** Stubbed members repository (default: empty results). */
+  members: {
+    list: Mock<MembersRepository["list"]>;
+    find: Mock<MembersRepository["find"]>;
+    changeRole: Mock<MembersRepository["changeRole"]>;
+    remove: Mock<MembersRepository["remove"]>;
+  };
 }
 
 /**
@@ -114,6 +125,15 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("create not stubbed")),
     ),
   };
+  const membership = {
+    findRole: vi.fn<MembershipRepository["findRole"]>(() => Promise.resolve("OWNER")),
+  };
+  const members = {
+    list: vi.fn<MembersRepository["list"]>(() => Promise.resolve([])),
+    find: vi.fn<MembersRepository["find"]>(() => Promise.resolve(null)),
+    changeRole: vi.fn<MembersRepository["changeRole"]>(() => Promise.resolve()),
+    remove: vi.fn<MembersRepository["remove"]>(() => Promise.resolve()),
+  };
   let current: JWTVerifyGetKey = keys.jwks;
   const jwksProxy: JWTVerifyGetKey = (header, token) => current(header, token);
   const moduleRef = await Test.createTestingModule({
@@ -125,6 +145,10 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue({ findById: findProfile })
     .overrideProvider(OrganizationsRepository)
     .useValue(orgs)
+    .overrideProvider(MembershipRepository)
+    .useValue(membership)
+    .overrideProvider(MembersRepository)
+    .useValue(members)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -135,6 +159,8 @@ export async function createTestApp(): Promise<TestApp> {
     logs,
     findProfile,
     orgs,
+    membership,
+    members,
     setJwks: (getKey) => {
       current = getKey;
     },

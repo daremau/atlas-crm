@@ -29,7 +29,8 @@ function run(exception: unknown): { status: number; body: Record<string, unknown
 
 describe("ProblemDetailsFilter status mapping", () => {
   it.each([
-    [403, 400, "MALFORMED_REQUEST"],
+    // 403 now has its own generic code (CRM-012); it used to fall through to MALFORMED_REQUEST.
+    [403, 403, "FORBIDDEN"],
     [405, 400, "MALFORMED_REQUEST"],
     [415, 400, "MALFORMED_REQUEST"],
     [429, 400, "MALFORMED_REQUEST"],

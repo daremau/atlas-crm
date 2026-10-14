@@ -19,6 +19,7 @@ const GENERIC_DETAIL = "An unexpected error occurred.";
 const GENERIC_CODE_BY_STATUS: ReadonlyMap<number, ErrorCode> = new Map<number, ErrorCode>([
   [400, "MALFORMED_REQUEST"],
   [401, "AUTH_REQUIRED"],
+  [403, "FORBIDDEN"],
   [404, "NOT_FOUND"],
   [413, "PAYLOAD_TOO_LARGE"],
 ]);
