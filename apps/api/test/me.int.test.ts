@@ -1,12 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import request from "supertest";
-import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import { meResponseSchema, problemDetailsSchema } from "@atlas/contracts";
 import { httpServer } from "./support/test-app.js";
+import { signUpUser } from "./support/users.js";
+import type { TestUser } from "./support/users.js";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 
@@ -14,30 +14,7 @@ import { configureApp } from "../src/app.setup.js";
 loadEnvFileIfPresent();
 const config = loadApiConfig();
 
-interface TestUser {
-  id: string;
-  email: string;
-  displayName: string;
-  accessToken: string;
-}
-
-async function signUp(displayName: string): Promise<TestUser> {
-  const client = createClient(config.supabase.url, config.supabase.publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const email = `int-${randomUUID()}@example.com`;
-  const { data, error } = await client.auth.signUp({
-    email,
-    password: `pw-${randomUUID()}`,
-    options: { data: { display_name: displayName } },
-  });
-  if (error || !data.session || !data.user) {
-    throw new Error(`sign-up failed: ${error?.message ?? "no session (email confirmation on?)"}`);
-  }
-  return { id: data.user.id, email, displayName, accessToken: data.session.access_token };
-}
-
-let app: INestApplication;
+let app: NestExpressApplication;
 let alice: TestUser;
 let bob: TestUser;
 
@@ -45,11 +22,11 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot(config)],
   }).compile();
-  app = moduleRef.createNestApplication({ bufferLogs: true });
+  app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
   await app.init();
-  alice = await signUp("Alice Integration");
-  bob = await signUp("Bob Integration");
+  alice = await signUpUser(config, "Alice Integration");
+  bob = await signUpUser(config, "Bob Integration");
 });
 
 afterAll(async () => {

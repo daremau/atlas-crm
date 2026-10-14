@@ -11,14 +11,34 @@ import type { FieldError } from "./domain-error.js";
 
 const GENERIC_DETAIL = "An unexpected error occurred.";
 
-/** Maps an HTTP status to the registry code that carries it, if there is one. */
+/**
+ * Maps an HTTP status to the registry code that carries it.
+ *
+ * - 404 is NOT_FOUND and any status with a registry entry (401, 413, ...) uses that entry.
+ * - Every other 4xx has no code of its own, so it becomes MALFORMED_REQUEST (HTTP 400): the
+ *   client sent something the API cannot process. It must never surface as a 500.
+ * - 5xx is INTERNAL_ERROR.
+ */
 function codeForStatus(status: number): ErrorCode {
   if (status === 404) return "NOT_FOUND";
-  if (status === 400) return "VALIDATION_FAILED";
+  if (status === 400) return "MALFORMED_REQUEST";
   const match = (Object.keys(ERROR_CODES) as ErrorCode[]).find(
     (code) => ERROR_CODES[code].status === status,
   );
-  return match ?? "INTERNAL_ERROR";
+  if (match !== undefined) return match;
+  return status >= 400 && status < 500 ? "MALFORMED_REQUEST" : "INTERNAL_ERROR";
+}
+
+/**
+ * Errors raised by Express body parsers (`body-parser`) before any Nest handler runs. They carry
+ * a `type` such as `entity.parse.failed` and a 4xx `status`; Nest wraps some but not all of them.
+ */
+function bodyParserCode(exception: unknown): ErrorCode | null {
+  if (typeof exception !== "object" || exception === null) return null;
+  const { type } = exception as { type?: unknown };
+  if (type === "entity.too.large") return "PAYLOAD_TOO_LARGE";
+  if (typeof type === "string" && type.startsWith("entity.")) return "MALFORMED_REQUEST";
+  return null;
 }
 
 export function zodErrorsToFieldErrors(error: ZodError): FieldError[] {
@@ -48,6 +68,8 @@ function translate(exception: unknown): Translated | null {
     // Nest's own message is never echoed: it can leak internals and is not part of the contract.
     return { code: codeForStatus(exception.getStatus()) };
   }
+  const parserCode = bodyParserCode(exception);
+  if (parserCode !== null) return { code: parserCode };
   return null;
 }
 

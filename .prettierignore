@@ -6,3 +6,4 @@ coverage
 supabase/.temp
 docs/implementation-plan.md
 .claude/settings.local.json
+supabase/signing_keys.json

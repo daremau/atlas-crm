@@ -7,7 +7,10 @@ export const ERROR_CODES = {
   AUTH_INVALID_TOKEN: { status: 401, title: "Invalid access token" },
   AUTH_TOKEN_EXPIRED: { status: 401, title: "Access token expired" },
   VALIDATION_FAILED: { status: 400, title: "Validation failed" },
+  MALFORMED_REQUEST: { status: 400, title: "Malformed request" },
   NOT_FOUND: { status: 404, title: "Resource not found" },
+  ORGANIZATION_SLUG_TAKEN: { status: 409, title: "Organization slug already taken" },
+  PAYLOAD_TOO_LARGE: { status: 413, title: "Payload too large" },
   INTERNAL_ERROR: { status: 500, title: "Internal server error" },
 } as const;
 

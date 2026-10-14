@@ -11,6 +11,7 @@ import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
 import { MeModule } from "./me/me.module.js";
+import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { SupabaseModule } from "./supabase/supabase.module.js";
 
 export interface AppModuleOptions {
@@ -35,6 +36,7 @@ export class AppModule {
         AuthModule,
         HealthModule,
         MeModule,
+        OrganizationsModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };
