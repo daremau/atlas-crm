@@ -158,7 +158,7 @@ With local infrastructure running (`pnpm infra:start`):
 
 Sign-up and sign-in use email and password through Supabase Auth, with cookie sessions via `@supabase/ssr` (`apps/web/proxy.ts` refreshes the session; `/app` is protected). Locally, email confirmations are off (`enable_confirmations = false`), so signing up signs you in immediately, and the minimum password length is 8. Open the app at `http://localhost:3000`, not `127.0.0.1`: the Auth `site_url` is `localhost`, and cookies differ between the two hosts. After changing `supabase/config.toml`, restart with `pnpm infra:stop && pnpm infra:start`.
 
-`pnpm test:e2e` runs the Playwright smoke tests (`apps/web/tests/e2e`). It needs `pnpm infra:start` and `pnpm env:local` first, and starts `pnpm dev` itself unless a server is already running (set `WEB_PORT` for another port). The first run may need `pnpm --filter @atlas/web exec playwright install chromium`.
+`pnpm test:e2e` runs the Playwright smoke tests (`apps/web/tests/e2e`). It needs `pnpm infra:start` and `pnpm env:local` first. Playwright starts the API (`pnpm --filter @atlas/api dev`) and the web app (`pnpm dev`) itself, and stops what it started, unless servers are already running on ports 4000 and 3000 (set `API_PORT` / `WEB_PORT` for others). The first run may need `pnpm --filter @atlas/web exec playwright install chromium`.
 
 ### API authentication (local)
 
@@ -175,6 +175,16 @@ TOKEN=$(curl -s "$SUPABASE_URL/auth/v1/token?grant_type=password" \
 curl -s -H "Authorization: Bearer $TOKEN" localhost:4000/api/v1/me   # with the API running
 curl -si localhost:4000/api/v1/me                                    # 401 problem+json
 ```
+
+### Organizations (API)
+
+| Method and path                    | Description                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `GET /api/v1/organizations`        | The caller's organizations, keyset-paginated (`?limit=1..100&cursor=`)   |
+| `POST /api/v1/organizations`       | Create an organization (body `{ name, slug }`); the caller becomes OWNER |
+| `GET /api/v1/organizations/:orgId` | One organization; `404` for non-members (never `403`, D-025)             |
+
+Lists return `{ items, nextCursor }`; pass `nextCursor` back as `cursor` until it is `null` (D-027). Creation calls the `create_organization` RPC, which inserts the organization and the OWNER membership in one transaction (D-002); a taken slug is `409 ORGANIZATION_SLUG_TAKEN`. In the web app, the current organization is remembered in an `atlas_org` cookie. That is a UX convenience only: it is never an authorization input, and the API checks membership on every request (D-028).
 
 ## Configuration
 

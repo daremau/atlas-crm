@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-011 Organizations: create (atomic RPC, D-002), list, select
+CRM-012 Memberships: `organization_members`, roles, membership APIs
 
 ---
 
@@ -35,7 +35,7 @@ CRM-011 Organizations: create (atomic RPC, D-002), list, select
 - [x] CRM-008 Profiles linked to `auth.users` (trigger on sign-up), with RLS
 - [x] CRM-009 Auth UI: sign up, sign in, sign out, session handling, protected routes
 - [x] CRM-010 NestJS auth: JWT verification, request user context, 401s, request IDs, Pino, Problem Details (D-003, D-006)
-- [ ] CRM-011 Organizations: create (atomic RPC, D-002), list, select
+- [x] CRM-011 Organizations: create (atomic RPC, D-002), list, select
 - [ ] CRM-012 Memberships: `organization_members`, roles, membership APIs
 - [ ] CRM-013 Invitations: create, accept, expiry, role assignment
 - [ ] CRM-014 RBAC: central capability map, NestJS guards/decorators
@@ -189,9 +189,15 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-023 Request IDs.** `X-Request-ID` is accepted only if it matches `^[A-Za-z0-9._:-]{1,128}$`, otherwise `req_<uuid without dashes>` is generated. The middleware is registered first (`configureApp`) so every response, including 404 and `/health/live`, carries the header. Propagation beyond the API is CRM-061/062.
 - **D-024 Logging.** `@atlas/logger` (pino, `REDACT_PATHS`, injectable destination) plus `nestjs-pino`. The request serializer logs only `{ id, method, url }` and the response only `{ statusCode }`, so headers never reach logs; redaction stays as defence in depth. `RequestUser.accessToken` is non-enumerable so it cannot be serialized by accident. `/health/live` is not logged. nestjs-pino keeps one process-wide pino-http instance, so API tests create one Nest app per test file.
 
+- **D-025 Non-members get 404, never 403.** `GET /organizations/:orgId` answers `404 NOT_FOUND` for an unknown id and for an organization the caller does not belong to, with identical bodies, so existence is not confirmed. CRM-014's `OrganizationMembershipGuard` must keep this.
+- **D-026 Web data fetching.** Server state is fetched in Server Components and changed through Server Actions that call the API (`apps/web/lib/api/server.ts`, server-only; typed `ApiError` from Problem Details). The browser never calls Supabase for CRM data. TanStack Query arrives with the first client-side interactive data screen (CRM-017), so AGENTS.md section 10 holds from there.
+- **D-027 Pagination contract.** Every list endpoint takes `?limit` (1-100, default 25, server-enforced) and an opaque `cursor`, and returns `{ items, nextCursor }` (`nextCursor` is null on the last page). Cursors are base64url JSON of the keyset (organizations: `(name, id)`), validated on decode (`apps/api/src/common/pagination/cursor.ts`); the service fetches `limit + 1` rows to detect a next page.
+- **D-028 Organization selection is UX only.** The web app remembers the current org in an `atlas_org` cookie (httpOnly, sameSite lax). It is never trusted for authorization; a stale or forged value falls back to the first org. `selectOrganization` re-checks membership via the API before writing it.
+- **D-029 RLS helper and RPC patterns (CRM-011).** `private.is_org_member(org_id)` and `private.has_org_role(org_id, roles[])` are `stable security definer set search_path = ''`, executable by `authenticated` only. Tenant tables grant `select` only and have no write policies; writes go through RPCs. `create_organization` is `security definer` (callers have no insert rights), authenticates via `auth.uid()` and raises `AUTH_REQUIRED`, `ORGANIZATION_SLUG_TAKEN`, `VALIDATION_FAILED` as `P0001`. Repositories map PostgREST errors with `mapPostgrestError` (P0001 + registry code becomes that DomainError; anything else is logged and becomes `INTERNAL_ERROR`).
+- **D-030 Body parsing and 4xx mapping.** The JSON body limit is an explicit `100kb`. Body-parser failures reach `ProblemDetailsFilter`: bad JSON becomes `400 MALFORMED_REQUEST`, oversized bodies `413 PAYLOAD_TOO_LARGE`, and any other `HttpException` 4xx without its own registry code becomes `400 MALFORMED_REQUEST` instead of a 500.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
-- Non-member access to an org route: respond `404` (hides existence) or `403`? Decide in CRM-011/014.
 - Zod → OpenAPI generation approach (e.g. `nestjs-zod` vs. `zod-openapi`): decide in CRM-010 or CRM-016.
 - JWT verification method: JWKS with `jose` vs. `supabase.auth.getClaims()`. Decide in CRM-010 based on the local Supabase signing-key setup.
 
@@ -213,6 +219,10 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - The worker's generated `.env` uses the legacy `service_role` JWT (`SUPABASE_SERVICE_ROLE_KEY`). When the worker first uses Supabase (CRM-037), evaluate switching to the newer `sb_secret_…` secret key and rename the variable consistently.
 - Required checks: not available on current plan. `gh api repos/daremau/atlas-crm/branches/main/protection` and `/rulesets` return 403 ("Upgrade to GitHub Pro or make this repository public"). The supervisor must wait for green CI before merging.
 
+- The org switcher lists at most the first 100 organizations (`limit=100`); a searchable switcher is not built yet.
+- Server Component errors reach the browser without their message in production, so `app/app/error.tsx` can only show the Next.js `digest`; expected API failures in the `/app` layout are rendered with the API `requestId` (`ApiErrorPanel`).
+- `supabase/signing_keys.json` is now in `.prettierignore` (the generated key file made `format:check` fail locally).
+
 ## Environment Notes
 
 Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Docker 29.8.1. Supabase CLI not installed globally (see D-008).
@@ -232,3 +242,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-14: CRM-008 implemented on branch `crm-008-profiles`: `profiles` table + sign-up trigger + RLS + column grants, pgTAP suite (22 tests) and `pnpm db:test`, regenerated database types. See D-018, D-019.
 - 2026-10-14: CRM-009 implemented on branch `crm-009-auth-ui`: sign-up/sign-in/sign-out pages and Server Actions, `proxy.ts` session refresh and route protection, `/app` placeholder, shadcn input/label/card/field, Vitest unit tests and 4 Playwright smoke tests. See D-020.
 - 2026-10-14: CRM-010 implemented on branch `crm-010-api-auth`: ES256 local signing key, `@atlas/contracts` error registry/Problem Details/`/me` schema, `@atlas/logger`, API request IDs, global `AuthGuard` with JWKS verification, `ProblemDetailsFilter`, nestjs-pino, `GET /api/v1/me`, unit and integration tests (`pnpm test:integration`). See D-021 to D-024.
+- 2026-10-14: CRM-011 implemented on branch `crm-011-organizations`: `organizations`/`organization_members` tables, RLS helpers, `create_organization` RPC (pgTAP, 30 tests), contracts (errors, organization, pagination), API organizations module with PostgREST error mapping, cursor helper and body-limit/4xx handling, web onboarding, org switcher and server-only API client. See D-025 to D-030.
