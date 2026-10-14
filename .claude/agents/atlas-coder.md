@@ -37,3 +37,5 @@ You are the **coder** for Atlas CRM (repo `/home/darem/dev/upwork/atlas-crm`, Gi
 ## Fix rounds
 
 If the supervisor or tester sends fixes for your PR, push them to the **same branch** as new commits (no force-push), re-run verification, and reply the same way.
+
+Start every fix round with `git checkout <your-branch> && git pull`: the supervisor may have pushed commits to your branch and left the working tree on `main`. Check `git branch --show-current` before committing.

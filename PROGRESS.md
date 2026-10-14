@@ -211,7 +211,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
   - (F2, the `/sign-in` prefetch 404, was confirmed gone in the CRM-009 QA pass.)
 
 - QA follow-ups from CRM-009 (tester, PR #119):
-  - **F-1:** touch targets under 44px at 390px on `/sign-in`, `/sign-up` and `/app`: 32px inputs, 36px submit button, 18px text links and a 32px "Sign out" button. Fix globally (input and button sizes on touch, padded inline links) in CRM-084 (responsive pass).
+  - **F-1:** touch targets under 44px at 390px on `/sign-in`, `/sign-up` and `/app`: 32px inputs, 36px submit button, 18px text links and a 32px "Sign out" button. Fix globally (input and button sizes on touch, padded inline links) in CRM-084 (responsive pass). The CRM-011 QA pass (Q-4) found the same on `/onboarding` and in the org switcher: 36px trigger and menu items, 32px inputs, 20px Cancel link.
   - **F-2 (nit):** Chromium logs `net::ERR_ABORTED` for in-flight `/sign-in?_rsc=` prefetches when a navigation follows immediately. This is browser noise, not an error and not a 4xx/5xx. No action.
 
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
