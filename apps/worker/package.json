@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@atlas/eslint-config": "workspace:*",
@@ -16,7 +17,8 @@
     "@types/node": "^24.19.1",
     "eslint": "^10.11.0",
     "tsx": "4.23.15",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "~5.0.3"
   },
   "dependencies": {
     "@atlas/config": "workspace:*"

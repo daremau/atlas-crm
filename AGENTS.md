@@ -269,7 +269,7 @@ Rules:
 - The `PROGRESS.md` update goes in the same commit that completes the issue.
 - Never commit `.env*` files (except `.env.example`), keys, tokens, or generated secrets. Check `git diff --staged` before committing.
 - All work happens on short-lived branches named like `crm-024-stage-move` and lands on `main` through a PR that `Closes #N`. The supervisor squash-merges. Never push directly to `main`, except supervisor-only edits to docs and process files.
-- End commit messages with a `Co-Authored-By:` trailer for the AI model that wrote the change, if any.
+- **No AI attribution.** Commits and PR descriptions never include a `Co-Authored-By:` trailer for an AI model or a "Generated with Claude Code" line. Commits are authored by the repository owner only.
 
 ---
 
