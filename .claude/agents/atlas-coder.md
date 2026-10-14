@@ -30,7 +30,7 @@ You are the **coder** for Atlas CRM (repo `/home/darem/dev/upwork/atlas-crm`, Gi
 
 1. Run the plan's verification list, at minimum `rtk proxy pnpm format:check && rtk proxy pnpm lint && rtk proxy pnpm typecheck && rtk proxy pnpm test:unit && rtk proxy pnpm build` (plus `db:test` / integration tests when the plan says so). Fix every failure.
 2. Update the docs the plan names, and `PROGRESS.md`: tick the issue, set Next, add decisions or known issues, and a one-line session log entry.
-3. Commit with Conventional Commits that include the issue ID (e.g. `feat(api): add auth guard (CRM-010)`). End each message with the trailer `Co-Authored-By: Claude Sonnet <noreply@anthropic.com>`. Check `git diff --staged` first.
+3. Commit with Conventional Commits that include the issue ID (e.g. `feat(api): add auth guard (CRM-010)`). **Do not add any `Co-Authored-By:` trailer or AI attribution** to commits or the PR body (owner rule, AGENTS.md §12). Check `git diff --staged` first.
 4. Push, then `gh pr create --repo daremau/atlas-crm --base main --title "CRM-<NNN> <issue title>"`. The body (see `.github/pull_request_template.md`) has: `Closes #<N>`, Summary, Verification (commands and real results), Deviations, Open questions.
 5. **Do not merge.** Reply to the supervisor with: the PR URL, verification results with short real output snippets, deviations, and anything unverified. Be strictly factual: if something failed or wasn't run, say so.
 
