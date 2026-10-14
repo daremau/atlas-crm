@@ -147,11 +147,13 @@ Target root commands, from plan §59. Each one becomes real in the issue noted. 
 | `pnpm test:e2e`                     | Playwright                                     | CRM-073 (smoke earlier if useful) | ⏳ planned   |
 | `pnpm infra:start` / `infra:stop`   | Supabase local + Redis (Docker Compose)        | CRM-004                           | ✅ available |
 | `pnpm env:local`                    | Write per-app `.env` files from local Supabase | CRM-005                           | ✅ available |
-| `pnpm db:start` / `db:stop`         | Supabase local only                            | CRM-007                           | ⏳ planned   |
-| `pnpm db:reset`                     | Recreate DB from migrations + seed             | CRM-007                           | ⏳ planned   |
-| `pnpm db:migrate`                   | Apply pending migrations                       | CRM-007                           | ⏳ planned   |
-| `pnpm db:types`                     | Regenerate `packages/database-types`           | CRM-007                           | ⏳ planned   |
-| `pnpm seed`                         | Deterministic demo seed                        | CRM-087 (basic seed in CRM-007)   | ⏳ planned   |
+| `pnpm db:start` / `db:stop`         | Supabase local only                            | CRM-007                           | ✅ available |
+| `pnpm db:reset`                     | Recreate DB from migrations + seed             | CRM-007                           | ✅ available |
+| `pnpm db:migrate`                   | Apply pending migrations                       | CRM-007                           | ✅ available |
+| `pnpm db:new <name>`                | Create a new migration file                    | CRM-007                           | ✅ available |
+| `pnpm db:lint`                      | Lint SQL functions (warnings fail)             | CRM-007                           | ✅ available |
+| `pnpm db:types`                     | Regenerate `packages/database-types`           | CRM-007                           | ✅ available |
+| `pnpm seed`                         | Alias of `db:reset` (CLI has no seed-only cmd) | CRM-087 (basic seed in CRM-007)   | ✅ available |
 
 Minimum verification before every commit: `pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build`. Add `pnpm test:integration` for any change touching migrations, RLS, RPC functions, repositories, guards, or the worker.
 
@@ -175,7 +177,7 @@ The plan's issue order has a few dependency gaps. Follow these rules. Each one i
 
 ## 7. Database conventions
 
-- **Migrations**: `supabase/migrations/`, created with `pnpm exec supabase migration new <snake_case_name>`. Once a migration is committed, never edit it; add a new one. `pnpm db:reset` must always succeed from an empty database.
+- **Migrations**: `supabase/migrations/`, created with `pnpm db:new <snake_case_name>`. Once a migration is committed, never edit it; add a new one. `pnpm db:reset` must always succeed from an empty database.
 - **Generated types**: after every schema change run `pnpm db:types` and commit the result in the same commit.
 - **Keys and time**: `uuid` primary keys (`default gen_random_uuid()`), every timestamp `timestamptz`, `created_at default now()`, `updated_at` maintained by a shared trigger.
 - **Tenant columns**: every organization-owned table has `organization_id uuid not null references organizations(id) on delete cascade`, and indexes begin with `organization_id`.

@@ -1,0 +1,1 @@
+-- Local development seed. Deterministic demo data arrives in CRM-087.
