@@ -30,10 +30,16 @@ test("sign-up lands on onboarding; slug follows the name until edited; org is cr
   await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
 });
 
-test("validation errors are shown on the form", async ({ page }) => {
+test("validation errors are shown on the form in plain language", async ({ page }) => {
   await signUp(page, uniqueEmail());
   await page.getByRole("button", { name: "Create organization" }).click();
   await expect(page.getByLabel("Organization name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Enter an organization name")).toBeVisible();
+  await page.getByLabel("Organization name").fill("Ok");
+  await page.getByLabel("URL name").fill("ab");
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByText("URL name must be 3–48 characters")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Too small");
   await expect(page).toHaveURL(/\/onboarding$/);
 });
 
@@ -94,4 +100,29 @@ test("signing out still works from the app header", async ({ page }) => {
 test("/onboarding requires sign-in", async ({ page }) => {
   await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("a 100-character unbroken name does not cause horizontal scroll at 390px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, uniqueEmail());
+  const name = "W".repeat(100);
+  await createOrganization(page, name, `wide-${uniqueSuffix()}`);
+  await expect(page.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+  expect(await fits()).toBe(true);
+
+  await openSwitcher(page);
+  await expect(page.getByRole("menuitem", { name: "Create organization" })).toBeVisible();
+  expect(await fits()).toBe(true);
+  const popup = await page.getByRole("menu").boundingBox();
+  expect(popup?.width ?? 0).toBeLessThanOrEqual(390 - 32 + 1);
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.keyboard.press("Escape");
+  expect(await fits()).toBe(true);
 });

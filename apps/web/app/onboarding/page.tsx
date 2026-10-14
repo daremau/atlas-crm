@@ -8,12 +8,14 @@ import { ApiError } from "@/lib/api/errors";
 export const metadata: Metadata = { title: "Create an organization | Atlas CRM" };
 
 export default async function OnboardingPage() {
-  let hasOrganizations: boolean;
+  // The list only decides the wording and whether "Cancel" is offered. If the API is down the
+  // page must still render: the form then reports the failure, with a reference, on submit.
+  let hasOrganizations = false;
   try {
     hasOrganizations = (await listOrganizations()).length > 0;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-    throw error;
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 401) redirect("/sign-in");
   }
 
   return (

@@ -11,8 +11,8 @@ export default async function AppHome() {
   if (current === null) redirect("/onboarding");
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">
+    <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center">
+      <h1 className="w-full max-w-full min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
         {current.name} · {roleLabel(current.role)}
       </h1>
       <p className="text-muted-foreground">Your dashboard will appear here.</p>

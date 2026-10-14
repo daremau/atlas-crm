@@ -27,19 +27,21 @@ export function OrgSwitcher({ orgs, currentId }: { orgs: Organization[]; current
   }
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 max-w-full flex-col">
       <Menu.Root>
         <Menu.Trigger
           aria-label="Switch organization"
           disabled={pending}
           className="inline-flex h-9 max-w-56 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
         >
-          <span className="truncate">{current?.name ?? "Select organization"}</span>
+          <span className="truncate" title={current?.name}>
+            {current?.name ?? "Select organization"}
+          </span>
           <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner align="start" sideOffset={6}>
-            <Menu.Popup className="z-50 min-w-60 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none">
+            <Menu.Popup className="z-50 min-w-60 max-w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none">
               <Menu.Group>
                 <Menu.GroupLabel className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                   Organizations
@@ -53,7 +55,9 @@ export function OrgSwitcher({ orgs, currentId }: { orgs: Organization[]; current
                       choose(org.id);
                     }}
                   >
-                    <span className="min-w-0 flex-1 truncate">{org.name}</span>
+                    <span className="min-w-0 flex-1 truncate" title={org.name}>
+                      {org.name}
+                    </span>
                     <span className="text-xs text-muted-foreground">{roleLabel(org.role)}</span>
                     {org.id === currentId ? (
                       <Check aria-label="Current organization" className="size-4 shrink-0" />

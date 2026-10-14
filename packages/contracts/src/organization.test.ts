@@ -47,6 +47,26 @@ describe("createOrganizationRequestSchema", () => {
   });
 });
 
+describe("organization validation messages", () => {
+  const messages = (input: unknown) =>
+    createOrganizationRequestSchema.safeParse(input).error?.issues.map((i) => i.message);
+
+  it("uses human messages for every rule", () => {
+    expect(messages({ name: "", slug: "acme" })).toEqual(["Enter an organization name"]);
+    expect(messages({ name: "x".repeat(101), slug: "acme" })).toEqual([
+      "Name must be 100 characters or fewer",
+    ]);
+    expect(messages({ name: "Acme", slug: "ab" })).toEqual(["URL name must be 3–48 characters"]);
+    expect(messages({ name: "Acme", slug: "x".repeat(49) })).toEqual([
+      "URL name must be 3–48 characters",
+    ]);
+    expect(messages({ name: "Acme", slug: "A B" })).toEqual([
+      "Use lowercase letters, numbers and single hyphens.",
+    ]);
+    expect(messages({})).toEqual(["Enter an organization name", "Enter a URL name"]);
+  });
+});
+
 describe("pagination", () => {
   it("defaults the limit to 25", () => {
     expect(pageQuerySchema.parse({})).toEqual({ limit: 25 });
