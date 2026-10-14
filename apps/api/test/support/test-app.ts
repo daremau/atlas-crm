@@ -1,0 +1,118 @@
+import type { Server } from "node:http";
+import { Test } from "@nestjs/testing";
+import { vi } from "vitest";
+import type { Mock } from "vitest";
+import type { INestApplication } from "@nestjs/common";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import type { CryptoKey, JWTPayload } from "jose";
+import type { ApiConfig } from "@atlas/config";
+import { AppModule } from "../../src/app.module.js";
+import { configureApp } from "../../src/app.setup.js";
+import { JWKS } from "../../src/auth/auth.tokens.js";
+import { ProfilesRepository } from "../../src/me/profiles.repository.js";
+
+export const TEST_SUPABASE_URL = "http://127.0.0.1:54321";
+export const TEST_ISSUER = `${TEST_SUPABASE_URL}/auth/v1`;
+
+export const testConfig: ApiConfig = {
+  nodeEnv: "test",
+  port: 0,
+  logLevel: "debug",
+  webOrigin: "http://localhost:3000",
+  supabase: { url: TEST_SUPABASE_URL, publishableKey: "test-publishable-key" },
+};
+
+export interface TestKeys {
+  privateKey: CryptoKey;
+  jwks: ReturnType<typeof createLocalJWKSet>;
+}
+
+export async function createTestKeys(): Promise<TestKeys> {
+  const { publicKey, privateKey } = await generateKeyPair("ES256");
+  const jwk = { ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256", use: "sig" };
+  return { privateKey, jwks: createLocalJWKSet({ keys: [jwk] }) };
+}
+
+export const TEST_USER_ID = "5b1f7f0e-6a55-4d0a-9d4b-6f0a5d6f3b11";
+
+export interface MintOptions {
+  claims?: JWTPayload;
+  issuer?: string;
+  audience?: string;
+  expiresIn?: string | number;
+  subject?: string | null;
+}
+
+/** Signs an ES256 token the way local Supabase does. Overrides let tests build bad tokens. */
+export async function mintToken(key: CryptoKey, options: MintOptions = {}): Promise<string> {
+  const jwt = new SignJWT({ role: "authenticated", email: "user@example.com", ...options.claims })
+    .setProtectedHeader({ alg: "ES256", kid: "test-key" })
+    .setIssuedAt()
+    .setIssuer(options.issuer ?? TEST_ISSUER)
+    .setAudience(options.audience ?? "authenticated")
+    .setExpirationTime(options.expiresIn ?? "5m");
+  if (options.subject !== null) {
+    jwt.setSubject(options.subject ?? TEST_USER_ID);
+  }
+  return jwt.sign(key);
+}
+
+export class LogCapture {
+  private readonly chunks: string[] = [];
+  readonly destination = {
+    write: (chunk: string): void => {
+      this.chunks.push(chunk);
+    },
+  };
+  clear(): void {
+    this.chunks.length = 0;
+  }
+  text(): string {
+    return this.chunks.join("");
+  }
+  lines(): Record<string, unknown>[] {
+    return this.chunks
+      .flatMap((chunk) => chunk.split("\n"))
+      .filter((line) => line.trim() !== "")
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+  }
+}
+
+export interface TestApp {
+  app: INestApplication;
+  keys: TestKeys;
+  logs: LogCapture;
+  /** Stubbed repository: change its behaviour per test with `mockResolvedValue` etc. */
+  findProfile: Mock<ProfilesRepository["findById"]>;
+}
+
+/**
+ * Boots the real `AppModule` in-process with a local JWKS and a stubbed profiles repository.
+ *
+ * Create at most ONE app per test file: nestjs-pino keeps a process-wide pino-http instance, so a
+ * second app in the same module registry would log into the first app's stream.
+ */
+export async function createTestApp(): Promise<TestApp> {
+  const keys = await createTestKeys();
+  const logs = new LogCapture();
+  const findProfile = vi.fn<ProfilesRepository["findById"]>(() =>
+    Promise.resolve({ id: TEST_USER_ID, displayName: "Test User", avatarUrl: null }),
+  );
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule.forRoot(testConfig, { logDestination: logs.destination })],
+  })
+    .overrideProvider(JWKS)
+    .useValue(keys.jwks)
+    .overrideProvider(ProfilesRepository)
+    .useValue({ findById: findProfile })
+    .compile();
+  const app = moduleRef.createNestApplication({ bufferLogs: true });
+  configureApp(app);
+  await app.init();
+  return { app, keys, logs, findProfile };
+}
+
+/** `getHttpServer()` is typed `any`; supertest takes a Node HTTP server. */
+export function httpServer(app: INestApplication): Server {
+  return app.getHttpServer() as Server;
+}

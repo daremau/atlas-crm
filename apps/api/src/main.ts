@@ -1,9 +1,10 @@
 import "reflect-metadata";
-import { Logger, RequestMethod } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { ConfigError, loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import type { ApiConfig } from "@atlas/config";
+import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
+import { configureApp } from "./app.setup.js";
 
 /** Fail fast: an invalid environment stops the process before Nest boots. */
 function loadConfigOrExit(): ApiConfig {
@@ -22,14 +23,12 @@ function loadConfigOrExit(): ApiConfig {
 async function bootstrap(): Promise<void> {
   const config = loadConfigOrExit();
 
-  const app = await NestFactory.create(AppModule.forRoot(config));
-  app.setGlobalPrefix("api/v1", {
-    exclude: [{ path: "health/live", method: RequestMethod.GET }],
-  });
+  const app = await NestFactory.create(AppModule.forRoot(config), { bufferLogs: true });
+  configureApp(app);
   app.enableShutdownHooks();
 
   await app.listen(config.port);
-  new Logger("Bootstrap").log(`API listening on ${await app.getUrl()}`);
+  app.get(Logger).log(`API listening on ${await app.getUrl()}`, "Bootstrap");
 }
 
 await bootstrap();
