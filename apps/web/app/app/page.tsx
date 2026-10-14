@@ -1,25 +1,21 @@
 import type { Metadata } from "next";
-import { Button } from "@/components/ui/button";
-import { signOut } from "@/features/auth/actions";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { getOrganizationContext } from "@/features/organizations/api";
+import { roleLabel } from "@/features/organizations/roles";
 
 export const metadata: Metadata = { title: "Atlas CRM" };
 
-// Minimal signed-in placeholder; the real app shell arrives in later UI issues.
+// Placeholder for the dashboard (CRM-032): shows the current organization and the caller's role.
 export default async function AppHome() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = typeof data?.claims.email === "string" ? data.claims.email : "unknown";
+  const { current } = await getOrganizationContext();
+  if (current === null) redirect("/onboarding");
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Atlas CRM</h1>
-      <p className="text-muted-foreground">Signed in as {email}</p>
-      <form action={signOut}>
-        <Button type="submit" variant="outline">
-          Sign out
-        </Button>
-      </form>
+    <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center">
+      <h1 className="w-full max-w-full min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+        {current.name} · {roleLabel(current.role)}
+      </h1>
+      <p className="text-muted-foreground">Your dashboard will appear here.</p>
     </main>
   );
 }

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { ConfigError, loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import type { ApiConfig } from "@atlas/config";
 import { Logger } from "nestjs-pino";
@@ -23,7 +24,9 @@ function loadConfigOrExit(): ApiConfig {
 async function bootstrap(): Promise<void> {
   const config = loadConfigOrExit();
 
-  const app = await NestFactory.create(AppModule.forRoot(config), { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
+    bufferLogs: true,
+  });
   configureApp(app);
   app.enableShutdownHooks();
 

@@ -9,7 +9,11 @@ export async function proxy(request: NextRequest) {
   const { response, claims } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 
-  const isProtected = pathname === "/app" || pathname.startsWith("/app/");
+  const isProtected =
+    pathname === "/app" ||
+    pathname.startsWith("/app/") ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/onboarding/");
   const isAuthPage = pathname === "/sign-in" || pathname === "/sign-up";
 
   if (!claims && isProtected) {

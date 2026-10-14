@@ -11,14 +11,42 @@ import type { FieldError } from "./domain-error.js";
 
 const GENERIC_DETAIL = "An unexpected error occurred.";
 
-/** Maps an HTTP status to the registry code that carries it, if there is one. */
-function codeForStatus(status: number): ErrorCode {
-  if (status === 404) return "NOT_FOUND";
-  if (status === 400) return "VALIDATION_FAILED";
-  const match = (Object.keys(ERROR_CODES) as ErrorCode[]).find(
-    (code) => ERROR_CODES[code].status === status,
-  );
-  return match ?? "INTERNAL_ERROR";
+/**
+ * Generic codes an `HttpException` may be mapped to by status alone. Domain-specific codes (for
+ * example ORGANIZATION_SLUG_TAKEN, also 409) are only ever raised explicitly, so a framework error
+ * that happens to share a status must not be reported as one of them.
+ */
+const GENERIC_CODE_BY_STATUS: ReadonlyMap<number, ErrorCode> = new Map<number, ErrorCode>([
+  [400, "MALFORMED_REQUEST"],
+  [401, "AUTH_REQUIRED"],
+  [404, "NOT_FOUND"],
+  [413, "PAYLOAD_TOO_LARGE"],
+]);
+
+/**
+ * Maps an `HttpException` status to a generic registry code.
+ *
+ * - Statuses in GENERIC_CODE_BY_STATUS use that code.
+ * - Every other 4xx has no generic code yet, so it becomes MALFORMED_REQUEST (HTTP 400): the
+ *   client sent something the API cannot process. It must never surface as a 500.
+ * - 5xx is INTERNAL_ERROR.
+ */
+export function codeForStatus(status: number): ErrorCode {
+  const generic = GENERIC_CODE_BY_STATUS.get(status);
+  if (generic !== undefined) return generic;
+  return status >= 400 && status < 500 ? "MALFORMED_REQUEST" : "INTERNAL_ERROR";
+}
+
+/**
+ * Errors raised by Express body parsers (`body-parser`) before any Nest handler runs. They carry
+ * a `type` such as `entity.parse.failed` and a 4xx `status`; Nest wraps some but not all of them.
+ */
+function bodyParserCode(exception: unknown): ErrorCode | null {
+  if (typeof exception !== "object" || exception === null) return null;
+  const { type } = exception as { type?: unknown };
+  if (type === "entity.too.large") return "PAYLOAD_TOO_LARGE";
+  if (typeof type === "string" && type.startsWith("entity.")) return "MALFORMED_REQUEST";
+  return null;
 }
 
 export function zodErrorsToFieldErrors(error: ZodError): FieldError[] {
@@ -48,6 +76,8 @@ function translate(exception: unknown): Translated | null {
     // Nest's own message is never echoed: it can leak internals and is not part of the contract.
     return { code: codeForStatus(exception.getStatus()) };
   }
+  const parserCode = bodyParserCode(exception);
+  if (parserCode !== null) return { code: parserCode };
   return null;
 }
 

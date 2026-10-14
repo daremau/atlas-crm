@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 import { Test } from "@nestjs/testing";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
-import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { CryptoKey, JWTPayload, JWTVerifyGetKey } from "jose";
 import type { ApiConfig } from "@atlas/config";
@@ -10,6 +10,7 @@ import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
 import { JWKS } from "../../src/auth/auth.tokens.js";
 import { ProfilesRepository } from "../../src/me/profiles.repository.js";
+import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
 
 export const TEST_SUPABASE_URL = "http://127.0.0.1:54321";
 export const TEST_ISSUER = `${TEST_SUPABASE_URL}/auth/v1`;
@@ -79,13 +80,19 @@ export class LogCapture {
 }
 
 export interface TestApp {
-  app: INestApplication;
+  app: NestExpressApplication;
   keys: TestKeys;
   logs: LogCapture;
   /** Stubbed repository: change its behaviour per test with `mockResolvedValue` etc. */
   /** Replace the JWKS key resolver, e.g. to simulate an outage. Reset with `setJwks(keys.jwks)`. */
   setJwks: (getKey: JWTVerifyGetKey) => void;
   findProfile: Mock<ProfilesRepository["findById"]>;
+  /** Stubbed organizations repository methods (default: empty results). */
+  orgs: {
+    listForUser: Mock<OrganizationsRepository["listForUser"]>;
+    findForUser: Mock<OrganizationsRepository["findForUser"]>;
+    create: Mock<OrganizationsRepository["create"]>;
+  };
 }
 
 /**
@@ -100,6 +107,13 @@ export async function createTestApp(): Promise<TestApp> {
   const findProfile = vi.fn<ProfilesRepository["findById"]>(() =>
     Promise.resolve({ id: TEST_USER_ID, displayName: "Test User", avatarUrl: null }),
   );
+  const orgs = {
+    listForUser: vi.fn<OrganizationsRepository["listForUser"]>(() => Promise.resolve([])),
+    findForUser: vi.fn<OrganizationsRepository["findForUser"]>(() => Promise.resolve(null)),
+    create: vi.fn<OrganizationsRepository["create"]>(() =>
+      Promise.reject(new Error("create not stubbed")),
+    ),
+  };
   let current: JWTVerifyGetKey = keys.jwks;
   const jwksProxy: JWTVerifyGetKey = (header, token) => current(header, token);
   const moduleRef = await Test.createTestingModule({
@@ -109,8 +123,10 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(jwksProxy)
     .overrideProvider(ProfilesRepository)
     .useValue({ findById: findProfile })
+    .overrideProvider(OrganizationsRepository)
+    .useValue(orgs)
     .compile();
-  const app = moduleRef.createNestApplication({ bufferLogs: true });
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
   await app.init();
   return {
@@ -118,13 +134,13 @@ export async function createTestApp(): Promise<TestApp> {
     keys,
     logs,
     findProfile,
+    orgs,
     setJwks: (getKey) => {
       current = getKey;
     },
   };
 }
 
-/** `getHttpServer()` is typed `any`; supertest takes a Node HTTP server. */
-export function httpServer(app: INestApplication): Server {
-  return app.getHttpServer() as Server;
+export function httpServer(app: NestExpressApplication): Server {
+  return app.getHttpServer();
 }
