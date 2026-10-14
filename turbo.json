@@ -20,6 +20,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": ["WEB_PORT", "NEXT_PUBLIC_*"]
+    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
