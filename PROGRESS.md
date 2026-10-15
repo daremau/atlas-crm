@@ -217,6 +217,10 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
   - **F-1:** touch targets under 44px at 390px on `/sign-in`, `/sign-up` and `/app`: 32px inputs, 36px submit button, 18px text links and a 32px "Sign out" button. Fix globally (input and button sizes on touch, padded inline links) in CRM-084 (responsive pass). The CRM-011 QA pass (Q-4) found the same on `/onboarding` and in the org switcher: 36px trigger and menu items, 32px inputs, 20px Cancel link.
   - **F-2 (nit):** Chromium logs `net::ERR_ABORTED` for in-flight `/sign-in?_rsc=` prefetches when a navigation follows immediately. This is browser noise, not an error and not a 4xx/5xx. No action.
 
+- QA follow-ups from CRM-012 (tester, PR #122):
+  - **E (nit):** after a successful member removal, keyboard focus falls to `<body>` because the row that opened the dialog is gone. Move focus to the next row or the list heading. Fix in CRM-085 (keyboard pass).
+  - The dialog focus trap briefly passes through a Base UI focus-guard span when Tab is pressed with no delay. It never rests outside the dialog. Re-check after Base UI upgrades.
+
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
 - The worker's generated `.env` uses the legacy `service_role` JWT (`SUPABASE_SERVICE_ROLE_KEY`). When the worker first uses Supabase (CRM-037), evaluate switching to the newer `sb_secret_…` secret key and rename the variable consistently.
