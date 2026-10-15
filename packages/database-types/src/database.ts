@@ -5,6 +5,70 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      organization_invitations: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          organization_id: string;
+          revoked_at: string | null;
+          role: string;
+          token_hash: string;
+        };
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by?: string | null;
+          organization_id: string;
+          revoked_at?: string | null;
+          role: string;
+          token_hash: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          organization_id?: string;
+          revoked_at?: string | null;
+          role?: string;
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_invitations_accepted_by_fkey";
+            columns: ["accepted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_invitations_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organization_members: {
         Row: {
           created_at: string;
@@ -97,6 +161,13 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      accept_invitation: {
+        Args: { p_token_hash: string };
+        Returns: {
+          organization_id: string;
+          role: string;
+        }[];
+      };
       change_member_role: {
         Args: { p_org_id: string; p_role: string; p_user_id: string };
         Returns: {
@@ -108,6 +179,28 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "organization_members";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      create_invitation: {
+        Args: { p_email: string; p_org_id: string; p_role: string; p_token_hash: string };
+        Returns: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          organization_id: string;
+          revoked_at: string | null;
+          role: string;
+          token_hash: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "organization_invitations";
           isOneToOne: true;
           isSetofReturn: false;
         };
@@ -129,6 +222,33 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      get_invitation_preview: {
+        Args: { p_token_hash: string };
+        Returns: {
+          expires_at: string;
+          inviter_name: string;
+          organization_name: string;
+          role: string;
+          status: string;
+        }[];
+      };
+      list_invitations: {
+        Args: {
+          p_after_created_at?: string;
+          p_after_id?: string;
+          p_limit: number;
+          p_org_id: string;
+        };
+        Returns: {
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string;
+          invited_by_name: string;
+          role: string;
+        }[];
+      };
       list_members: {
         Args: { p_after_id?: string; p_after_name?: string; p_limit: number; p_org_id: string };
         Returns: {
@@ -140,6 +260,10 @@ export type Database = {
         }[];
       };
       remove_member: { Args: { p_org_id: string; p_user_id: string }; Returns: undefined };
+      revoke_invitation: {
+        Args: { p_invitation_id: string; p_org_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;
