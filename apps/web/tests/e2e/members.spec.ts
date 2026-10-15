@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import {
   createOrganization,
   seedMember,
@@ -85,9 +86,9 @@ test("the dialog works with the keyboard and returns focus", async ({ page }) =>
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   // Focus stays inside the dialog.
-  expect(
-    await page.evaluate(() => document.activeElement?.closest("[role=alertdialog]") !== null),
-  ).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest("[role=alertdialog]") !== null))
+    .toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(remove).toBeFocused();
@@ -141,4 +142,64 @@ test("no horizontal scroll at 390px with long names and manage controls", async 
 test("the members page requires sign-in", async ({ page }) => {
   await page.goto("/app/settings/members");
   await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("the confirm dialog traps focus in both directions", async ({ page }) => {
+  const slug = await ownerWithOrg(page);
+  const name = `Trap ${uniqueSuffix()}`;
+  await seedMember(slug, name, "SALES_REP");
+  await openMembers(page);
+
+  await page.getByRole("button", { name: `Remove ${name}` }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  // Base UI parks focus on an internal guard for a frame before wrapping it back into the dialog.
+  const inside = () =>
+    expect
+      .poll(() =>
+        page.evaluate(() => document.activeElement?.closest("[role=alertdialog]") !== null),
+      )
+      .toBe(true);
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press(key);
+      await inside();
+    }
+  }
+});
+
+test("a long row keeps its name readable at 1440px when an error shows", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await ownerWithOrg(page);
+  await openMembers(page);
+  await page.getByLabel("Role for E2E User").selectOption("ADMIN");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Change my role" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "at least one owner" })).toBeVisible();
+  const box = await page.getByRole("listitem").first().locator("> div").first().boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(120);
+  expect(await noHorizontalScroll(page)).toBe(true);
+});
+
+test("announces successful changes politely", async ({ page }) => {
+  const slug = await ownerWithOrg(page);
+  const name = `Say ${uniqueSuffix()}`;
+  await seedMember(slug, name, "SALES_REP");
+  await openMembers(page);
+  await page.getByLabel(`Role for ${name}`).selectOption("MANAGER");
+  await expect(page.getByRole("status")).toHaveText("Role updated to Manager");
+  await page.getByRole("button", { name: `Remove ${name}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove member" }).click();
+  await expect(page.getByRole("status")).toHaveText("Member removed");
+});
+
+test("the members page has no serious or critical axe violations", async ({ page }) => {
+  const slug = await ownerWithOrg(page);
+  await seedMember(slug, `Axe ${uniqueSuffix()}`, "MANAGER");
+  await openMembers(page);
+  await expect(page.getByText("You", { exact: true })).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual(
+    [],
+  );
 });

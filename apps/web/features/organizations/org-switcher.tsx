@@ -30,7 +30,7 @@ export function OrgSwitcher({ orgs, currentId }: { orgs: Organization[]; current
     <div className="flex min-w-0 max-w-full flex-col">
       <Menu.Root>
         <Menu.Trigger
-          aria-label="Switch organization"
+          aria-label={`${current?.name ?? "Select organization"} (switch organization)`}
           disabled={pending}
           className="inline-flex h-9 max-w-56 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
         >

@@ -31,6 +31,7 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
   const [confirming, setConfirming] = useState<Pending>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Shown while a role change is in flight, so the select does not jump back.
+  const [announcement, setAnnouncement] = useState("");
   const [saving, setSaving] = useState<Record<string, Role>>({});
   const roles = assignableRoles(callerRole);
 
@@ -44,9 +45,11 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
   function run(
     userId: string,
     action: () => Promise<{ ok: boolean; error?: string }>,
-    role?: Role,
+    role: Role | undefined,
+    success: string,
   ) {
     setError(userId, undefined);
+    setAnnouncement("");
     if (role !== undefined) setSaving((current) => ({ ...current, [userId]: role }));
     startTransition(async () => {
       const result = await action();
@@ -54,7 +57,8 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
         Object.fromEntries(Object.entries(current).filter(([id]) => id !== userId)),
       );
       setConfirming(undefined);
-      if (!result.ok) setError(userId, result.error ?? "Something went wrong. Please try again.");
+      if (result.ok) setAnnouncement(success);
+      else setError(userId, result.error ?? "Something went wrong. Please try again.");
     });
   }
 
@@ -64,7 +68,12 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
       setConfirming({ kind: "role", member, role });
       return;
     }
-    run(member.userId, () => changeMemberRole(orgId, member.userId, role), role);
+    run(
+      member.userId,
+      () => changeMemberRole(orgId, member.userId, role),
+      role,
+      `Role updated to ${roleLabel(role)}`,
+    );
   }
 
   function confirm() {
@@ -72,14 +81,22 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
     const { member } = confirming;
     if (confirming.kind === "role") {
       const { role } = confirming;
-      run(member.userId, () => changeMemberRole(orgId, member.userId, role), role);
+      run(
+        member.userId,
+        () => changeMemberRole(orgId, member.userId, role),
+        role,
+        `Role updated to ${roleLabel(role)}`,
+      );
     } else {
-      run(member.userId, () => removeMember(orgId, member.userId));
+      run(member.userId, () => removeMember(orgId, member.userId), undefined, "Member removed");
     }
   }
 
   return (
     <>
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
       <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
         {members.map((member) => {
           const isSelf = member.userId === currentUserId;
@@ -87,8 +104,11 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
           const error = errors[member.userId];
           const selectId = `role-${member.userId}`;
           return (
-            <li key={member.userId} className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
+            <li
+              key={member.userId}
+              className="flex flex-col gap-3 p-4 md:flex-row md:flex-wrap md:items-center"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-3 md:min-w-48">
                 <span
                   aria-hidden
                   className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium"
@@ -99,7 +119,7 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {member.displayName}
                     {isSelf ? (
-                      <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                      <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
                         You
                       </span>
                     ) : null}
