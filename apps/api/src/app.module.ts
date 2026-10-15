@@ -10,6 +10,7 @@ import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
+import { InvitationsModule } from "./invitations/invitations.module.js";
 import { MembersModule } from "./members/members.module.js";
 import { MeModule } from "./me/me.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
@@ -36,6 +37,7 @@ export class AppModule {
         SupabaseModule,
         AuthModule,
         HealthModule,
+        InvitationsModule,
         MeModule,
         MembersModule,
         OrganizationsModule,

@@ -3,7 +3,7 @@ import { PinoLogger } from "nestjs-pino";
 import type { CreateOrganizationRequest, Organization, Page, PageQuery } from "@atlas/contracts";
 import type { RequestUser } from "../auth/request-user.js";
 import { DomainError } from "../common/errors/domain-error.js";
-import { decodeCursor, encodeCursor } from "../common/pagination/cursor.js";
+import { decodeNameIdCursor, encodeNameIdCursor } from "../common/pagination/cursor.js";
 import { SupabaseClientFactory } from "../supabase/supabase-client.factory.js";
 import { OrganizationsRepository } from "./organizations.repository.js";
 
@@ -16,7 +16,7 @@ export class OrganizationsService {
   ) {}
 
   async list(user: RequestUser, query: PageQuery): Promise<Page<Organization>> {
-    const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+    const after = query.cursor === undefined ? undefined : decodeNameIdCursor(query.cursor);
     // Fetch one extra row: its presence is how we know there is a next page.
     const rows = await this.organizations.listForUser(
       this.supabase.forUser(user),
@@ -28,7 +28,7 @@ export class OrganizationsService {
     const last = items.at(-1);
     const nextCursor =
       rows.length > query.limit && last !== undefined
-        ? encodeCursor({ name: last.name, id: last.id })
+        ? encodeNameIdCursor({ name: last.name, id: last.id })
         : null;
     return { items, nextCursor };
   }

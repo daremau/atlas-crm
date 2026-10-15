@@ -6,7 +6,7 @@ import type { Member, Role } from "@atlas/contracts";
 import { createTestApp, httpServer, mintToken, TEST_USER_ID } from "../../test/support/test-app.js";
 import type { TestApp } from "../../test/support/test-app.js";
 import { DomainError } from "../common/errors/domain-error.js";
-import { decodeCursor } from "../common/pagination/cursor.js";
+import { decodeNameIdCursor } from "../common/pagination/cursor.js";
 
 const ORG_ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const TARGET_ID = "11111111-1111-4111-8111-111111111111";
@@ -125,7 +125,7 @@ describe("GET /organizations/:orgId/members", () => {
     const page = memberPageSchema.parse(first.body);
     expect(page.items.map((m) => m.userId)).toEqual([member(1).userId, member(2).userId]);
     expect(page.nextCursor).not.toBeNull();
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual({
+    expect(decodeNameIdCursor(page.nextCursor ?? "")).toEqual({
       name: "Member 02",
       id: member(2).userId,
     });
