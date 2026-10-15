@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { ApiError } from "./errors";
-import { requestApi } from "./request";
+import { requestApi, requestApiNoContent } from "./request";
 
 const schema = z.object({ ok: z.boolean() });
 
@@ -101,5 +101,49 @@ describe("requestApi", () => {
     );
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: "INTERNAL_ERROR" });
+  });
+});
+
+describe("requestApiNoContent", () => {
+  it("sends DELETE with the bearer token and resolves on 204", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(null, { status: 204 })),
+    );
+    await expect(
+      requestApiNoContent({
+        baseUrl: "http://api.test",
+        accessToken: "tok",
+        path: "/api/v1/things/1",
+        method: "DELETE",
+        fetchImpl,
+      }),
+    ).resolves.toBeUndefined();
+    const [, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(init?.method).toBe("DELETE");
+    expect((init?.headers as Record<string, string>)["Authorization"]).toBe("Bearer tok");
+  });
+
+  it("throws an ApiError carrying the Problem Details code", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json(
+          problem({
+            code: "LAST_OWNER",
+            status: 409,
+            type: "https://atlas.local/problems/last-owner",
+          }),
+          { status: 409 },
+        ),
+      ),
+    );
+    await expect(
+      requestApiNoContent({
+        baseUrl: "http://api.test",
+        accessToken: "tok",
+        path: "/x",
+        method: "DELETE",
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: "LAST_OWNER", status: 409, requestId: "req_abc" });
   });
 });

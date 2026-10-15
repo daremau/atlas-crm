@@ -1,3 +1,4 @@
+import type { Role } from "@atlas/contracts";
 import type { RequestUser } from "../../auth/request-user.js";
 
 declare global {
@@ -6,6 +7,8 @@ declare global {
     interface Request {
       /** Set by `AuthGuard` on authenticated routes. */
       user?: RequestUser;
+      /** Set by `OrganizationMembershipGuard` on organization-scoped routes. */
+      membership?: { organizationId: string; role: Role };
     }
   }
 }

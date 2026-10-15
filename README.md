@@ -186,6 +186,18 @@ curl -si localhost:4000/api/v1/me                                    # 401 probl
 
 Lists return `{ items, nextCursor }`; pass `nextCursor` back as `cursor` until it is `null` (D-027). Creation calls the `create_organization` RPC, which inserts the organization and the OWNER membership in one transaction (D-002); a taken slug is `409 ORGANIZATION_SLUG_TAKEN`. In the web app, the current organization is remembered in an `atlas_org` cookie. That is a UX convenience only: it is never an authorization input, and the API checks membership on every request (D-028).
 
+### Members (API)
+
+Organization-scoped routes (`/api/v1/organizations/:orgId/...`) go through `OrganizationMembershipGuard` (malformed id: `400`; non-member: `404`, D-025) and `CapabilityGuard` (member without the capability: `403 FORBIDDEN`, D-032). Roles map to capabilities in one place, `packages/contracts/src/authz.ts`.
+
+| Method and path                                       | Capability       | Description                                                           |
+| ----------------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/members`            | `members.read`   | Members with display name and role, ordered by name, keyset-paginated |
+| `PATCH /api/v1/organizations/:orgId/members/:userId`  | `members.manage` | Change a role (body `{ role }`); returns the member                   |
+| `DELETE /api/v1/organizations/:orgId/members/:userId` | `members.manage` | Remove a member; `204`                                                |
+
+Only owners grant, revoke or remove ownership (`members.manage_owners`, otherwise `403`), and an organization always keeps at least one owner (`409 LAST_OWNER`). The database re-checks all of this in the `change_member_role` / `remove_member` RPCs and serializes ownership changes with a row lock (D-034). The web UI lives at `/app/settings/members`. There is no way to add members through the product until invitations (CRM-013).
+
 ## Configuration
 
 Each app validates its environment at startup through `@atlas/config` (Zod). If anything is missing or malformed, the process prints every offending variable by **name and reason** (never the value, since values may be secrets) and exits with code 1 before doing any work. `next build` fails the same way when a `NEXT_PUBLIC_*` variable is missing.

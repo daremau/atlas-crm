@@ -3,12 +3,23 @@ import type { z } from "zod";
 import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { ApiError } from "./errors";
-import { requestApi } from "./request";
+import { requestApi, requestApiNoContent } from "./request";
+import type { ApiMethod } from "./request";
 
 export interface ApiFetchOptions<S extends z.ZodType> {
-  method?: "GET" | "POST";
+  method?: ApiMethod;
   body?: unknown;
   schema: S;
+}
+
+async function sessionToken(): Promise<string> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getSession();
+  const accessToken = data.session?.access_token;
+  if (accessToken === undefined) {
+    throw new ApiError({ status: 401, code: "AUTH_REQUIRED", detail: "Not signed in." });
+  }
+  return accessToken;
 }
 
 /**
@@ -23,12 +34,7 @@ export async function apiFetch<S extends z.ZodType>(
   path: string,
   options: ApiFetchOptions<S>,
 ): Promise<z.output<S>> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getSession();
-  const accessToken = data.session?.access_token;
-  if (accessToken === undefined) {
-    throw new ApiError({ status: 401, code: "AUTH_REQUIRED", detail: "Not signed in." });
-  }
+  const accessToken = await sessionToken();
   return requestApi({
     baseUrl: env.apiUrl,
     accessToken,
@@ -36,5 +42,19 @@ export async function apiFetch<S extends z.ZodType>(
     ...(options.method === undefined ? {} : { method: options.method }),
     ...(options.body === undefined ? {} : { body: options.body }),
     schema: options.schema,
+  });
+}
+
+/** Server-side call to an endpoint that answers `204 No Content`. */
+export async function apiFetchNoContent(
+  path: string,
+  options: { method: ApiMethod; body?: unknown },
+): Promise<void> {
+  await requestApiNoContent({
+    baseUrl: env.apiUrl,
+    accessToken: await sessionToken(),
+    path,
+    method: options.method,
+    ...(options.body === undefined ? {} : { body: options.body }),
   });
 }

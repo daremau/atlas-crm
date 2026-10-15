@@ -97,6 +97,21 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      change_member_role: {
+        Args: { p_org_id: string; p_role: string; p_user_id: string };
+        Returns: {
+          created_at: string;
+          organization_id: string;
+          role: string;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "organization_members";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       create_organization: {
         Args: { p_name: string; p_slug: string };
         Returns: {
@@ -114,6 +129,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      list_members: {
+        Args: { p_after_id?: string; p_after_name?: string; p_limit: number; p_org_id: string };
+        Returns: {
+          avatar_url: string;
+          display_name: string;
+          joined_at: string;
+          role: string;
+          user_id: string;
+        }[];
+      };
+      remove_member: { Args: { p_org_id: string; p_user_id: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

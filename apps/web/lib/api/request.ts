@@ -1,16 +1,21 @@
 import type { z } from "zod";
 import { ApiError, parseApiError } from "./errors";
 
-export interface ApiRequest<S extends z.ZodType> {
+export type ApiMethod = "GET" | "POST" | "PATCH" | "DELETE";
+
+export interface ApiCall {
   baseUrl: string;
   accessToken: string;
   path: string;
-  method?: "GET" | "POST";
+  method?: ApiMethod;
   body?: unknown;
-  /** Contract schema the success body is parsed with. */
-  schema: S;
   /** Injectable for tests; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+}
+
+export interface ApiRequest<S extends z.ZodType> extends ApiCall {
+  /** Contract schema the success body is parsed with. */
+  schema: S;
 }
 
 /** `req_<32 hex>`: the same shape the API generates (D-023). */
@@ -18,15 +23,9 @@ function newRequestId(): string {
   return `req_${crypto.randomUUID().replaceAll("-", "")}`;
 }
 
-/**
- * Calls the Atlas API with a Bearer token and returns the body parsed with a contract schema.
- * Every failure is an `ApiError`: Problem Details responses, non-JSON error pages, network
- * failures and responses that do not match the contract.
- */
-export async function requestApi<S extends z.ZodType>(
-  options: ApiRequest<S>,
-): Promise<z.output<S>> {
-  const { baseUrl, accessToken, path, method = "GET", body, schema } = options;
+/** Sends the request; every failure (network, non-2xx) is thrown as an `ApiError`. */
+async function send(options: ApiCall): Promise<{ res: Response; requestId: string }> {
+  const { baseUrl, accessToken, path, method = "GET", body } = options;
   const doFetch = options.fetchImpl ?? fetch;
   const requestId = newRequestId();
 
@@ -56,8 +55,19 @@ export async function requestApi<S extends z.ZodType>(
   }
 
   if (!res.ok) throw await parseApiError(res);
+  return { res, requestId };
+}
 
-  const parsed = schema.safeParse(await res.json().catch(() => undefined));
+/**
+ * Calls the Atlas API with a Bearer token and returns the body parsed with a contract schema.
+ * Every failure is an `ApiError`: Problem Details responses, non-JSON error pages, network
+ * failures and responses that do not match the contract.
+ */
+export async function requestApi<S extends z.ZodType>(
+  options: ApiRequest<S>,
+): Promise<z.output<S>> {
+  const { res, requestId } = await send(options);
+  const parsed = options.schema.safeParse(await res.json().catch(() => undefined));
   if (!parsed.success) {
     throw new ApiError({
       status: res.status,
@@ -68,4 +78,9 @@ export async function requestApi<S extends z.ZodType>(
     });
   }
   return parsed.data;
+}
+
+/** Like `requestApi` for endpoints that answer `204 No Content` (for example DELETE). */
+export async function requestApiNoContent(options: ApiCall): Promise<void> {
+  await send(options);
 }

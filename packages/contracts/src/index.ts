@@ -19,3 +19,7 @@ export {
 export type { CreateOrganizationRequest, Organization } from "./organization.js";
 export { MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE, pageQuerySchema, pageSchema } from "./pagination.js";
 export type { Page, PageQuery } from "./pagination.js";
+export { CAPABILITIES, ROLE_CAPABILITIES, hasCapability } from "./authz.js";
+export type { Capability } from "./authz.js";
+export { memberPageSchema, memberSchema, updateMemberRoleRequestSchema } from "./member.js";
+export type { Member, UpdateMemberRoleRequest } from "./member.js";
