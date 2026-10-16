@@ -1,0 +1,97 @@
+import { cleanupTestUsers, createAnonClient, getLocalSupabase } from "@atlas/testing";
+import { afterAll, describe, expect, it } from "vitest";
+import { PERMISSION_DENIED, expectPgError } from "./fixture.js";
+
+const anon = createAnonClient();
+const ZERO = "00000000-0000-0000-0000-000000000000";
+const HASH = "0".repeat(64);
+
+afterAll(async () => {
+  await cleanupTestUsers();
+});
+
+const TABLES = [
+  "organizations",
+  "organization_members",
+  "organization_invitations",
+  "profiles",
+] as const;
+
+const INSERTS = {
+  organizations: () => anon.from("organizations").insert({ name: "x", slug: "anon-org" }),
+  organization_members: () =>
+    anon
+      .from("organization_members")
+      .insert({ organization_id: ZERO, user_id: ZERO, role: "OWNER" }),
+  organization_invitations: () =>
+    anon.from("organization_invitations").insert({
+      organization_id: ZERO,
+      email: "a@example.com",
+      role: "OWNER",
+      token_hash: HASH,
+      expires_at: "2099-01-01T00:00:00Z",
+    }),
+  profiles: () => anon.from("profiles").insert({ id: ZERO, display_name: "x" }),
+} as const;
+
+/** One anonymous call per public RPC. A new RPC fails the drift test below until it is added. */
+const RPC_CALLS = {
+  create_organization: () => anon.rpc("create_organization", { p_name: "x", p_slug: "anon-org" }),
+  list_members: () => anon.rpc("list_members", { p_org_id: ZERO, p_limit: 1 }),
+  change_member_role: () =>
+    anon.rpc("change_member_role", { p_org_id: ZERO, p_user_id: ZERO, p_role: "OWNER" }),
+  remove_member: () => anon.rpc("remove_member", { p_org_id: ZERO, p_user_id: ZERO }),
+  create_invitation: () =>
+    anon.rpc("create_invitation", {
+      p_org_id: ZERO,
+      p_email: "a@example.com",
+      p_role: "OWNER",
+      p_token_hash: HASH,
+    }),
+  revoke_invitation: () => anon.rpc("revoke_invitation", { p_org_id: ZERO, p_invitation_id: ZERO }),
+  get_invitation_preview: () => anon.rpc("get_invitation_preview", { p_token_hash: HASH }),
+  accept_invitation: () => anon.rpc("accept_invitation", { p_token_hash: HASH }),
+  list_invitations: () => anon.rpc("list_invitations", { p_org_id: ZERO, p_limit: 1 }),
+} as const;
+
+describe("anonymous (no JWT) access", () => {
+  it.each(TABLES)("select on %s is permission denied (42501), not an empty list", async (table) => {
+    expectPgError(await anon.from(table).select("*"), PERMISSION_DENIED);
+  });
+
+  it.each(TABLES)(
+    "insert, update and delete on %s are permission denied (42501)",
+    async (table) => {
+      expectPgError(await INSERTS[table](), PERMISSION_DENIED);
+      expectPgError(
+        await anon.from(table).update({}).eq("created_at", "1970-01-01"),
+        PERMISSION_DENIED,
+      );
+      expectPgError(
+        await anon.from(table).delete().eq("created_at", "1970-01-01"),
+        PERMISSION_DENIED,
+      );
+    },
+  );
+
+  it.each(Object.keys(RPC_CALLS) as (keyof typeof RPC_CALLS)[])(
+    "rpc %s is not executable (42501)",
+    async (name) => {
+      expectPgError(await RPC_CALLS[name](), PERMISSION_DENIED);
+    },
+  );
+
+  it("covers every RPC PostgREST exposes (drift tripwire)", async () => {
+    const { url, serviceRoleKey } = getLocalSupabase();
+    const res = await fetch(`${url}/rest/v1/`, {
+      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+    });
+    expect(res.status).toBe(200);
+    const spec = (await res.json()) as { paths: Record<string, unknown> };
+    const exposed = Object.keys(spec.paths)
+      .filter((p) => p.startsWith("/rpc/"))
+      .map((p) => p.slice("/rpc/".length))
+      .sort();
+    expect(exposed).toEqual(Object.keys(RPC_CALLS).sort());
+  });
+});
