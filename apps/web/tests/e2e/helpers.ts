@@ -33,9 +33,9 @@ export async function createOrganization(page: Page, name: string, slug?: string
 }
 
 /**
- * TEST SUPPORT ONLY (D-033). Until invitations exist (CRM-013) there is no product path to add a
- * member, so E2E tests seed users and memberships with a service-role client whose key is read
- * from `supabase status -o json` at run time. It is never in app config, env files or logs.
+ * TEST SUPPORT ONLY (D-033). E2E tests seed users and memberships (a shortcut around invitations)
+ * and age invitations with a service-role client whose key is read from `supabase status -o json`
+ * at run time. It is never in app config, env files or logs.
  */
 let serviceClientCache: SupabaseClient | undefined;
 
@@ -93,4 +93,13 @@ export async function signIn(page: Page, email: string): Promise<void> {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/app$/);
+}
+
+/** Moves a pending invitation's expiry into the past. Test setup only. */
+export async function expireInvitation(email: string): Promise<void> {
+  const { error } = await serviceClient()
+    .from("organization_invitations")
+    .update({ expires_at: new Date(Date.now() - 60_000).toISOString() })
+    .eq("email", email.toLowerCase());
+  if (error) throw new Error(`expireInvitation failed: ${error.message}`);
 }

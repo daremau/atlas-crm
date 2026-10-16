@@ -1,28 +1,16 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createOrganizationRequestSchema } from "@atlas/contracts";
 import { ApiError } from "@/lib/api/errors";
 import { createOrganizationRequest, getOrganization } from "./api";
-import { ORG_COOKIE } from "./current-organization";
+import { rememberOrganization } from "./remember-organization";
 import type {
   CreateOrganizationInput,
   OrganizationFormState,
   SelectOrganizationState,
 } from "./schemas";
-
-async function rememberOrganization(orgId: string): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.set(ORG_COOKIE, orgId, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
-}
 
 function reference(error: ApiError): string {
   return error.requestId === undefined ? "" : ` (Reference: ${error.requestId})`;

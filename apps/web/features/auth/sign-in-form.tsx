@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { signIn } from "./actions";
 import { FormError, TextField } from "@/components/form-parts";
+import { authLinkHref } from "./auth-links";
 import { signInSchema, type SignInInput } from "./schemas";
 
 export function SignInForm({ next }: { next: string | undefined }) {
@@ -59,7 +60,10 @@ export function SignInForm({ next }: { next: string | undefined }) {
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         No account yet?{" "}
-        <Link href="/sign-up" className="font-medium text-foreground underline underline-offset-4">
+        <Link
+          href={authLinkHref("/sign-up", next)}
+          className="font-medium text-foreground underline underline-offset-4"
+        >
           Create account
         </Link>
       </p>
