@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { NAV_ITEMS, isNavActive } from "./nav";
+
+function item(label: string) {
+  const found = NAV_ITEMS.find((candidate) => candidate.label === label);
+  if (found === undefined) throw new Error(`no nav item ${label}`);
+  return found;
+}
+
+describe("isNavActive", () => {
+  it("matches the section root and anything below it", () => {
+    expect(isNavActive("/app/companies", item("Companies"))).toBe(true);
+    expect(isNavActive("/app/companies/new", item("Companies"))).toBe(true);
+    expect(isNavActive("/app/companies/0b2f", item("Companies"))).toBe(true);
+  });
+
+  it("does not match look-alike prefixes or other sections", () => {
+    expect(isNavActive("/app/companies-archive", item("Companies"))).toBe(false);
+    expect(isNavActive("/app", item("Companies"))).toBe(false);
+    expect(isNavActive("/app/settings/members", item("Companies"))).toBe(false);
+  });
+
+  it("marks Settings active for every settings page", () => {
+    expect(isNavActive("/app/settings/members", item("Settings"))).toBe(true);
+    expect(isNavActive("/app/settings", item("Settings"))).toBe(true);
+    expect(isNavActive("/app/companies", item("Settings"))).toBe(false);
+  });
+});

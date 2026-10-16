@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
+import { can } from "@atlas/contracts";
+import { getCompany, getSignedInUserId, listOrgMembers } from "@/features/companies/api";
+import { CompanyDetail } from "@/features/companies/company-detail";
+import { ownerName } from "@/features/companies/company-row";
+import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
+import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
+import { ApiError } from "@/lib/api/errors";
+
+export const metadata: Metadata = { title: "Company · Atlas CRM" };
+
+export default async function CompanyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ companyId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { companyId } = await params;
+  const { notice } = await searchParams;
+  // Anything that is not a uuid cannot be a company of ours.
+  if (!z.uuid().safeParse(companyId).success) notFound();
+
+  const { current } = await getOrganizationContext();
+  if (current === null) redirect("/onboarding");
+  const userId = await getSignedInUserId();
+  if (userId === null) redirect("/sign-in");
+
+  let company: Awaited<ReturnType<typeof getCompany>>;
+  let members: Awaited<ReturnType<typeof listOrgMembers>>;
+  let membership: Awaited<ReturnType<typeof getCurrentMembership>>;
+  try {
+    [company, members, membership] = await Promise.all([
+      getCompany(current.id, companyId),
+      listOrgMembers(current.id),
+      getCurrentMembership(),
+    ]);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 401) redirect("/sign-in");
+    if (error.status === 404) notFound();
+    return (
+      <ApiErrorPanel
+        error={error}
+        message="We could not load this company. Please try again."
+        retryHref={`/app/companies/${companyId}`}
+      />
+    );
+  }
+
+  const names = new Map(members.map((member) => [member.userId, member.displayName]));
+  return (
+    <CompanyDetail
+      orgId={current.id}
+      company={company}
+      ownerName={ownerName(company.ownerId, names)}
+      members={members}
+      currentUserId={userId}
+      canWrite={membership !== null && can(membership.capabilities, "companies.write")}
+      initialNotice={notice === "created" ? "Company created" : ""}
+    />
+  );
+}

@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-017 Companies UI
+CRM-018 Contacts database/API
 
 ---
 
@@ -44,7 +44,7 @@ CRM-017 Companies UI
 ### M1 — Functional CRM
 
 - [x] CRM-016 Companies database/API
-- [ ] CRM-017 Companies UI
+- [x] CRM-017 Companies UI
 - [ ] CRM-018 Contacts database/API
 - [ ] CRM-019 Contacts UI
 - [ ] CRM-020 Pipelines + stages; default pipeline created with each org (D-002)
@@ -190,7 +190,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-024 Logging.** `@atlas/logger` (pino, `REDACT_PATHS`, injectable destination) plus `nestjs-pino`. The request serializer logs only `{ id, method, url }` and the response only `{ statusCode }`, so headers never reach logs; redaction stays as defence in depth. `RequestUser.accessToken` is non-enumerable so it cannot be serialized by accident. `/health/live` is not logged. nestjs-pino keeps one process-wide pino-http instance, so API tests create one Nest app per test file.
 
 - **D-025 Non-members get 404, never 403.** `GET /organizations/:orgId` answers `404 NOT_FOUND` for an unknown id and for an organization the caller does not belong to, with identical bodies, so existence is not confirmed. CRM-014's `OrganizationMembershipGuard` must keep this.
-- **D-026 Web data fetching.** Server state is fetched in Server Components and changed through Server Actions that call the API (`apps/web/lib/api/server.ts`, server-only; typed `ApiError` from Problem Details). The browser never calls Supabase for CRM data. TanStack Query arrives with the first client-side interactive data screen (CRM-017), so AGENTS.md section 10 holds from there.
+- **D-026 Web data fetching.** Server state is fetched in Server Components and changed through Server Actions that call the API (`apps/web/lib/api/server.ts`, server-only; typed `ApiError` from Problem Details). The browser never calls Supabase for CRM data. TanStack Query was expected with CRM-017; D-047 instead reserves it for client-interactive features and keeps lists URL-driven.
 - **D-027 Pagination contract.** Every list endpoint takes `?limit` (1-100, default 25, server-enforced) and an opaque `cursor`, and returns `{ items, nextCursor }` (`nextCursor` is null on the last page). Cursors are base64url JSON of the keyset (organizations: `(name, id)`), validated on decode (`apps/api/src/common/pagination/cursor.ts`); the service fetches `limit + 1` rows to detect a next page.
 - **D-028 Organization selection is UX only.** The web app remembers the current org in an `atlas_org` cookie (httpOnly, sameSite lax). It is never trusted for authorization; a stale or forged value falls back to the first org. `selectOrganization` re-checks membership via the API before writing it.
 - **D-029 RLS helper and RPC patterns (CRM-011).** `private.is_org_member(org_id)` and `private.has_org_role(org_id, roles[])` are `stable security definer set search_path = ''`, executable by `authenticated` only. Tenant tables grant `select` only and have no write policies; writes go through RPCs. `create_organization` is `security definer` (callers have no insert rights), authenticates via `auth.uid()` and raises `AUTH_REQUIRED`, `ORGANIZATION_SLUG_TAKEN`, `VALIDATION_FAILED` as `P0001`. Repositories map PostgREST errors with `mapPostgrestError` (P0001 + registry code becomes that DomainError; anything else is logged and becomes `INTERNAL_ERROR`).
@@ -213,6 +213,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-044 Optimistic concurrency on every mutable domain record (CRM-016).** `version integer not null default 1` is bumped by the generic `private.bump_version()` before-update trigger (not security definer). Clients send `expectedVersion`; the repository updates `where id = $1 and organization_id = $2 and version = $3`; zero rows triggers a re-select: missing is 404, otherwise `409 VERSION_CONFLICT`. Archive/unarchive are version-checked updates, but are idempotent when the record is already in the requested state (200, current record, no version bump, `expectedVersion` not compared). Deals get the full UI treatment in CRM-025.
 - **D-045 OpenAPI (CRM-016).** Resolves the Zod-to-OpenAPI question with no new dependency: the document is OpenAPI 3.1, generated from the `@atlas/contracts` Zod schemas with Zod 4's native `z.toJSONSchema()` (draft 2020-12), driven by a typed route registry (`apps/api/src/openapi/registry.ts`). It is served at `GET /api/v1/docs` as JSON, `@Public()`, 404 when `NODE_ENV=production`. `openapi.test.ts` asserts the registry equals the real controller routes (method, path, capability, public) using the same discovery helper as the route audit (`apps/api/test/support/routes.ts`), plus structural checks (3.1, every `$ref` resolves).
 - **D-046 Companies conventions that contacts and deals copy (CRM-016).** `list_companies` is a security-invoker plpgsql function: six static branches (sort x dir), each a plain `order by <col>, id` so nothing is built from input; `q` is an `ilike` with `%`, `_`, `\` escaped once, in SQL, backed by a `pg_trgm` GIN index (extension in the `extensions` schema; extension-owned functions are outside the catalog tripwires, which still pass unchanged). Keyset cursors are `{ sort, dir, value, id }` (`encodeSortedCursor`); the value is the name or the database's own microsecond timestamp text, cast back in SQL, and a cursor for another `sort`/`dir` or with a non-timestamp value is `400`. Constraint violations are mapped in the repository by constraint name (`companies_org_domain_active_key` is `COMPANY_DOMAIN_TAKEN` 409, `companies_owner_fkey` is `OWNER_NOT_MEMBER` 422); everything else goes through `mapPostgrestError`. Every repository statement filters by the route's `organization_id` explicitly, in addition to RLS. The owner FK is `(organization_id, owner_id) -> organization_members` with `on delete set null (owner_id)`, so removing a member unowns their companies without touching `organization_id`.
+- **D-047 URL-driven Server Component lists; TanStack Table for rendering (CRM-017).** This refines D-026 and AGENTS.md section 10. List and detail pages are Server Components: query state (`q`, `sort`, `dir`, filters, `cursor`) lives in `searchParams` (parsed by a web-side parser built on the contract's list-query schema; invalid values drop to defaults, never a 500), the server fetches through `apiFetch`, and mutations are Server Actions that call the API; the browser never calls the API or Supabase. Tables use `@tanstack/react-table` v9 headlessly in client components with `manualSorting` driven by the URL. Changing sort or filters drops the cursor (a cursor is only valid for the sort and filters it was minted for); a rejected cursor redirects to the first page. TanStack Query is reserved for client-interactive server state (optimistic drag and drop on the board in CRM-023, async comboboxes) and arrives with the first such feature. Search and industry inputs debounce (300ms) into `router.replace`; discrete filter and sort changes use `router.push` so back/forward works. Version conflicts on edit keep the user's input and offer an explicit "Load latest version" (no auto-overwrite); the field-level diff is CRM-025.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -221,6 +222,9 @@ None open.
 ## Known Issues
 
 - `eslint-plugin-react@7.37.5` (pulled in by `eslint-config-next@16.3.8`) crashes under ESLint 10 while auto-detecting the React version (`context.getFilename` was removed). `apps/web/eslint.config.js` sets `settings.react.version` explicitly as a workaround. Remove it once the plugin supports ESLint 10.
+
+- CRM-017: the API's `industry` filter is an exact, case-sensitive match, so the web industry filter says "Exact name". A friendlier match (case-insensitive, or suggestions from existing values) belongs with CRM-031 (Filtering). The owner filter lists the first 100 members (noted in the UI). The "Clear filters" button disappears once clicked, so keyboard focus falls to the page; revisit in CRM-085 (keyboard pass).
+- CRM-017: Next serves an unknown company id with HTTP 200 and the not-found page, because the route streams behind `loading.tsx` (the status line is sent before the lookup). The page carries the not-found content and Next's `noindex` meta; the HTTP status is not asserted.
 
 - QA follow-ups from CRM-003 (tester):
   - **F5:** the theme follows the `.dark` class only, not `prefers-color-scheme`. Decide on theming (e.g. system preference + toggle) in CRM-086.
@@ -275,3 +279,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-15: CRM-015 implemented on branch `crm-015-rls-harness`: `@atlas/testing` package (helpers migrated from api and web), tenant-isolation suite against PostgREST, pgTAP catalog tripwires, `docs/security/rls-audit.md`, CI `integration` job, e2e spec for the `/me` 404 recovery. See D-041, D-042. M0 complete.
 - 2026-10-15: M0 acceptance pass (#128): all 7 journeys pass. Fixed #126 (destructive button contrast: `--destructive` darkened in light, lightened in dark; dark tint 8%/12%) and #127 (visible Copied / copy-failed feedback on the invite link), with axe regression tests that run with the confirm dialogs open.
 - 2026-10-16: CRM-016 implemented on branch `crm-016-companies-api`: `companies` table (RLS, column grants, version trigger, trigram search), `list_companies` RPC, pgTAP suite, company contracts and error codes, companies API module, OpenAPI registry and `GET /api/v1/docs` with drift test, tenant-isolation and integration suites, authz matrix extended. See D-043 to D-046.
+- 2026-10-16: CRM-017 implemented on branch `crm-017-companies-ui`: app shell (sidebar, menu sheet), `/app/companies` list (URL-driven, TanStack Table, keyset paging), create, detail with inline edit, conflict handling and archive/unarchive, Playwright + axe specs. See D-047.

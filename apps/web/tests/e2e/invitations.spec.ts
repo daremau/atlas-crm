@@ -8,6 +8,7 @@ import {
   signUp,
   uniqueEmail,
   uniqueSuffix,
+  waitForAnimations,
 } from "./helpers";
 
 // Invitation links are read from the UI and kept in memory only; they are never logged.
@@ -21,6 +22,9 @@ async function ownerWithOrg(page: Page) {
 }
 
 async function openMembers(page: Page) {
+  // Below 1024px the navigation lives in a sheet behind the menu button.
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/app\/settings\/members$/);
   await expect(page.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
@@ -228,6 +232,7 @@ test("members page and invite page have no serious axe violations and no 390px s
   const email = `${"w".repeat(60)}-${uniqueSuffix()}@example.com`;
   const link = await invite(page, email);
   expect(await noHorizontalScroll(page)).toBe(true);
+  await waitForAnimations(page);
   const members = await new AxeBuilder({ page }).analyze();
   expect(
     members.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
@@ -240,6 +245,7 @@ test("members page and invite page have no serious axe violations and no 390px s
   await signUpInvitee(invitee, email, "Axe Invitee");
   await expect(invitee.getByRole("button", { name: "Accept invitation" })).toBeVisible();
   expect(await noHorizontalScroll(invitee)).toBe(true);
+  await waitForAnimations(invitee);
   const results = await new AxeBuilder({ page: invitee }).analyze();
   expect(
     results.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),

@@ -5,8 +5,8 @@ import { apiFetch, apiFetchNoContent } from "@/lib/api/server";
 
 const membersPath = (orgId: string) => `/api/v1/organizations/${encodeURIComponent(orgId)}/members`;
 
-export async function listMembers(orgId: string, cursor: string | undefined) {
-  const query = new URLSearchParams({ limit: "25" });
+export async function listMembers(orgId: string, cursor: string | undefined, limit = 25) {
+  const query = new URLSearchParams({ limit: String(limit) });
   if (cursor !== undefined) query.set("cursor", cursor);
   return apiFetch(`${membersPath(orgId)}?${query.toString()}`, { schema: memberPageSchema });
 }

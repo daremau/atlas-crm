@@ -48,7 +48,7 @@ Target architecture (not yet built):
 Browser
   │  HTTPS
   ▼
-Next.js (apps/web): UI, SSR session cookies, TanStack Query. No business rules.
+Next.js (apps/web): UI, SSR session cookies. No business rules.
   │  REST + Bearer JWT, /api/v1
   ▼
 NestJS (apps/api): auth, org context, RBAC, validation, domain logic,
@@ -239,6 +239,16 @@ Fields: `name` (required, 1-200), `domain` (normalised: `https://www.Acme.com/` 
 List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt`, default `name`), `dir` (`asc` | `desc`; default `asc` for name, `desc` for dates), `ownerId`, `industry`, `archived` (`active` default | `archived` | `all`), `q` (case-insensitive name substring, at most 100 characters; `%`, `_` and `\` are literal). A cursor is only valid for the `sort` and `dir` it came from (`400` otherwise).
 
 Writes are version-checked (D-044): send the `version` you read as `expectedVersion`. If somebody changed the record first, the answer is `409 VERSION_CONFLICT` and nothing is written; reload and retry. Archiving an already archived company (or unarchiving an active one) is an idempotent no-op that returns the current record. Companies use direct, RLS-protected writes with column-level grants rather than RPCs (D-043).
+
+### Companies (web)
+
+The companies screens live under `/app/companies` (D-047). Lists are Server Components driven by the URL, so every view is shareable and back/forward works:
+
+- `/app/companies`: search (`q`), owner (`owner`, a member or `me`), industry (exact match), status (`archived`), sortable Name / Created / Updated headers (`sort`, `dir`) and keyset "Next page" (`cursor`; there is no page count). Below 768px the table becomes cards with a sort menu.
+- `/app/companies/new`: create form (the owner defaults to you).
+- `/app/companies/:companyId`: details, inline edit (sends only changed fields plus `expectedVersion`), and archive / unarchive behind a confirmation. If somebody else saved first, your edits stay on screen with a conflict message and a "Load latest version" button; nothing is overwritten.
+
+Editing and archiving need `companies.write`; the controls are hidden without it. The signed-in app has a sidebar (menu sheet below 1024px) with Companies and Settings.
 
 ### OpenAPI
 

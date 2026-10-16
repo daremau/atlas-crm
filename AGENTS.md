@@ -82,7 +82,7 @@ If you **cannot run a verification step**, for example because Docker is down or
 Browser
   │  HTTPS
   ▼
-Next.js (apps/web): UI, SSR session cookies, TanStack Query. No business rules.
+Next.js (apps/web): UI, SSR session cookies. No business rules.
   │  REST + Bearer JWT, /api/v1
   ▼
 NestJS (apps/api): auth, org context, RBAC, validation, domain logic,
@@ -240,7 +240,7 @@ Rules:
 - **Errors**: throw typed domain errors that carry a stable `code`. One global exception filter maps them to Problem Details (`type`, `title`, `status`, `detail`, `code`, `requestId`). Never swallow an error. If you catch, either handle it meaningfully or rethrow with context.
 - **Logging**: use only the `packages/logger` Pino instance, with structured fields (`requestId`, `userId`, `organizationId`, `operation`, entity IDs, `durationMs`). Don't commit `console.log`.
 - **Dates**: send ISO 8601 UTC strings over the wire and format with `date-fns` in the UI.
-- **Frontend**: TanStack Query for server state (query keys include `orgId`), React Hook Form + `zodResolver`, shadcn/ui components in `components/ui`, and domain UI in `features/<domain>/`. Every substantial screen has loading, empty, error, and success states, keyboard access, visible focus, and confirmation for destructive actions.
+- **Frontend**: list and detail screens are URL-driven Server Components (D-047): query state (search, sort, filters, cursor) lives in `searchParams`, the server fetches through `apiFetch`, and mutations are Server Actions that call the API. Tables render headlessly with TanStack Table (manual, server-side sorting and pagination). TanStack Query is reserved for client-interactive server state (optimistic drag and drop, async comboboxes) and arrives with the first such feature, with `orgId` in its query keys. Forms use React Hook Form + `zodResolver`, shadcn/ui components in `components/ui`, and domain UI in `features/<domain>/`. Every substantial screen has loading, empty, error, and success states, keyboard access, visible focus, and confirmation for destructive actions.
 - **Naming**: `snake_case` in SQL, `camelCase` in TS and JSON, kebab-case file names. Map between them in repositories.
 - **Dependencies**: add only what an issue needs. Prefer the plan's stack, and record new runtime dependencies in PROGRESS.md decisions if they are significant.
 
