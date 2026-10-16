@@ -243,6 +243,10 @@ None open.
   - **Q-1 (minor):** after Enter on "Create invitation", the submit button is disabled while pending, so focus falls to `<body>`. The live region still announces the link. Move focus to the copy-link box or the result heading on success. Fix in CRM-085 (keyboard pass), together with CRM-012 finding E.
   - **Q-2 (nit):** the invite form keeps the last chosen role after a submit, so an Owner invite leaves Owner selected for the next one. Reset it to the default role after success.
 
+- QA follow-ups from CRM-017 (tester, PR #132):
+  - **Q17-1 (minor):** at 768px the six-column companies table is cramped and wraps domains and industries mid-word. There is no overflow. Revisit the column set or breakpoint in CRM-084 (responsive pass).
+  - **Q17-2 (nit):** when the API is unreachable, `ApiErrorPanel` replaces the whole `/app` shell, so Sign out and the nav disappear. Render the panel inside the shell in CRM-083 (error states).
+
 - E2E tests that sign users up through the UI do not clean them up (only users created through `@atlas/testing` are removed). Local-only noise until CRM-073.
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
