@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { signOut } from "@/features/auth/actions";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { ORG_COOKIE } from "@/features/organizations/current-organization";
 import { OrgSwitcher } from "@/features/organizations/org-switcher";
+import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/errors";
 import { createClient } from "@/lib/supabase/server";
@@ -41,27 +41,18 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <OrgSwitcher orgs={context.orgs} currentId={context.current.id} />
-          <Link
-            href="/app/settings/members"
-            className="inline-flex min-h-9 items-center rounded-md px-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            Settings
-          </Link>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-muted-foreground sm:inline">{email}</span>
-          <form action={signOut}>
-            <Button type="submit" variant="outline">
-              Sign out
-            </Button>
-          </form>
-        </div>
-      </header>
+    <AppShell
+      orgSwitcher={<OrgSwitcher orgs={context.orgs} currentId={context.current.id} />}
+      userEmail={email}
+      signOut={
+        <form action={signOut}>
+          <Button type="submit" variant="outline" size="lg" className="min-h-11 w-full">
+            Sign out
+          </Button>
+        </form>
+      }
+    >
       {children}
-    </div>
+    </AppShell>
   );
 }
