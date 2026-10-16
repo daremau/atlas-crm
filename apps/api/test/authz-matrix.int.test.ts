@@ -10,6 +10,7 @@ import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import {
   ROLES,
   capabilitiesFor,
+  dealSchema,
   hasCapability,
   organizationMembershipSchema,
   organizationSchema,
@@ -31,7 +32,8 @@ type Caller = Role | "OUTSIDER";
 
 interface Probe {
   name: string;
-  capability: Capability;
+  /** A single capability, or an any-of list (D-054). */
+  capability: Capability | readonly Capability[];
   /** Explicit expectation: which roles may reach the handler. Cross-checked with `hasCapability`. */
   allowed: Record<Role, boolean>;
   /** Status an allowed caller gets for this probe. */
@@ -283,6 +285,71 @@ const PROBES: Probe[] = [
         .set(bearer(user))
         .send({ expectedVersion: 1 }),
   },
+  {
+    name: "GET /organizations/:orgId/deals",
+    capability: "deals.read.all",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/deals`)
+        .set(bearer(user)),
+  },
+  {
+    // Any-of (D-054): MANAGER holds only .all, SALES_REP only .own, and both are admitted.
+    name: "POST /organizations/:orgId/deals",
+    capability: ["deals.write.all", "deals.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 201,
+    send: (id, user, seq) =>
+      api()
+        .post(`${base(id)}/deals`)
+        .set(bearer(user))
+        .send({ name: `Matrix Deal ${String(seq)}`, value: "10.50" }),
+  },
+  {
+    name: "GET /organizations/:orgId/deals/:dealId",
+    capability: "deals.read.all",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/deals/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    name: "PATCH /organizations/:orgId/deals/:dealId",
+    capability: ["deals.write.all", "deals.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .patch(`${base(id)}/deals/${randomUUID()}`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1, name: "Renamed" }),
+  },
+  {
+    name: "POST /organizations/:orgId/deals/:dealId/archive",
+    capability: ["deals.write.all", "deals.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/deals/${randomUUID()}/archive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/deals/:dealId/unarchive",
+    capability: ["deals.write.all", "deals.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/deals/${randomUUID()}/unarchive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
 ];
 
 beforeAll(async () => {
@@ -324,9 +391,12 @@ afterAll(async () => {
 
 describe("expectation table agrees with the capability map", () => {
   for (const probe of PROBES) {
-    it(`${probe.name} (${probe.capability})`, () => {
+    it(`${probe.name} (${[probe.capability].flat().join(" | ")})`, () => {
       for (const role of ROLES) {
-        expect(probe.allowed[role], role).toBe(hasCapability(role, probe.capability));
+        const required = [probe.capability].flat();
+        expect(probe.allowed[role], role).toBe(
+          required.some((capability) => hasCapability(role, capability)),
+        );
       }
     });
   }
@@ -371,5 +441,63 @@ describe("endpoint x role matrix (real Supabase)", () => {
       .set(bearer(users.SALES_REP))
       .send({ role: "SALES_REP" });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("deals: own vs all, rep-specific rows (D-054)", () => {
+  const dealsUrl = () => `${base(orgId)}/deals`;
+
+  async function createDeal(user: TestUser, body: Record<string, unknown>) {
+    const res = await api()
+      .post(dealsUrl())
+      .set(bearer(user))
+      .send({ name: "Own-vs-all", ...body });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return dealSchema.parse(res.body);
+  }
+
+  it("a SALES_REP creates a deal for themselves but not for another owner or nobody", async () => {
+    const mine = await createDeal(users.SALES_REP, {});
+    expect(mine.ownerId).toBe(users.SALES_REP.id);
+    for (const ownerId of [users.MANAGER.id, null]) {
+      const res = await api()
+        .post(dealsUrl())
+        .set(bearer(users.SALES_REP))
+        .send({ name: "Not mine", ownerId });
+      expect(res.status).toBe(403);
+      expect(problemDetailsSchema.parse(res.body).code).toBe("FORBIDDEN");
+    }
+  });
+
+  it("a SALES_REP edits and archives their own deal, never a manager's", async () => {
+    const mine = await createDeal(users.SALES_REP, {});
+    const theirs = await createDeal(users.MANAGER, {});
+    const edit = await api()
+      .patch(`${dealsUrl()}/${mine.id}`)
+      .set(bearer(users.SALES_REP))
+      .send({ expectedVersion: mine.version, name: "Renamed by rep" });
+    expect(edit.status).toBe(200);
+    for (const [method, path, body] of [
+      ["patch", theirs.id, { expectedVersion: theirs.version, name: "Hijack" }],
+      ["post", `${theirs.id}/archive`, { expectedVersion: theirs.version }],
+    ] as const) {
+      const res = await api()
+        [method](`${dealsUrl()}/${path}`)
+        .set(bearer(users.SALES_REP))
+        .send(body);
+      expect(res.status, `${method} ${path}`).toBe(403);
+    }
+    const reread = await api().get(`${dealsUrl()}/${theirs.id}`).set(bearer(users.SALES_REP));
+    expect(dealSchema.parse(reread.body)).toMatchObject({ name: "Own-vs-all", version: 1 });
+  });
+
+  it("a MANAGER edits a rep's deal", async () => {
+    const mine = await createDeal(users.SALES_REP, {});
+    const res = await api()
+      .patch(`${dealsUrl()}/${mine.id}`)
+      .set(bearer(users.MANAGER))
+      .send({ expectedVersion: mine.version, ownerId: users.MANAGER.id });
+    expect(res.status).toBe(200);
+    expect(dealSchema.parse(res.body).ownerId).toBe(users.MANAGER.id);
   });
 });

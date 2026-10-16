@@ -17,6 +17,7 @@ const TABLES = [
   "profiles",
   "companies",
   "contacts",
+  "deals",
   "pipelines",
   "pipeline_stages",
 ] as const;
@@ -38,6 +39,14 @@ const INSERTS = {
   profiles: () => anon.from("profiles").insert({ id: ZERO, display_name: "x" }),
   companies: () => anon.from("companies").insert({ organization_id: ZERO, name: "x" }),
   contacts: () => anon.from("contacts").insert({ organization_id: ZERO, first_name: "x" }),
+  deals: () =>
+    anon.from("deals").insert({
+      organization_id: ZERO,
+      pipeline_id: ZERO,
+      pipeline_stage_id: ZERO,
+      name: "x",
+      currency: "USD",
+    }),
   pipelines: () => anon.from("pipelines").insert({ organization_id: ZERO, name: "x" }),
   pipeline_stages: () =>
     anon.from("pipeline_stages").insert({
@@ -69,6 +78,7 @@ const RPC_CALLS = {
   list_invitations: () => anon.rpc("list_invitations", { p_org_id: ZERO, p_limit: 1 }),
   list_companies: () => anon.rpc("list_companies", { p_org_id: ZERO, p_limit: 1 }),
   list_contacts: () => anon.rpc("list_contacts", { p_org_id: ZERO, p_limit: 1 }),
+  list_deals: () => anon.rpc("list_deals", { p_org_id: ZERO, p_limit: 1 }),
 } as const;
 
 describe("anonymous (no JWT) access", () => {
