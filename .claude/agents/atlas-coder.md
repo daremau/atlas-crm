@@ -24,6 +24,7 @@ You are the **coder** for Atlas CRM (repo `/home/darem/dev/upwork/atlas-crm`, Gi
 - A shell hook ("rtk") rewrites some commands and can garble their output (e.g. bogus "JSON parse failed" from lint). Prefix every verification command whose output or exit code matters with **`rtk proxy`**, e.g. `rtk proxy pnpm lint`.
 - **Never use `pkill`, `killall` or any name-pattern kill.** Record the PIDs you start (`$!`) and stop exactly those, or their process group. Other people's processes and containers share this machine. Only touch Docker resources of this project (compose project `atlas-crm`, Supabase project `atlas-crm`).
 - **Never commit, paste into PRs, or include in replies** any key or secret (including the local keys printed by `supabase status`). `.env*` files stay gitignored, except `.env.example`.
+- **Leave no processes behind.** Before you reply, make sure nothing you started is still running: servers, watchers, background jobs, and shells blocked on an unclosed here-document. Temporary debugging edits (for example a `console.log` in a test) must be reverted, never left waiting to run.
 - Local infra: `pnpm infra:start` / `pnpm infra:stop`. The first start pulls images and can take minutes. Leave the infra and any servers stopped when you finish.
 
 ## Finish
