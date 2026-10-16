@@ -2,6 +2,7 @@ import {
   adminAddMember,
   adminCreateUser,
   adminFindOrganizationId,
+  createAnonClient,
   trackTestUser,
 } from "@atlas/testing";
 import { expect } from "@playwright/test";
@@ -63,3 +64,51 @@ export async function signIn(page: Page, email: string): Promise<void> {
 }
 
 export { adminExpireInvitation as expireInvitation } from "@atlas/testing";
+
+const API_URL = `http://localhost:${process.env["API_PORT"] ?? "4000"}`;
+
+interface ApiSession {
+  accessToken: string;
+  userId: string;
+}
+
+const sessions = new Map<string, ApiSession>();
+
+/** Signs the user in against local Auth (not through the UI) to call the API as them. */
+async function apiSession(email: string): Promise<ApiSession> {
+  const cached = sessions.get(email);
+  if (cached !== undefined) return cached;
+  const { data, error } = await createAnonClient().auth.signInWithPassword({ email, password });
+  if (error !== null) throw new Error(`API sign-in failed: ${error.message}`);
+  const session = { accessToken: data.session.access_token, userId: data.user.id };
+  sessions.set(email, session);
+  return session;
+}
+
+export interface ApiCompany {
+  id: string;
+  version: number;
+}
+
+/**
+ * Creates a company through the API as `email` (an existing member of `orgSlug`). Seeding goes
+ * through the API, never a UI loop, so tests stay fast and the UI under test is not the setup.
+ */
+export async function apiCreateCompany(
+  email: string,
+  orgSlug: string,
+  body: { name: string } & Record<string, unknown>,
+): Promise<ApiCompany> {
+  const [session, orgId] = await Promise.all([apiSession(email), adminFindOrganizationId(orgSlug)]);
+  const res = await fetch(`${API_URL}/api/v1/organizations/${orgId}/companies`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`seeding company failed: ${String(res.status)}`);
+  return (await res.json()) as ApiCompany;
+}
+
+export async function apiUserId(email: string): Promise<string> {
+  return (await apiSession(email)).userId;
+}
