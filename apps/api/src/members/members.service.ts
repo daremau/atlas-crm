@@ -3,7 +3,7 @@ import { PinoLogger } from "nestjs-pino";
 import type { Member, Page, PageQuery, Role } from "@atlas/contracts";
 import type { RequestUser } from "../auth/request-user.js";
 import { DomainError } from "../common/errors/domain-error.js";
-import { decodeCursor, encodeCursor } from "../common/pagination/cursor.js";
+import { decodeNameIdCursor, encodeNameIdCursor } from "../common/pagination/cursor.js";
 import { MembershipRepository } from "../organizations/membership/membership.repository.js";
 import { SupabaseClientFactory } from "../supabase/supabase-client.factory.js";
 import { MembersRepository } from "./members.repository.js";
@@ -22,7 +22,7 @@ export class MembersService {
   ) {}
 
   async list(user: RequestUser, orgId: string, query: PageQuery): Promise<Page<Member>> {
-    const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+    const after = query.cursor === undefined ? undefined : decodeNameIdCursor(query.cursor);
     // One extra row tells us whether another page exists.
     const rows = await this.members.list(
       this.supabase.forUser(user),
@@ -34,7 +34,7 @@ export class MembersService {
     const last = items.at(-1);
     const nextCursor =
       rows.length > query.limit && last !== undefined
-        ? encodeCursor({ name: last.displayName, id: last.userId })
+        ? encodeNameIdCursor({ name: last.displayName, id: last.userId })
         : null;
     return { items, nextCursor };
   }

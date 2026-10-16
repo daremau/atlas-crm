@@ -1,6 +1,10 @@
+/** `/invite?token=<base64url>`: the only non-`/app` target, so an invitee returns to their invitation. */
+const INVITE_SEARCH = /^\?token=[A-Za-z0-9_-]{1,128}$/;
+
 /**
  * Validates the post-sign-in `next` redirect target. Only same-origin relative paths under
- * `/app` are allowed; anything else returns null (prevents open redirects).
+ * `/app`, or exactly `/invite?token=...`, are allowed; anything else returns null (prevents open
+ * redirects).
  */
 export function safeNext(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -18,6 +22,9 @@ export function safeNext(value: string | null | undefined): string | null {
     return null;
   }
   if (url.origin !== "http://placeholder.invalid") return null;
+  if (url.pathname === "/invite") {
+    return INVITE_SEARCH.test(url.search) ? url.pathname + url.search : null;
+  }
   if (url.pathname !== "/app" && !url.pathname.startsWith("/app/")) return null;
 
   return url.pathname + url.search;

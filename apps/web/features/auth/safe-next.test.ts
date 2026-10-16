@@ -6,6 +6,8 @@ describe("safeNext", () => {
     ["/app", "/app"],
     ["/app/x?y=1", "/app/x?y=1"],
     ["/app/deals/1#top", "/app/deals/1"],
+    ["/invite?token=abcDEF123_-", "/invite?token=abcDEF123_-"],
+    ["/invite?token=abcDEF123_-#frag", "/invite?token=abcDEF123_-"],
   ])("accepts %s", (input, expected) => {
     expect(safeNext(input)).toBe(expected);
   });
@@ -22,6 +24,16 @@ describe("safeNext", () => {
     "app",
     "",
     "/app/\nx",
+    "/invitex?token=abc",
+    "/invite",
+    "/invite?",
+    "/invite?token=",
+    "/invite?token=abc&next=/evil",
+    "/invite?foo=bar&token=abc",
+    "/invite?token=a%2Fb",
+    "/invite/x?token=abc",
+    "//invite?token=abc",
+    "https://atlas.example/invite?token=abc",
   ])("rejects %j", (input) => {
     expect(safeNext(input)).toBeNull();
   });

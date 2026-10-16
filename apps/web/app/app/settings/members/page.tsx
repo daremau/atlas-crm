@@ -5,19 +5,70 @@ import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getOrganizationContext } from "@/features/organizations/api";
 import { listMembers } from "@/features/members/api";
 import { MembersList } from "@/features/members/members-list";
+import { assignableRoles, canManageMembers } from "@/features/members/permissions";
+import { listInvitations } from "@/features/invitations/api";
+import { InviteMemberForm } from "@/features/invitations/invite-member-form";
+import { PendingInvitations } from "@/features/invitations/pending-invitations";
 import { roleLabel } from "@/features/organizations/roles";
 import { ApiError } from "@/lib/api/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Members · Atlas CRM" };
 
+const BASE_PATH = "/app/settings/members";
+
+/** A link to this page that keeps the other list's cursor. */
+function href(params: { cursor?: string | undefined; icursor?: string | undefined }): string {
+  const query = new URLSearchParams();
+  if (params.cursor !== undefined) query.set("cursor", params.cursor);
+  if (params.icursor !== undefined) query.set("icursor", params.icursor);
+  const qs = query.toString();
+  return qs === "" ? BASE_PATH : `${BASE_PATH}?${qs}`;
+}
+
+function PageNav({
+  label,
+  first,
+  next,
+}: {
+  label: string;
+  first: string | null;
+  next: string | null;
+}) {
+  if (first === null && next === null) return null;
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-4 text-sm font-medium">
+      {first !== null ? (
+        <Link
+          href={first}
+          className="inline-flex min-h-10 items-center underline underline-offset-4"
+        >
+          First page
+        </Link>
+      ) : null}
+      {next !== null ? (
+        <Link
+          href={next}
+          className="inline-flex min-h-10 items-center underline underline-offset-4"
+        >
+          Next page
+        </Link>
+      ) : null}
+    </nav>
+  );
+}
+
 export default async function MembersPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { cursor: rawCursor } = await searchParams;
+  const { cursor: rawCursor, icursor: rawInvitationCursor } = await searchParams;
   const cursor = typeof rawCursor === "string" && rawCursor !== "" ? rawCursor : undefined;
+  const invitationCursor =
+    typeof rawInvitationCursor === "string" && rawInvitationCursor !== ""
+      ? rawInvitationCursor
+      : undefined;
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -25,10 +76,15 @@ export default async function MembersPage({
   if (currentUserId === undefined) redirect("/sign-in");
 
   let page: Awaited<ReturnType<typeof listMembers>>;
+  let invitations: Awaited<ReturnType<typeof listInvitations>> | undefined;
   const { current } = await getOrganizationContext();
   if (current === null) redirect("/onboarding");
+  const canInvite = canManageMembers(current.role);
   try {
-    page = await listMembers(current.id, cursor);
+    [page, invitations] = await Promise.all([
+      listMembers(current.id, cursor),
+      canInvite ? listInvitations(current.id, invitationCursor) : Promise.resolve(undefined),
+    ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.status === 401) redirect("/sign-in");
@@ -51,24 +107,30 @@ export default async function MembersPage({
         currentUserId={currentUserId}
         callerRole={current.role}
       />
-      <nav aria-label="Pagination" className="flex flex-wrap gap-4 text-sm font-medium">
-        {cursor !== undefined ? (
-          <Link
-            href="/app/settings/members"
-            className="inline-flex min-h-10 items-center underline underline-offset-4"
-          >
-            First page
-          </Link>
-        ) : null}
-        {page.nextCursor !== null ? (
-          <Link
-            href={`/app/settings/members?cursor=${encodeURIComponent(page.nextCursor)}`}
-            className="inline-flex min-h-10 items-center underline underline-offset-4"
-          >
-            Next page
-          </Link>
-        ) : null}
-      </nav>
+      <PageNav
+        label="Members pagination"
+        first={cursor !== undefined ? href({ icursor: invitationCursor }) : null}
+        next={
+          page.nextCursor !== null
+            ? href({ cursor: page.nextCursor, icursor: invitationCursor })
+            : null
+        }
+      />
+      {invitations !== undefined ? (
+        <>
+          <InviteMemberForm orgId={current.id} roles={assignableRoles(current.role)} />
+          <PendingInvitations orgId={current.id} invitations={invitations.items} />
+          <PageNav
+            label="Invitations pagination"
+            first={invitationCursor !== undefined ? href({ cursor }) : null}
+            next={
+              invitations.nextCursor !== null
+                ? href({ cursor, icursor: invitations.nextCursor })
+                : null
+            }
+          />
+        </>
+      ) : null}
     </main>
   );
 }

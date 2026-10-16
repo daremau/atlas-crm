@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-013 Invitations: create, accept, expiry, role assignment
+CRM-014 RBAC: central capability map, NestJS guards/decorators
 
 ---
 
@@ -37,7 +37,7 @@ CRM-013 Invitations: create, accept, expiry, role assignment
 - [x] CRM-010 NestJS auth: JWT verification, request user context, 401s, request IDs, Pino, Problem Details (D-003, D-006)
 - [x] CRM-011 Organizations: create (atomic RPC, D-002), list, select
 - [x] CRM-012 Memberships: `organization_members`, roles, membership APIs
-- [ ] CRM-013 Invitations: create, accept, expiry, role assignment
+- [x] CRM-013 Invitations: create, accept, expiry, role assignment
 - [ ] CRM-014 RBAC: central capability map, NestJS guards/decorators
 - [ ] CRM-015 RLS foundation: cross-tenant test harness + audit of all existing tables (D-001)
 
@@ -199,6 +199,10 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-032 403 vs 404.** Non-members get `404 NOT_FOUND` (unchanged, D-025); members lacking a capability get `403 FORBIDDEN`. `OrganizationMembershipGuard` (validates `:orgId`, loads the caller's membership with their user-scoped client, sets `req.membership`) and `CapabilityGuard` (`@RequireCapability`, fails closed when a handler declares none) are applied with `@OrgScoped()`. `FORBIDDEN` is also the generic code for any framework 403.
 - **D-033 Test-only service role.** Until invitations exist, tests seed members with a service-role client built from `supabase status -o json` at run time (`apps/api/test/support/members.ts`, `apps/web/tests/e2e/helpers.ts`). The key is never in app config, env files or logs, and no app code uses it (D-009 unchanged). CRM-015 moves this into `packages/testing`.
 - **D-034 Owner rules and last-owner lock.** `public.change_member_role` and `public.remove_member` are `security definer` (no write grants, D-029) and share `private.authorize_member_change`: caller must be a member (else `NOT_FOUND`), OWNER/ADMIN (else `FORBIDDEN`); only an OWNER may grant, revoke or remove ownership; an invalid role is `VALIDATION_FAILED`. Before checking the last-owner rule the function locks the organization's owner rows (`for update`, ordered by `user_id`) and re-reads the caller's and target's roles under the lock, so concurrent demotions serialize and an organization can never reach zero owners. Consequence: when two owners demote each other simultaneously, exactly one succeeds and the other gets `403 FORBIDDEN` (it lost ownership while waiting) or `409 LAST_OWNER`, depending on interleaving; simultaneous self-demotions deterministically give one `409 LAST_OWNER`. `list_members` (security invoker SQL function) keeps the `(display_name, user_id)` keyset in SQL because PostgREST cannot order or filter a parent by an embedded column. Co-members see each other's memberships and profiles (`organization_members_select_member`, `profiles_select_co_member` via `private.shares_org_with`).
+- **D-035 Invite links are returned to the inviter.** `POST .../invitations` returns `acceptUrl` once; the members page shows it with a Copy button ("shown once"). There is no email sending (non-goal), so this is the only delivery channel and it applies in every environment.
+- **D-036 Token handling.** The API generates 32 random bytes (base64url, 43 chars). Postgres stores only `token_hash = sha256(token)` (lowercase hex), and no client role can select that column (column-level grant). The raw token travels to the API only in JSON bodies (`/invitations/preview`, `/invitations/accept`), never in an API URL (pino-http logs URLs), and is never logged (an integration test captures logs and asserts neither token nor hash appears). The web page `/invite?token=...` (also `/sign-in` and `/sign-up`, which carry it in `next`) is served with `Referrer-Policy: no-referrer`. Tokens are single-use and expire after 7 days; `create_invitation` retires an expired pending invitation for the same address so it can be re-invited. Max 100 pending invitations per organization.
+- **D-037 Email match.** `accept_invitation` (security definer) compares the invitation address with the caller's own `auth.users.email`, requires `email_confirmed_at is not null`, and is case-insensitive; the address is never client-supplied. The preview does not reveal the invited address, and the mismatch message does not either. The accept row lock (`for update`) makes concurrent accepts of one token yield one success.
+- **D-038 Generalised keyset cursors.** `common/pagination/cursor.ts` supports `{ name, id }` (members) and `{ createdAt, id }` (invitations) with one typed decode path per shape. `list_invitations` is a security invoker SQL function so the `(created_at, id)` comparison keeps full microsecond precision.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -251,3 +255,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-14: CRM-010 implemented on branch `crm-010-api-auth`: ES256 local signing key, `@atlas/contracts` error registry/Problem Details/`/me` schema, `@atlas/logger`, API request IDs, global `AuthGuard` with JWKS verification, `ProblemDetailsFilter`, nestjs-pino, `GET /api/v1/me`, unit and integration tests (`pnpm test:integration`). See D-021 to D-024.
 - 2026-10-14: CRM-011 implemented on branch `crm-011-organizations`: `organizations`/`organization_members` tables, RLS helpers, `create_organization` RPC (pgTAP, 30 tests), contracts (errors, organization, pagination), API organizations module with PostgREST error mapping, cursor helper and body-limit/4xx handling, web onboarding, org switcher and server-only API client. See D-025 to D-030.
 - 2026-10-14: CRM-012 implemented on branch `crm-012-memberships`: capability map and guards (`@OrgScoped`, `@RequireCapability`), co-member RLS, `list_members` / `change_member_role` / `remove_member` with last-owner row lock (pgTAP 49 tests), members API and `/app/settings/members` UI, date-fns, concurrency integration tests, Playwright specs. See D-031 to D-034.
+- 2026-10-15: CRM-013 implemented on branch `crm-013-invitations`: `organization_invitations` (hash-only tokens, column-grant hides `token_hash`), create/revoke/preview/accept/list RPCs with pgTAP, invitations API module, `/invite` page, invite form with copy-once link, pending list with revoke, `next` plumbing through sign-in/sign-up, Playwright + axe specs. See D-035 to D-038.

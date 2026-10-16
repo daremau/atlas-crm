@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DomainError } from "../errors/domain-error.js";
-import { decodeCursor, encodeCursor } from "./cursor.js";
+import {
+  decodeCreatedAtIdCursor,
+  decodeNameIdCursor,
+  encodeCreatedAtIdCursor,
+  encodeNameIdCursor,
+} from "./cursor.js";
 
 const id = "5b1f7f0e-6a55-4d0a-9d4b-6f0a5d6f3b11";
 const b64 = (value: unknown): string =>
@@ -9,12 +14,12 @@ const b64 = (value: unknown): string =>
 describe("cursor", () => {
   it("round-trips, including awkward names", () => {
     for (const name of ["Acme", 'We "quote", (parens) \\ and ünïcode', ""]) {
-      expect(decodeCursor(encodeCursor({ name, id }))).toEqual({ name, id });
+      expect(decodeNameIdCursor(encodeNameIdCursor({ name, id }))).toEqual({ name, id });
     }
   });
 
   it("is url-safe", () => {
-    expect(encodeCursor({ name: "???>>>", id })).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(encodeNameIdCursor({ name: "???>>>", id })).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
   it.each([
@@ -27,11 +32,45 @@ describe("cursor", () => {
     ["extra key", b64({ name: "x", id, extra: true })],
   ])("rejects %s with VALIDATION_FAILED", (_label, raw) => {
     try {
-      decodeCursor(raw);
+      decodeNameIdCursor(raw);
       expect.unreachable("should have thrown");
     } catch (error) {
       expect(error).toBeInstanceOf(DomainError);
       expect((error as DomainError).code).toBe("VALIDATION_FAILED");
     }
+  });
+});
+
+describe("created-at cursor", () => {
+  const createdAt = "2026-10-15T12:00:00.123456+00:00";
+
+  it("round-trips, keeping microsecond precision", () => {
+    expect(decodeCreatedAtIdCursor(encodeCreatedAtIdCursor({ createdAt, id }))).toEqual({
+      createdAt,
+      id,
+    });
+  });
+
+  it.each([
+    ["garbage", "%%%not-a-cursor"],
+    ["a name/id cursor", b64({ name: "x", id })],
+    ["not a date", b64({ createdAt: "yesterday", id })],
+    ["id not a uuid", b64({ createdAt, id: "nope" })],
+    ["extra key", b64({ createdAt, id, extra: 1 })],
+    ["missing id", b64({ createdAt })],
+  ])("rejects %s with VALIDATION_FAILED", (_label, raw) => {
+    try {
+      decodeCreatedAtIdCursor(raw);
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError);
+      expect((error as DomainError).code).toBe("VALIDATION_FAILED");
+    }
+  });
+
+  it("is not interchangeable with the name/id cursor", () => {
+    expect(() => decodeNameIdCursor(encodeCreatedAtIdCursor({ createdAt, id }))).toThrow(
+      DomainError,
+    );
   });
 });

@@ -13,7 +13,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/app" ||
     pathname.startsWith("/app/") ||
     pathname === "/onboarding" ||
-    pathname.startsWith("/onboarding/");
+    pathname.startsWith("/onboarding/") ||
+    pathname === "/invite";
   const isAuthPage = pathname === "/sign-in" || pathname === "/sign-up";
 
   if (!claims && isProtected) {

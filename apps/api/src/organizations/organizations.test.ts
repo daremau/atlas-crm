@@ -5,7 +5,7 @@ import type { Organization } from "@atlas/contracts";
 import { createTestApp, httpServer, mintToken, TEST_USER_ID } from "../../test/support/test-app.js";
 import type { TestApp } from "../../test/support/test-app.js";
 import { DomainError } from "../common/errors/domain-error.js";
-import { decodeCursor, encodeCursor } from "../common/pagination/cursor.js";
+import { decodeNameIdCursor, encodeNameIdCursor } from "../common/pagination/cursor.js";
 
 const ORG_ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 
@@ -131,13 +131,13 @@ describe("GET /api/v1/organizations", () => {
     const page = organizationPageSchema.parse(res.body);
     expect(page.items).toEqual([org(1), org(2)]);
     expect(page.nextCursor).not.toBeNull();
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual({ name: "Org 2", id: org(2).id });
+    expect(decodeNameIdCursor(page.nextCursor ?? "")).toEqual({ name: "Org 2", id: org(2).id });
     expect(t.orgs.listForUser.mock.calls[0]?.[2]).toBe(3);
   });
 
   it("returns nextCursor null on the last page and passes the decoded cursor on", async () => {
     t.orgs.listForUser.mockResolvedValue([org(3)]);
-    const cursor = encodeCursor({ name: "Org 2", id: org(2).id });
+    const cursor = encodeNameIdCursor({ name: "Org 2", id: org(2).id });
     const res = await api().get(`/api/v1/organizations?limit=2&cursor=${cursor}`).set(auth());
     expect(res.status).toBe(200);
     expect(organizationPageSchema.parse(res.body)).toEqual({ items: [org(3)], nextCursor: null });

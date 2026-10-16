@@ -4,7 +4,12 @@ import { SignUpForm } from "@/features/auth/sign-up-form";
 
 export const metadata: Metadata = { title: "Create account | Atlas CRM" };
 
-export default function SignUpPage() {
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next } = await searchParams;
   return (
     <Card>
       <CardHeader>
@@ -12,7 +17,7 @@ export default function SignUpPage() {
         <CardDescription>Start using Atlas CRM with your email.</CardDescription>
       </CardHeader>
       <CardContent>
-        <SignUpForm />
+        <SignUpForm next={typeof next === "string" ? next : undefined} />
       </CardContent>
     </Card>
   );

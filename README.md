@@ -196,7 +196,19 @@ Organization-scoped routes (`/api/v1/organizations/:orgId/...`) go through `Orga
 | `PATCH /api/v1/organizations/:orgId/members/:userId`  | `members.manage` | Change a role (body `{ role }`); returns the member                   |
 | `DELETE /api/v1/organizations/:orgId/members/:userId` | `members.manage` | Remove a member; `204`                                                |
 
-Only owners grant, revoke or remove ownership (`members.manage_owners`, otherwise `403`), and an organization always keeps at least one owner (`409 LAST_OWNER`). The database re-checks all of this in the `change_member_role` / `remove_member` RPCs and serializes ownership changes with a row lock (D-034). The web UI lives at `/app/settings/members`. There is no way to add members through the product until invitations (CRM-013).
+Only owners grant, revoke or remove ownership (`members.manage_owners`, otherwise `403`), and an organization always keeps at least one owner (`409 LAST_OWNER`). The database re-checks all of this in the `change_member_role` / `remove_member` RPCs and serializes ownership changes with a row lock (D-034). The web UI lives at `/app/settings/members`. New members join through invitations (below).
+
+### Invitations (API)
+
+| Method and path                                       | Capability       | Description                                                                        |
+| ----------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `POST /api/v1/organizations/:orgId/invitations`       | `members.manage` | Body `{ email, role }`; `201 { invitation, acceptUrl }`                            |
+| `GET /api/v1/organizations/:orgId/invitations`        | `members.manage` | Pending invitations (`status` `pending` or `expired`), keyset-paginated            |
+| `DELETE /api/v1/organizations/:orgId/invitations/:id` | `members.manage` | Revoke; `204`                                                                      |
+| `POST /api/v1/invitations/preview`                    | signed in        | Body `{ token }`; organization, role, inviter, expiry and status (never the email) |
+| `POST /api/v1/invitations/accept`                     | signed in        | Body `{ token }`; creates the membership; `{ organizationId, role }`               |
+
+There is no email sending (non-goal): the inviter gets `acceptUrl` once, shown in the members page with a Copy button, and shares it. The link is `/invite?token=...` on the web origin and expires after 7 days. Only the sha256 hash of the token is stored; the token travels only in JSON bodies and the `/invite` URL, which is served with `Referrer-Policy: no-referrer` (D-036). Accepting requires the signed-in user's confirmed address to match the invited one (case-insensitive, D-037); a signed-out invitee is sent through sign-in or sign-up and returned to the invitation. Error codes: `INVITATION_NOT_FOUND` (404), `INVITATION_EXPIRED` (410), `INVITATION_ALREADY_USED` and `INVITATION_ALREADY_PENDING` and `INVITATION_LIMIT_REACHED` and `ALREADY_MEMBER` (409), `INVITATION_EMAIL_MISMATCH` (403). Two simultaneous accepts of one token yield one success and one `409`.
 
 ## Configuration
 

@@ -6,10 +6,9 @@ import type { Database } from "@atlas/database-types";
 import type { Role } from "@atlas/contracts";
 
 /**
- * TEST SUPPORT ONLY (D-033). Until invitations exist (CRM-013) there is no product path for adding
- * a member, so tests seed memberships with a service-role client. The key is read from
- * `supabase status -o json` at test time: it is never in app config, env files or logs.
- * CRM-015 moves this into `packages/testing`.
+ * TEST SUPPORT ONLY (D-033). Tests seed memberships (a shortcut around invitations) and age
+ * invitations with a service-role client. The key is read from `supabase status -o json` at test
+ * time: it is never in app config, env files or logs. CRM-015 moves this into `packages/testing`.
  */
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -51,4 +50,14 @@ export async function countMembersWithRole(orgId: string, role: Role): Promise<n
     .eq("role", role);
   if (error) throw new Error(`countMembersWithRole failed: ${error.message}`);
   return count ?? 0;
+}
+
+/** Moves a pending invitation's expiry into the past, bypassing RLS. Test setup only. */
+export async function expireInvitation(orgId: string, email: string): Promise<void> {
+  const { error } = await serviceClient()
+    .from("organization_invitations")
+    .update({ expires_at: new Date(Date.now() - 60_000).toISOString() })
+    .eq("organization_id", orgId)
+    .eq("email", email.toLowerCase());
+  if (error) throw new Error(`expireInvitation failed: ${error.message}`);
 }

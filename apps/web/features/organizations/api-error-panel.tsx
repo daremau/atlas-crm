@@ -5,9 +5,11 @@ import type { ApiError } from "@/lib/api/errors";
 export function ApiErrorPanel({
   error,
   message = "We could not load your organizations. Please try again.",
+  retryHref = "/app",
 }: {
   error: ApiError;
   message?: string;
+  retryHref?: string;
 }) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center">
@@ -16,7 +18,7 @@ export function ApiErrorPanel({
       {error.requestId ? (
         <p className="text-sm text-muted-foreground">Reference: {error.requestId}</p>
       ) : null}
-      <Link href="/app" className="text-sm font-medium underline underline-offset-4">
+      <Link href={retryHref} className="text-sm font-medium underline underline-offset-4">
         Try again
       </Link>
     </main>

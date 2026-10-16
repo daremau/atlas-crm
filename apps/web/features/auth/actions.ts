@@ -40,7 +40,7 @@ export async function signIn(input: SignInInput, next?: string | null): Promise<
   redirect(safeNext(next) ?? "/app");
 }
 
-export async function signUp(input: SignUpInput): Promise<FormState> {
+export async function signUp(input: SignUpInput, next?: string | null): Promise<FormState> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: fieldErrorsFrom(parsed.error) };
 
@@ -61,7 +61,7 @@ export async function signUp(input: SignUpInput): Promise<FormState> {
     return { ok: false, formError: GENERIC_ERROR };
   }
 
-  redirect("/app");
+  redirect(safeNext(next) ?? "/app");
 }
 
 export async function signOut(): Promise<void> {

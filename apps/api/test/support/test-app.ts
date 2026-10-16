@@ -10,6 +10,7 @@ import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
 import { JWKS } from "../../src/auth/auth.tokens.js";
 import { ProfilesRepository } from "../../src/me/profiles.repository.js";
+import { InvitationsRepository } from "../../src/invitations/invitations.repository.js";
 import { MembersRepository } from "../../src/members/members.repository.js";
 import { MembershipRepository } from "../../src/organizations/membership/membership.repository.js";
 import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
@@ -104,6 +105,14 @@ export interface TestApp {
     changeRole: Mock<MembersRepository["changeRole"]>;
     remove: Mock<MembersRepository["remove"]>;
   };
+  /** Stubbed invitations repository (default: empty results). */
+  invitations: {
+    create: Mock<InvitationsRepository["create"]>;
+    listPending: Mock<InvitationsRepository["listPending"]>;
+    revoke: Mock<InvitationsRepository["revoke"]>;
+    preview: Mock<InvitationsRepository["preview"]>;
+    accept: Mock<InvitationsRepository["accept"]>;
+  };
 }
 
 /**
@@ -134,6 +143,17 @@ export async function createTestApp(): Promise<TestApp> {
     changeRole: vi.fn<MembersRepository["changeRole"]>(() => Promise.resolve()),
     remove: vi.fn<MembersRepository["remove"]>(() => Promise.resolve()),
   };
+  const invitations = {
+    create: vi.fn<InvitationsRepository["create"]>(() =>
+      Promise.reject(new Error("create not stubbed")),
+    ),
+    listPending: vi.fn<InvitationsRepository["listPending"]>(() => Promise.resolve([])),
+    revoke: vi.fn<InvitationsRepository["revoke"]>(() => Promise.resolve()),
+    preview: vi.fn<InvitationsRepository["preview"]>(() => Promise.resolve(null)),
+    accept: vi.fn<InvitationsRepository["accept"]>(() =>
+      Promise.reject(new Error("accept not stubbed")),
+    ),
+  };
   let current: JWTVerifyGetKey = keys.jwks;
   const jwksProxy: JWTVerifyGetKey = (header, token) => current(header, token);
   const moduleRef = await Test.createTestingModule({
@@ -149,6 +169,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(membership)
     .overrideProvider(MembersRepository)
     .useValue(members)
+    .overrideProvider(InvitationsRepository)
+    .useValue(invitations)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -161,6 +183,7 @@ export async function createTestApp(): Promise<TestApp> {
     orgs,
     membership,
     members,
+    invitations,
     setJwks: (getKey) => {
       current = getKey;
     },
