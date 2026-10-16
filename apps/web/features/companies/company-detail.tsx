@@ -2,6 +2,7 @@
 
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { Company, Member } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -21,6 +22,8 @@ interface CompanyDetailProps {
   canWrite: boolean;
   /** Set by the redirect after creating, e.g. "Company created". */
   initialNotice: string;
+  /** Server-rendered section below the fields (the company's contacts). */
+  contactsSection?: ReactNode;
 }
 
 /** The company header and fields, with inline edit and archive/unarchive. */
@@ -32,6 +35,7 @@ export function CompanyDetail({
   currentUserId,
   canWrite,
   initialNotice,
+  contactsSection,
 }: CompanyDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
@@ -160,6 +164,8 @@ export function CompanyDetail({
           </Field>
         </dl>
       )}
+
+      {contactsSection}
 
       <ConfirmDialog
         open={confirming}
