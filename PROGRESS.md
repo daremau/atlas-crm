@@ -249,6 +249,12 @@ None open.
   - **Q17-1 (minor):** at 768px the six-column companies table is cramped and wraps domains and industries mid-word. There is no overflow. Revisit the column set or breakpoint in CRM-084 (responsive pass).
   - **Q17-2 (nit):** when the API is unreachable, `ApiErrorPanel` replaces the whole `/app` shell, so Sign out and the nav disappear. Render the panel inside the shell in CRM-083 (error states).
 
+- QA follow-ups from CRM-019 (tester, PR #134):
+  - **N-1 (nit):** while the company combobox shows "Searching…", the previous non-matching options stay listed and selectable. Clear them, or mark them stale, while a new query is pending.
+  - **N-2 (nit):** an invalid `companyId` or `ownerId` in the contacts list URL is silently dropped, so the list is unfiltered while the URL keeps the bad value. Normalise the URL, or show a notice, in CRM-031 (filtering).
+  - **N-3 (nit):** at 768px the contacts Email column wraps addresses mid-word, making rows three lines tall. Handle it together with Q17-1 in CRM-084.
+  - Touch targets at 390px on the contacts screens (the combobox toggle is 24px, card links 18–24px) are the same as known issue F-1, for CRM-084.
+
 - E2E tests that sign users up through the UI do not clean them up (only users created through `@atlas/testing` are removed). Local-only noise until CRM-073.
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
