@@ -12,6 +12,8 @@ export const ERROR_CODES = {
   NOT_FOUND: { status: 404, title: "Resource not found" },
   ALREADY_MEMBER: { status: 409, title: "Already a member" },
   COMPANY_DOMAIN_TAKEN: { status: 409, title: "Another company already uses this domain" },
+  CONTACT_EMAIL_TAKEN: { status: 409, title: "Another contact already uses this email address" },
+  COMPANY_NOT_FOUND: { status: 422, title: "That company does not exist in this organization" },
   OWNER_NOT_MEMBER: { status: 422, title: "The owner must be a member of this organization" },
   INVITATION_NOT_FOUND: { status: 404, title: "Invitation not found" },
   INVITATION_EXPIRED: { status: 410, title: "Invitation expired" },

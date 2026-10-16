@@ -7,13 +7,13 @@ import { pageSchema } from "./pagination.js";
  * of the helpers below.
  */
 
-const blankToNull = (value: string): string | null => (value === "" ? null : value);
+export const blankToNull = (value: string): string | null => (value === "" ? null : value);
 
 /**
  * Optional free text: trimmed, and an empty string means "none" (null). `null` is accepted too, so
  * a client can clear a field on update. Omit the key to leave it alone / unset.
  */
-function nullableText(options: { label: string; min?: number; max: number }) {
+export function nullableText(options: { label: string; min?: number; max: number }) {
   const { label, min, max } = options;
   const lengthMessage =
     min === undefined
@@ -65,15 +65,15 @@ const nameField = z
   .min(1, "Enter a company name")
   .max(200, "Name must be 200 characters or fewer");
 
-const ownerIdField = z.uuid({ error: "Choose a valid owner" }).nullable();
+export const ownerIdField = z.uuid({ error: "Choose a valid owner" }).nullable();
 
-const expectedVersionField = z
+export const expectedVersionField = z
   .number({ error: "expectedVersion is required" })
   .int("expectedVersion must be a whole number")
   .min(1, "expectedVersion must be at least 1");
 
 /** Shared by every strict company body: names the actual problem for mass-assignment attempts. */
-const strictOptions = (allowed: string) => ({
+export const strictOptions = (allowed: string) => ({
   error: (issue: { code: string }) =>
     issue.code === "unrecognized_keys" ? `Only ${allowed} can be set` : undefined,
 });

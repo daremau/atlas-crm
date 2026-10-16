@@ -121,4 +121,9 @@ describe("DB mirror tripwire", () => {
     expect(rolesWith("companies.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
     expect(rolesWith("companies.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
   });
+
+  it("every role may read and write contacts, as the contacts RLS policies assume", () => {
+    expect(rolesWith("contacts.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+    expect(rolesWith("contacts.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+  });
 });
