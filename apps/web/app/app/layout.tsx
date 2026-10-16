@@ -1,8 +1,10 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { signOut } from "@/features/auth/actions";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
-import { getOrganizationContext } from "@/features/organizations/api";
+import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
+import { ORG_COOKIE } from "@/features/organizations/current-organization";
 import { OrgSwitcher } from "@/features/organizations/org-switcher";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/errors";
@@ -25,6 +27,18 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   }
   // A signed-in user without any organization must create one first.
   if (context.current === null) redirect("/onboarding");
+  try {
+    await getCurrentMembership();
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 401) redirect("/sign-in");
+    // The membership vanished since the list was loaded: forget the remembered choice (once; with
+    // no cookie to clear, retrying would loop).
+    if (error.status === 404 && (await cookies()).has(ORG_COOKIE)) {
+      redirect("/app/reset-organization");
+    }
+    return <ApiErrorPanel error={error} />;
+  }
 
   return (
     <div className="flex flex-1 flex-col">

@@ -2,19 +2,19 @@
 
 import { format } from "date-fns";
 import { useState, useTransition } from "react";
-import { ROLES } from "@atlas/contracts";
-import type { Member, Role } from "@atlas/contracts";
+import { ROLES, assignableRoles, canManageMember } from "@atlas/contracts";
+import type { Capability, Member, Role } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { roleLabel } from "@/features/organizations/roles";
 import { changeMemberRole, removeMember } from "./actions";
-import { assignableRoles, canManageMember, initials } from "./permissions";
+import { initials } from "./permissions";
 
 interface MembersListProps {
   orgId: string;
   members: Member[];
   currentUserId: string;
-  callerRole: Role;
+  capabilities: readonly Capability[];
 }
 
 type Pending =
@@ -25,7 +25,7 @@ function isRole(value: string): value is Role {
 }
 
 /** The members of the current organization, with role and removal controls the caller may use. */
-export function MembersList({ orgId, members, currentUserId, callerRole }: MembersListProps) {
+export function MembersList({ orgId, members, currentUserId, capabilities }: MembersListProps) {
   const [busy, startTransition] = useTransition();
   // The member whose action is awaiting confirmation (self-demotion or removal).
   const [confirming, setConfirming] = useState<Pending>();
@@ -33,7 +33,7 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
   // Shown while a role change is in flight, so the select does not jump back.
   const [announcement, setAnnouncement] = useState("");
   const [saving, setSaving] = useState<Record<string, Role>>({});
-  const roles = assignableRoles(callerRole);
+  const roles = assignableRoles(capabilities);
 
   function setError(userId: string, message: string | undefined) {
     setErrors((current) => {
@@ -100,7 +100,7 @@ export function MembersList({ orgId, members, currentUserId, callerRole }: Membe
       <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
         {members.map((member) => {
           const isSelf = member.userId === currentUserId;
-          const manageable = canManageMember(callerRole, member.role);
+          const manageable = canManageMember(capabilities, member.role);
           const error = errors[member.userId];
           const selectId = `role-${member.userId}`;
           return (
