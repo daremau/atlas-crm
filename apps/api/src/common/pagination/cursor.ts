@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moneyAmountResponseSchema } from "@atlas/contracts";
 import { DomainError } from "../errors/domain-error.js";
 
 /**
@@ -83,13 +84,14 @@ const sortedCursorSchema = z
     value: z.string().max(256),
     id: z.uuid(),
   })
-  // A timestamp sort must carry a parseable timestamp: the value is cast in SQL, and a bad one
-  // would otherwise surface as a database error instead of a 400.
-  .refine(
-    (cursor) =>
-      cursor.sort === "name" || z.iso.datetime({ offset: true }).safeParse(cursor.value).success,
-    "Invalid cursor value",
-  );
+  // A timestamp sort must carry a parseable timestamp and a value sort an exact money string
+  // (deals): the value is cast in SQL, and a bad one would otherwise surface as a database error
+  // instead of a 400.
+  .refine((cursor) => {
+    if (cursor.sort === "name") return true;
+    if (cursor.sort === "value") return moneyAmountResponseSchema.safeParse(cursor.value).success;
+    return z.iso.datetime({ offset: true }).safeParse(cursor.value).success;
+  }, "Invalid cursor value");
 
 export function encodeSortedCursor(cursor: SortedCursor): string {
   return encode({ sort: cursor.sort, dir: cursor.dir, value: cursor.value, id: cursor.id });

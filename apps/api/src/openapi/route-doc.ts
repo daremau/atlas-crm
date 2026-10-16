@@ -13,8 +13,11 @@ export interface RouteDoc {
   path: string;
   summary: string;
   tag: string;
-  /** Capability the handler requires (`@RequireCapability`); emitted as `x-required-capability`. */
-  capability?: Capability;
+  /**
+   * Capability the handler requires (`@RequireCapability`); emitted as `x-required-capability`.
+   * A list is any-of and is emitted as an array.
+   */
+  capability?: Capability | readonly Capability[];
   /** No bearer token needed (`@Public()`). */
   public?: boolean;
   /** Served outside the `/api/v1` prefix. */
@@ -54,6 +57,8 @@ export type ComponentName =
   | "CompanyPage"
   | "Contact"
   | "ContactPage"
+  | "Deal"
+  | "DealPage"
   | "Pipeline"
   | "PipelinePage"
   | "OpenApiDocument";

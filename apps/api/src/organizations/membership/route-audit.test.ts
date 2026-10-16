@@ -9,6 +9,11 @@ import { AuthGuard } from "../../auth/auth.guard.js";
 import { CapabilityGuard } from "./capability.guard.js";
 import { OrganizationMembershipGuard } from "./organization-membership.guard.js";
 
+/** A single capability, or `a | b` for an any-of list (D-054). */
+function describeCapability(capability: unknown): string {
+  return Array.isArray(capability) ? capability.join(" | ") : String(capability);
+}
+
 let t: TestApp;
 let routes: DiscoveredRoute[] = [];
 let authGuardIsGlobal = false;
@@ -44,7 +49,7 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
       routes.map(
         (route) =>
           `${route.label} :: ${route.isPublic ? "public" : "auth"}${
-            route.hasOrgId ? ` + membership + ${String(route.capability)}` : ""
+            route.hasOrgId ? ` + membership + ${describeCapability(route.capability)}` : ""
           }`,
       ),
     ).toMatchInlineSnapshot(`
@@ -60,6 +65,8 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "GET /organizations/:orgId/companies/:companyId :: auth + membership + companies.read",
         "GET /organizations/:orgId/contacts :: auth + membership + contacts.read",
         "GET /organizations/:orgId/contacts/:contactId :: auth + membership + contacts.read",
+        "GET /organizations/:orgId/deals :: auth + membership + deals.read.all",
+        "GET /organizations/:orgId/deals/:dealId :: auth + membership + deals.read.all",
         "GET /organizations/:orgId/invitations :: auth + membership + members.manage",
         "GET /organizations/:orgId/me :: auth + membership + organization.read",
         "GET /organizations/:orgId/members :: auth + membership + members.read",
@@ -67,6 +74,7 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "GET /organizations/:orgId/pipelines/:pipelineId :: auth + membership + organization.read",
         "PATCH /organizations/:orgId/companies/:companyId :: auth + membership + companies.write",
         "PATCH /organizations/:orgId/contacts/:contactId :: auth + membership + contacts.write",
+        "PATCH /organizations/:orgId/deals/:dealId :: auth + membership + deals.write.all | deals.write.own",
         "PATCH /organizations/:orgId/members/:userId :: auth + membership + members.manage",
         "POST /invitations/accept :: auth",
         "POST /invitations/preview :: auth",
@@ -77,6 +85,9 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "POST /organizations/:orgId/contacts :: auth + membership + contacts.write",
         "POST /organizations/:orgId/contacts/:contactId/archive :: auth + membership + contacts.write",
         "POST /organizations/:orgId/contacts/:contactId/unarchive :: auth + membership + contacts.write",
+        "POST /organizations/:orgId/deals :: auth + membership + deals.write.all | deals.write.own",
+        "POST /organizations/:orgId/deals/:dealId/archive :: auth + membership + deals.write.all | deals.write.own",
+        "POST /organizations/:orgId/deals/:dealId/unarchive :: auth + membership + deals.write.all | deals.write.own",
         "POST /organizations/:orgId/invitations :: auth + membership + members.manage",
       ]
     `);
@@ -89,9 +100,16 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
       expect(route.guards, `${route.label} guards`).toEqual(
         expect.arrayContaining([OrganizationMembershipGuard, CapabilityGuard]),
       );
-      expect(CAPABILITIES as readonly unknown[], `${route.label} capability`).toContain(
-        route.capability,
-      );
+      // A single capability or a non-empty any-of list; every entry must be a known capability.
+      const declared: unknown[] = Array.isArray(route.capability)
+        ? (route.capability as unknown[])
+        : [route.capability];
+      expect(declared.length, `${route.label} capability list`).toBeGreaterThan(0);
+      for (const capability of declared) {
+        expect(CAPABILITIES as readonly unknown[], `${route.label} capability`).toContain(
+          capability,
+        );
+      }
       expect(route.isPublic, `${route.label} must not be public`).toBe(false);
     }
   });

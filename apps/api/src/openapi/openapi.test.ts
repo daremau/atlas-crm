@@ -57,9 +57,32 @@ describe("OpenAPI document structure", () => {
   });
 
   it("emits x-required-capability only with real capabilities", () => {
-    const seen = ROUTES.flatMap((route) => (route.capability ? [route.capability] : []));
+    const seen = ROUTES.flatMap((route) =>
+      route.capability === undefined ? [] : [route.capability].flat(),
+    );
     expect(seen.length).toBeGreaterThan(10);
     for (const capability of seen) expect(CAPABILITIES).toContain(capability);
+  });
+
+  it("emits an any-of list as an array and a single capability as a string (D-054)", () => {
+    const item = doc.paths["/organizations/{orgId}/deals/{dealId}"];
+    expect(item?.["patch"]).toMatchObject({
+      "x-required-capability": ["deals.write.all", "deals.write.own"],
+    });
+    expect(item?.["get"]).toMatchObject({ "x-required-capability": "deals.read.all" });
+  });
+
+  it("documents deal money as a decimal string, never a number (D-053)", () => {
+    const schemas = (doc.components as { schemas: Record<string, Json> }).schemas;
+    const value = (schemas["Deal"]?.["properties"] as Record<string, Json>)["value"];
+    expect(value?.["type"]).toBe("string");
+    const post = doc.paths["/organizations/{orgId}/deals"]?.["post"] as {
+      requestBody: { content: { "application/json": { schema: Json } } };
+    };
+    const body = post.requestBody.content["application/json"].schema;
+    const bodyValue = (body["properties"] as Record<string, Json>)["value"];
+    expect(bodyValue?.["type"]).toBe("string");
+    expect(bodyValue?.["pattern"]).toEqual(expect.any(String));
   });
 
   it("describes the company update body: strict, expectedVersion required", () => {
@@ -115,9 +138,7 @@ describe("OpenAPI drift: the registry equals the real routes", () => {
           candidate.path === route.path.replace(/:(\w+)/g, "{$1}"),
       );
       expect(documented, route.label).toBeDefined();
-      expect(documented?.capability, `${route.label} capability`).toBe(
-        route.capability === undefined ? undefined : (route.capability as string),
-      );
+      expect(documented?.capability, `${route.label} capability`).toEqual(route.capability);
       expect(documented?.public === true, `${route.label} public`).toBe(route.isPublic);
     }
   });

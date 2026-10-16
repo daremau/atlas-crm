@@ -11,6 +11,7 @@ import { configureApp } from "../../src/app.setup.js";
 import { JWKS } from "../../src/auth/auth.tokens.js";
 import { CompaniesRepository } from "../../src/companies/companies.repository.js";
 import { ContactsRepository } from "../../src/contacts/contacts.repository.js";
+import { DealsRepository } from "../../src/deals/deals.repository.js";
 import { ProfilesRepository } from "../../src/me/profiles.repository.js";
 import { InvitationsRepository } from "../../src/invitations/invitations.repository.js";
 import { MembersRepository } from "../../src/members/members.repository.js";
@@ -121,6 +122,14 @@ export interface TestApp {
     create: Mock<ContactsRepository["create"]>;
     update: Mock<ContactsRepository["update"]>;
   };
+  /** Stubbed deals repository (default: empty results; placement resolves to fixed ids). */
+  deals: {
+    list: Mock<DealsRepository["list"]>;
+    findById: Mock<DealsRepository["findById"]>;
+    resolvePlacement: Mock<DealsRepository["resolvePlacement"]>;
+    create: Mock<DealsRepository["create"]>;
+    update: Mock<DealsRepository["update"]>;
+  };
   /** Stubbed invitations repository (default: empty results). */
   invitations: {
     create: Mock<InvitationsRepository["create"]>;
@@ -180,6 +189,18 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("update not stubbed")),
     ),
   };
+  const deals = {
+    list: vi.fn<DealsRepository["list"]>(() => Promise.resolve([])),
+    findById: vi.fn<DealsRepository["findById"]>(() => Promise.resolve(null)),
+    resolvePlacement: vi.fn<DealsRepository["resolvePlacement"]>(() =>
+      Promise.resolve({
+        pipelineId: "11111111-1111-4111-8111-111111111111",
+        stageId: "22222222-2222-4222-8222-222222222222",
+      }),
+    ),
+    create: vi.fn<DealsRepository["create"]>(() => Promise.reject(new Error("create not stubbed"))),
+    update: vi.fn<DealsRepository["update"]>(() => Promise.reject(new Error("update not stubbed"))),
+  };
   const companies = {
     list: vi.fn<CompaniesRepository["list"]>(() => Promise.resolve([])),
     findById: vi.fn<CompaniesRepository["findById"]>(() => Promise.resolve(null)),
@@ -211,6 +232,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(companies)
     .overrideProvider(ContactsRepository)
     .useValue(contacts)
+    .overrideProvider(DealsRepository)
+    .useValue(deals)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -225,6 +248,7 @@ export async function createTestApp(): Promise<TestApp> {
     members,
     companies,
     contacts,
+    deals,
     invitations,
     setJwks: (getKey) => {
       current = getKey;
