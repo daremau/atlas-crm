@@ -1,14 +1,13 @@
 "use client";
 
-import { format } from "date-fns";
-import { cn } from "cn";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { Company, Member } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DetailField as Field, DetailTime as When } from "@/components/detail-parts";
+import { EntityActions } from "@/components/entity-actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { setCompanyArchived } from "./actions";
 import { CompanyForm } from "./company-form";
 import { safeWebUrl } from "./company-row";
@@ -22,31 +21,6 @@ interface CompanyDetailProps {
   canWrite: boolean;
   /** Set by the redirect after creating, e.g. "Company created". */
   initialNotice: string;
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("flex flex-col gap-0.5", className)}>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  );
-}
-
-function When({ value }: { value: string }) {
-  return (
-    <time dateTime={value} suppressHydrationWarning>
-      {format(new Date(value), "d MMM yyyy, HH:mm")}
-    </time>
-  );
 }
 
 /** The company header and fields, with inline edit and archive/unarchive. */
@@ -111,28 +85,18 @@ export function CompanyDetail({
           {archived ? <Badge variant="secondary">Archived</Badge> : null}
         </div>
         {canWrite && !editing ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="lg"
-              onClick={() => {
-                setNotice("");
-                setActionError(undefined);
-                setEditing(true);
-              }}
-            >
-              Edit
-            </Button>
-            <Button
-              size="lg"
-              variant={archived ? "outline" : "destructive"}
-              onClick={() => {
-                setActionError(undefined);
-                setConfirming(true);
-              }}
-            >
-              {archived ? "Unarchive" : "Archive"}
-            </Button>
-          </div>
+          <EntityActions
+            archived={archived}
+            onEdit={() => {
+              setNotice("");
+              setActionError(undefined);
+              setEditing(true);
+            }}
+            onArchive={() => {
+              setActionError(undefined);
+              setConfirming(true);
+            }}
+          />
         ) : null}
       </div>
 

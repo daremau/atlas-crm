@@ -6,10 +6,11 @@ import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import type { Company, Member } from "@atlas/contracts";
 import { FormError, TextAreaField, TextField } from "@/components/form-parts";
+import { ConflictNotice } from "@/components/conflict-notice";
+import { OwnerSelect } from "@/components/owner-select";
 import { Button } from "@/components/ui/button";
 import { createCompany, loadLatestCompany, updateCompany } from "./actions";
 import type { CompanyResult } from "./actions";
-import { OwnerSelect } from "./owner-select";
 import { changedFields, companyFormSchema, companyToFormValues, isFormField } from "./schema";
 import type { CompanyFormInput, CompanyFormOutput } from "./schema";
 
@@ -190,16 +191,7 @@ export function CompanyForm(props: CompanyFormProps) {
       />
 
       <FormError message={formError} />
-      {conflict ? (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-muted-foreground">
-            Your changes are still in the form. Loading the latest version replaces them.
-          </p>
-          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={loadLatest}>
-            Load latest version
-          </Button>
-        </div>
-      ) : null}
+      {conflict ? <ConflictNotice pending={pending} onLoadLatest={loadLatest} /> : null}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel !== undefined ? (
