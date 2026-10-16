@@ -186,6 +186,14 @@ curl -si localhost:4000/api/v1/me                                    # 401 probl
 
 Lists return `{ items, nextCursor }`; pass `nextCursor` back as `cursor` until it is `null` (D-027). Creation calls the `create_organization` RPC, which inserts the organization and the OWNER membership in one transaction (D-002); a taken slug is `409 ORGANIZATION_SLUG_TAKEN`. In the web app, the current organization is remembered in an `atlas_org` cookie. That is a UX convenience only: it is never an authorization input, and the API checks membership on every request (D-028).
 
+### Authorization
+
+Roles map to capabilities in exactly one place, `authz` in `packages/contracts` (D-039); everything else asks for a capability, never a role. Every `:orgId` route uses `@OrgScoped()` (membership guard, then capability guard) plus `@RequireCapability("<capability>")`. A caller who is not a member of the organization gets `404` (existence is not confirmed); a member lacking the capability gets `403 FORBIDDEN`; a handler that declares no capability fails closed with `403`.
+
+`GET /api/v1/organizations/:orgId/me` returns `{ organizationId, role, capabilities }` for the caller. The web uses it to show or hide controls (`can`, `assignableRoles`, `canManageMember`); the API and database still enforce every rule.
+
+Three guards keep this honest (D-040): an ESLint rule rejects comparing against role names such as `"OWNER"` outside tests ("Compare capabilities, not roles"), a route-audit test asserts every `:orgId` route declares a known capability, and an endpoint x role integration matrix runs against local Supabase.
+
 ### Members (API)
 
 Organization-scoped routes (`/api/v1/organizations/:orgId/...`) go through `OrganizationMembershipGuard` (malformed id: `400`; non-member: `404`, D-025) and `CapabilityGuard` (member without the capability: `403 FORBIDDEN`, D-032). Roles map to capabilities in one place, `packages/contracts/src/authz.ts`.

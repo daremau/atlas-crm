@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-014 RBAC: central capability map, NestJS guards/decorators
+CRM-015 RLS foundation: cross-tenant test harness + audit of all existing tables (D-001)
 
 ---
 
@@ -38,7 +38,7 @@ CRM-014 RBAC: central capability map, NestJS guards/decorators
 - [x] CRM-011 Organizations: create (atomic RPC, D-002), list, select
 - [x] CRM-012 Memberships: `organization_members`, roles, membership APIs
 - [x] CRM-013 Invitations: create, accept, expiry, role assignment
-- [ ] CRM-014 RBAC: central capability map, NestJS guards/decorators
+- [x] CRM-014 RBAC: central capability map, NestJS guards/decorators
 - [ ] CRM-015 RLS foundation: cross-tenant test harness + audit of all existing tables (D-001)
 
 ### M1 — Functional CRM
@@ -204,6 +204,9 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-037 Email match.** `accept_invitation` (security definer) compares the invitation address with the caller's own `auth.users.email`, requires `email_confirmed_at is not null`, and is case-insensitive; the address is never client-supplied. The preview does not reveal the invited address, and the mismatch message does not either. The accept row lock (`for update`) makes concurrent accepts of one token yield one success.
 - **D-038 Generalised keyset cursors.** `common/pagination/cursor.ts` supports `{ name, id }` (members) and `{ createdAt, id }` (invitations) with one typed decode path per shape. `list_invitations` is a security invoker SQL function so the `(created_at, id)` comparison keeps full microsecond precision.
 
+- **D-039 Role map (CRM-014).** `authz.ts` holds 17 capabilities. OWNER has all; ADMIN all except `members.manage_owners`; MANAGER: `organization.read`, `members.read`, `companies.*`, `contacts.*`, `deals.read.all`, `deals.write.all`, `tasks.read.all`, `tasks.write.all`, `audit.read`; SALES_REP: `organization.read`, `members.read`, `companies.*`, `contacts.*`, `deals.read.all`, `deals.write.own`, `tasks.read.all`, `tasks.write.own`. Deviations from plan section 13: reps read all deals (small teams need pipeline visibility), so there is no `deals.read.own`; `tasks.write.own` exists for symmetry with deals. The only role-target logic lives in `authz.ts` helpers: `capabilitiesFor`, `hasCapability`, `can`, `rolesWith`, `assignableRoles`, `canManageMember`, `canWriteOwned` (the `*.own`/`*.all` check services use from CRM-016). `GET /organizations/:orgId/me` returns `{ organizationId, role, capabilities }`; the web gates controls on that list and never derives capabilities from a role.
+- **D-040 Enforcement (CRM-014).** Four layers keep D-039 honest: (1) an ESLint `no-restricted-syntax` rule in `@atlas/eslint-config` bans comparing to the role literals (and `switch` cases on them) outside test files, covered by a unit test; (2) `route-audit.test.ts` boots the real `AppModule` and asserts every `:orgId` route has `OrganizationMembershipGuard`, `CapabilityGuard` and a known `@RequireCapability`, that no other route declares one, and that `AuthGuard` is global; (3) `authz-matrix.int.test.ts` probes every org-scoped endpoint as all four roles plus an outsider (403 / 404) and cross-checks the table against `hasCapability`; (4) a DB-mirror tripwire in `authz.test.ts` pins `rolesWith("members.manage")` to OWNER, ADMIN and `members.manage_owners` to OWNER, because `authorize_member_change`, `create_invitation`, `revoke_invitation` and `organization_invitations_select_managers` hard-code those lists. If the web finds the membership gone (`/me` 404) it clears the remembered organization via `/app/reset-organization` once and re-resolves.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - Zod → OpenAPI generation approach (e.g. `nestjs-zod` vs. `zod-openapi`): decide in CRM-010 or CRM-016.
@@ -260,3 +263,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-14: CRM-011 implemented on branch `crm-011-organizations`: `organizations`/`organization_members` tables, RLS helpers, `create_organization` RPC (pgTAP, 30 tests), contracts (errors, organization, pagination), API organizations module with PostgREST error mapping, cursor helper and body-limit/4xx handling, web onboarding, org switcher and server-only API client. See D-025 to D-030.
 - 2026-10-14: CRM-012 implemented on branch `crm-012-memberships`: capability map and guards (`@OrgScoped`, `@RequireCapability`), co-member RLS, `list_members` / `change_member_role` / `remove_member` with last-owner row lock (pgTAP 49 tests), members API and `/app/settings/members` UI, date-fns, concurrency integration tests, Playwright specs. See D-031 to D-034.
 - 2026-10-15: CRM-013 implemented on branch `crm-013-invitations`: `organization_invitations` (hash-only tokens, column-grant hides `token_hash`), create/revoke/preview/accept/list RPCs with pgTAP, invitations API module, `/invite` page, invite form with copy-once link, pending list with revoke, `next` plumbing through sign-in/sign-up, Playwright + axe specs. See D-035 to D-038.
+- 2026-10-15: CRM-014 implemented on branch `crm-014-rbac`: full capability map and helpers, role-comparison lint rule, `GET /organizations/:orgId/me`, route audit and endpoint x role matrix tests, web gating via `/me`. See D-039, D-040.
