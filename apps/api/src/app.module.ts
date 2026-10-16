@@ -7,12 +7,14 @@ import type { DestinationStream } from "pino";
 import { AuthModule } from "./auth/auth.module.js";
 import { ProblemDetailsFilter } from "./common/errors/problem-details.filter.js";
 import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
+import { CompaniesModule } from "./companies/companies.module.js";
 import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
 import { InvitationsModule } from "./invitations/invitations.module.js";
 import { MembersModule } from "./members/members.module.js";
 import { MeModule } from "./me/me.module.js";
+import { OpenApiModule } from "./openapi/openapi.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { SupabaseModule } from "./supabase/supabase.module.js";
 
@@ -36,10 +38,12 @@ export class AppModule {
         }),
         SupabaseModule,
         AuthModule,
+        CompaniesModule,
         HealthModule,
         InvitationsModule,
         MeModule,
         MembersModule,
+        OpenApiModule,
         OrganizationsModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],

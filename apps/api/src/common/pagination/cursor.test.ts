@@ -3,6 +3,8 @@ import { DomainError } from "../errors/domain-error.js";
 import {
   decodeCreatedAtIdCursor,
   decodeNameIdCursor,
+  decodeSortedCursor,
+  encodeSortedCursor,
   encodeCreatedAtIdCursor,
   encodeNameIdCursor,
 } from "./cursor.js";
@@ -72,5 +74,35 @@ describe("created-at cursor", () => {
     expect(() => decodeNameIdCursor(encodeCreatedAtIdCursor({ createdAt, id }))).toThrow(
       DomainError,
     );
+  });
+});
+
+describe("sorted cursor", () => {
+  const stamp = "2026-10-16T01:20:00.123456+00:00";
+
+  it("round-trips a name and a microsecond timestamp", () => {
+    const byName = { sort: "name", dir: "asc", value: 'A "b" \\ ü', id } as const;
+    const byDate = { sort: "createdAt", dir: "desc", value: stamp, id } as const;
+    expect(decodeSortedCursor(encodeSortedCursor(byName))).toEqual(byName);
+    expect(decodeSortedCursor(encodeSortedCursor(byDate))).toEqual(byDate);
+  });
+
+  it.each([
+    [
+      "a timestamp sort with a non-timestamp value",
+      { sort: "updatedAt", dir: "asc", value: "x", id },
+    ],
+    ["an unknown direction", { sort: "name", dir: "up", value: "x", id }],
+    ["an extra key", { sort: "name", dir: "asc", value: "x", id, extra: 1 }],
+    ["a missing id", { sort: "name", dir: "asc", value: "x" }],
+    ["a foreign (name,id) cursor", { name: "x", id }],
+  ])("rejects %s with a 400 validation error", (_label, payload) => {
+    try {
+      decodeSortedCursor(b64(payload));
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError);
+      expect((error as DomainError).code).toBe("VALIDATION_FAILED");
+    }
   });
 });

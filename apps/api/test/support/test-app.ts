@@ -9,6 +9,7 @@ import type { ApiConfig } from "@atlas/config";
 import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
 import { JWKS } from "../../src/auth/auth.tokens.js";
+import { CompaniesRepository } from "../../src/companies/companies.repository.js";
 import { ProfilesRepository } from "../../src/me/profiles.repository.js";
 import { InvitationsRepository } from "../../src/invitations/invitations.repository.js";
 import { MembersRepository } from "../../src/members/members.repository.js";
@@ -105,6 +106,13 @@ export interface TestApp {
     changeRole: Mock<MembersRepository["changeRole"]>;
     remove: Mock<MembersRepository["remove"]>;
   };
+  /** Stubbed companies repository (default: empty results). */
+  companies: {
+    list: Mock<CompaniesRepository["list"]>;
+    findById: Mock<CompaniesRepository["findById"]>;
+    create: Mock<CompaniesRepository["create"]>;
+    update: Mock<CompaniesRepository["update"]>;
+  };
   /** Stubbed invitations repository (default: empty results). */
   invitations: {
     create: Mock<InvitationsRepository["create"]>;
@@ -154,6 +162,16 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("accept not stubbed")),
     ),
   };
+  const companies = {
+    list: vi.fn<CompaniesRepository["list"]>(() => Promise.resolve([])),
+    findById: vi.fn<CompaniesRepository["findById"]>(() => Promise.resolve(null)),
+    create: vi.fn<CompaniesRepository["create"]>(() =>
+      Promise.reject(new Error("create not stubbed")),
+    ),
+    update: vi.fn<CompaniesRepository["update"]>(() =>
+      Promise.reject(new Error("update not stubbed")),
+    ),
+  };
   let current: JWTVerifyGetKey = keys.jwks;
   const jwksProxy: JWTVerifyGetKey = (header, token) => current(header, token);
   const moduleRef = await Test.createTestingModule({
@@ -171,6 +189,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(members)
     .overrideProvider(InvitationsRepository)
     .useValue(invitations)
+    .overrideProvider(CompaniesRepository)
+    .useValue(companies)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -183,6 +203,7 @@ export async function createTestApp(): Promise<TestApp> {
     orgs,
     membership,
     members,
+    companies,
     invitations,
     setJwks: (getKey) => {
       current = getKey;
