@@ -108,8 +108,17 @@ describe("DB mirror tripwire", () => {
   // These lists are hard-coded in SQL. If this fails, review and update (with a new migration):
   // authorize_member_change, create_invitation, revoke_invitation and the policy
   // organization_invitations_select_managers.
+  //
+  // CRM-016: the companies INSERT/UPDATE policies use plain membership (`private.is_org_member`)
+  // because every role holds companies.write. If that stops being true, switch them to
+  // `private.has_org_role(...)` in a new migration; the second test below is the tripwire.
   it("member management roles match the SQL functions and policies", () => {
     expect(rolesWith("members.manage")).toEqual(["OWNER", "ADMIN"]);
     expect(rolesWith("members.manage_owners")).toEqual(["OWNER"]);
+  });
+
+  it("every role may read and write companies, as the companies RLS policies assume", () => {
+    expect(rolesWith("companies.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+    expect(rolesWith("companies.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
   });
 });

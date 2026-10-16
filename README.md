@@ -224,6 +224,26 @@ Only owners grant, revoke or remove ownership (`members.manage_owners`, otherwis
 
 There is no email sending (non-goal): the inviter gets `acceptUrl` once, shown in the members page with a Copy button, and shares it. The link is `/invite?token=...` on the web origin and expires after 7 days. Only the sha256 hash of the token is stored; the token travels only in JSON bodies and the `/invite` URL, which is served with `Referrer-Policy: no-referrer` (D-036). Accepting requires the signed-in user's confirmed address to match the invited one (case-insensitive, D-037); a signed-out invitee is sent through sign-in or sign-up and returned to the invitation. Error codes: `INVITATION_NOT_FOUND` (404), `INVITATION_EXPIRED` (410), `INVITATION_ALREADY_USED` and `INVITATION_ALREADY_PENDING` and `INVITATION_LIMIT_REACHED` and `ALREADY_MEMBER` (409), `INVITATION_EMAIL_MISMATCH` (403). Two simultaneous accepts of one token yield one success and one `409`.
 
+### Companies (API)
+
+| Method and path                                           | Capability        | Description                                                                 |
+| --------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/companies`              | `companies.read`  | Keyset-paginated list with sorting and filters (below)                      |
+| `POST /api/v1/organizations/:orgId/companies`             | `companies.write` | Create; `201`. The caller owns the company unless `ownerId` is given        |
+| `GET /api/v1/organizations/:orgId/companies/:companyId`   | `companies.read`  | One company; `404` if missing or in another organization                    |
+| `PATCH /api/v1/organizations/:orgId/companies/:companyId` | `companies.write` | Partial update; body needs `expectedVersion` (below)                        |
+| `POST .../companies/:companyId/archive` and `/unarchive`  | `companies.write` | Body `{ expectedVersion }`; soft delete and restore (no hard delete exists) |
+
+Fields: `name` (required, 1-200), `domain` (normalised: `https://www.Acme.com/` becomes `acme.com`; unique among the organization's active companies, else `409 COMPANY_DOMAIN_TAKEN`), `website`, `phone`, `industry`, `description`, `ownerId` (must be a member of the organization, else `422 OWNER_NOT_MEMBER`). Empty strings and `null` clear an optional field. Request bodies are strict allow-lists: `organizationId`, `id`, `version` and timestamps are rejected with `400`.
+
+List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt`, default `name`), `dir` (`asc` | `desc`; default `asc` for name, `desc` for dates), `ownerId`, `industry`, `archived` (`active` default | `archived` | `all`), `q` (case-insensitive name substring, at most 100 characters; `%`, `_` and `\` are literal). A cursor is only valid for the `sort` and `dir` it came from (`400` otherwise).
+
+Writes are version-checked (D-044): send the `version` you read as `expectedVersion`. If somebody changed the record first, the answer is `409 VERSION_CONFLICT` and nothing is written; reload and retry. Archiving an already archived company (or unarchiving an active one) is an idempotent no-op that returns the current record. Companies use direct, RLS-protected writes with column-level grants rather than RPCs (D-043).
+
+### OpenAPI
+
+`GET /api/v1/docs` serves an OpenAPI 3.1 document (JSON) generated from the `@atlas/contracts` Zod schemas (D-045), with bearer auth, Problem Details for every error status and an `x-required-capability` per operation. It needs no token and answers `404` when `NODE_ENV=production`. The routes are listed in `apps/api/src/openapi/registry.ts`; a test fails if that list and the real routes ever differ.
+
 ## Configuration
 
 Each app validates its environment at startup through `@atlas/config` (Zod). If anything is missing or malformed, the process prints every offending variable by **name and reason** (never the value, since values may be secrets) and exits with code 1 before doing any work. `next build` fails the same way when a `NEXT_PUBLIC_*` variable is missing.

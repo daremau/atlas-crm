@@ -62,3 +62,39 @@ export function encodeCreatedAtIdCursor(cursor: CreatedAtIdCursor): string {
 export function decodeCreatedAtIdCursor(raw: string): CreatedAtIdCursor {
   return decode(raw, createdAtIdCursorSchema);
 }
+
+/**
+ * Keyset position for lists with a client-chosen ordering (CRM-016: companies). It records WHICH
+ * ordering it belongs to, so the service can refuse (400) a cursor replayed against a different
+ * `sort`/`dir`. `value` is the last row's sort column as text: the name itself, or the database's
+ * own timestamp string at full microsecond precision (cast back to timestamptz in SQL).
+ */
+export interface SortedCursor<Sort extends string = string> {
+  sort: Sort;
+  dir: "asc" | "desc";
+  value: string;
+  id: string;
+}
+
+const sortedCursorSchema = z
+  .strictObject({
+    sort: z.string().min(1).max(32),
+    dir: z.enum(["asc", "desc"]),
+    value: z.string().max(256),
+    id: z.uuid(),
+  })
+  // A timestamp sort must carry a parseable timestamp: the value is cast in SQL, and a bad one
+  // would otherwise surface as a database error instead of a 400.
+  .refine(
+    (cursor) =>
+      cursor.sort === "name" || z.iso.datetime({ offset: true }).safeParse(cursor.value).success,
+    "Invalid cursor value",
+  );
+
+export function encodeSortedCursor(cursor: SortedCursor): string {
+  return encode({ sort: cursor.sort, dir: cursor.dir, value: cursor.value, id: cursor.id });
+}
+
+export function decodeSortedCursor(raw: string): SortedCursor {
+  return decode(raw, sortedCursorSchema);
+}

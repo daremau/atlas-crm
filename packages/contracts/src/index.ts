@@ -51,3 +51,25 @@ export type {
   InvitationPreview,
   InvitationTokenRequest,
 } from "./invitation.js";
+export {
+  COMPANY_ARCHIVED_FILTERS,
+  COMPANY_SORTS,
+  SORT_DIRECTIONS,
+  archiveCompanyRequestSchema,
+  companyListQuerySchema,
+  companyPageSchema,
+  companySchema,
+  createCompanyRequestSchema,
+  defaultDirection,
+  normalizeDomain,
+  updateCompanyRequestSchema,
+} from "./company.js";
+export type {
+  ArchiveCompanyRequest,
+  Company,
+  CompanyListQuery,
+  CompanySort,
+  CreateCompanyRequest,
+  SortDirection,
+  UpdateCompanyRequest,
+} from "./company.js";

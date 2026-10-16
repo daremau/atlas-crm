@@ -1,92 +1,28 @@
-import "reflect-metadata";
-import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants";
-import { RequestMethod } from "@nestjs/common";
-import { DiscoveryService, MetadataScanner, ModulesContainer, Reflector } from "@nestjs/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DiscoveryService, ModulesContainer } from "@nestjs/core";
 import { CAPABILITIES } from "@atlas/contracts";
 import { createTestApp } from "../../../test/support/test-app.js";
 import type { TestApp } from "../../../test/support/test-app.js";
+import { discoverRoutes } from "../../../test/support/routes.js";
+import type { DiscoveredRoute } from "../../../test/support/routes.js";
 import { AuthGuard } from "../../auth/auth.guard.js";
-import { IS_PUBLIC_KEY } from "../../auth/public.decorator.js";
 import { CapabilityGuard } from "./capability.guard.js";
 import { OrganizationMembershipGuard } from "./organization-membership.guard.js";
-import { REQUIRED_CAPABILITY_KEY } from "./require-capability.decorator.js";
-
-interface AuditedRoute {
-  label: string;
-  hasOrgId: boolean;
-  guards: unknown[];
-  capability: unknown;
-  isPublic: boolean;
-}
 
 let t: TestApp;
-let routes: AuditedRoute[] = [];
+let routes: DiscoveredRoute[] = [];
 let authGuardIsGlobal = false;
-
-const METHOD_NAMES: Record<number, string> = Object.fromEntries(
-  Object.entries(RequestMethod)
-    .filter(([, value]) => typeof value === "number")
-    .map(([name, value]) => [value as number, name]),
-);
-
-function joinPath(...parts: string[]): string {
-  return (
-    "/" +
-    parts
-      .flatMap((part) => part.split("/"))
-      .filter((part) => part !== "")
-      .join("/")
-  );
-}
 
 beforeAll(async () => {
   t = await createTestApp();
   const discovery = new DiscoveryService(t.app.get(ModulesContainer));
-  const scanner = new MetadataScanner();
-  const reflector = t.app.get(Reflector);
-
   authGuardIsGlobal = discovery
     .getProviders()
     .some(
       (wrapper) =>
         wrapper.instance instanceof AuthGuard && String(wrapper.token).startsWith("APP_GUARD"),
     );
-
-  for (const wrapper of discovery.getControllers()) {
-    const instance: unknown = wrapper.instance;
-    const metatype: unknown = wrapper.metatype;
-    if (instance === null || typeof instance !== "object" || typeof metatype !== "function") {
-      continue;
-    }
-    const controllerPath = String(
-      (Reflect.getMetadata(PATH_METADATA, metatype) as string | string[] | undefined) ?? "",
-    );
-    const classGuards =
-      (Reflect.getMetadata(GUARDS_METADATA, metatype) as unknown[] | undefined) ?? [];
-    for (const name of scanner.getAllMethodNames(Object.getPrototypeOf(instance) as object)) {
-      const handler = (instance as Record<string, unknown>)[name];
-      if (typeof handler !== "function") continue;
-      const method = Reflect.getMetadata(METHOD_METADATA, handler) as number | undefined;
-      if (method === undefined) continue;
-      const path = joinPath(
-        controllerPath,
-        String(Reflect.getMetadata(PATH_METADATA, handler) ?? ""),
-      );
-      const handlerGuards =
-        (Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[] | undefined) ?? [];
-      routes.push({
-        label: `${METHOD_NAMES[method] ?? String(method)} ${path}`,
-        hasOrgId: path.split("/").includes(":orgId"),
-        guards: [...classGuards, ...handlerGuards],
-        capability: Reflect.getMetadata(REQUIRED_CAPABILITY_KEY, handler),
-        isPublic:
-          reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, [handler, metatype]) ===
-          true,
-      });
-    }
-  }
-  routes = routes.sort((a, b) => a.label.localeCompare(b.label));
+  routes = discoverRoutes(t.app);
 });
 
 afterAll(async () => {
@@ -115,17 +51,24 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
       [
         "DELETE /organizations/:orgId/invitations/:invitationId :: auth + membership + members.manage",
         "DELETE /organizations/:orgId/members/:userId :: auth + membership + members.manage",
+        "GET /docs :: public",
         "GET /health/live :: public",
         "GET /me :: auth",
         "GET /organizations :: auth",
         "GET /organizations/:orgId :: auth + membership + organization.read",
+        "GET /organizations/:orgId/companies :: auth + membership + companies.read",
+        "GET /organizations/:orgId/companies/:companyId :: auth + membership + companies.read",
         "GET /organizations/:orgId/invitations :: auth + membership + members.manage",
         "GET /organizations/:orgId/me :: auth + membership + organization.read",
         "GET /organizations/:orgId/members :: auth + membership + members.read",
+        "PATCH /organizations/:orgId/companies/:companyId :: auth + membership + companies.write",
         "PATCH /organizations/:orgId/members/:userId :: auth + membership + members.manage",
         "POST /invitations/accept :: auth",
         "POST /invitations/preview :: auth",
         "POST /organizations :: auth",
+        "POST /organizations/:orgId/companies :: auth + membership + companies.write",
+        "POST /organizations/:orgId/companies/:companyId/archive :: auth + membership + companies.write",
+        "POST /organizations/:orgId/companies/:companyId/unarchive :: auth + membership + companies.write",
         "POST /organizations/:orgId/invitations :: auth + membership + members.manage",
       ]
     `);
