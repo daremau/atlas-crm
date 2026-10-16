@@ -17,6 +17,14 @@ export async function proxy(request: NextRequest) {
     pathname === "/invite";
   const isAuthPage = pathname === "/sign-in" || pathname === "/sign-up";
 
+  // Route handlers under /app/api answer programmatic callers: a status, not a sign-in page.
+  if (!claims && pathname.startsWith("/app/api/")) {
+    return Response.json(
+      { error: { code: "AUTH_REQUIRED" } },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   if (!claims && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";

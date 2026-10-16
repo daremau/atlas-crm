@@ -71,3 +71,10 @@ export const getSignedInUserId = cache(async (): Promise<string | null> => {
   const { data } = await supabase.auth.getClaims();
   return data?.claims.sub ?? null;
 });
+
+/** The first `limit` active companies whose name matches `q`, by name (company combobox, D-049). */
+export async function searchCompanies(orgId: string, q: string, limit: number) {
+  const query = new URLSearchParams({ limit: String(limit), sort: "name", archived: "active" });
+  if (q !== "") query.set("q", q);
+  return apiFetch(`${companiesPath(orgId)}?${query.toString()}`, { schema: companyPageSchema });
+}
