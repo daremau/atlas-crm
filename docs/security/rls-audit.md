@@ -1,6 +1,6 @@
-# RLS audit (CRM-015)
+# RLS audit (CRM-015, updated in CRM-016)
 
-State of row-level security for every table in `public`, as of CRM-015. The catalog tripwires in
+State of row-level security for every table in `public`, as of CRM-016. The catalog tripwires in
 `supabase/tests/00_catalog.test.sql` (run by `pnpm db:test`, and in CI) keep the structural claims
 below true: RLS on every table, no `FOR ALL` policies, `(select auth.uid())` only, pinned
 `search_path`, no `anon` access, and an exact security-definer allow-list. Behaviour is proven by
@@ -12,12 +12,13 @@ RLS; used by tests and, later, the worker, see D-009).
 
 ## Tables
 
-| Table                      | RLS | Policies (per command)                                                                                                                        | `anon` | `authenticated` grants                                            | Writers                                                                                                                                          | Helpers used              |
-| -------------------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| `profiles`                 | on  | select: own row, or co-member (`profiles_select_own`, `profiles_select_co_member`); update: own row (`profiles_update_own`); no insert/delete | none   | `select`; `update (display_name, avatar_url)` only                | insert: `private.handle_new_user` trigger on `auth.users`; update: the owner directly (two columns); delete: cascade from `auth.users`           | `private.shares_org_with` |
-| `organizations`            | on  | select: members (`organizations_select_member`); no insert/update/delete                                                                      | none   | `select`                                                          | insert: `create_organization`                                                                                                                    | `private.is_org_member`   |
-| `organization_members`     | on  | select: members of the same organization (`organization_members_select_member`); no insert/update/delete                                      | none   | `select`                                                          | insert: `create_organization`, `accept_invitation`; update: `change_member_role`; delete: `remove_member`                                        | `private.is_org_member`   |
-| `organization_invitations` | on  | select: OWNER/ADMIN of the organization (`organization_invitations_select_managers`); no insert/update/delete                                 | none   | `select` on every column except `token_hash` (column-level grant) | insert: `create_invitation`; update: `revoke_invitation`, `accept_invitation`, and `create_invitation` (retires an expired duplicate); no delete | `private.has_org_role`    |
+| Table                      | RLS | Policies (per command)                                                                                                                                                                         | `anon` | `authenticated` grants                                                                                                                                                                     | Writers                                                                                                                                          | Helpers used              |
+| -------------------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `profiles`                 | on  | select: own row, or co-member (`profiles_select_own`, `profiles_select_co_member`); update: own row (`profiles_update_own`); no insert/delete                                                  | none   | `select`; `update (display_name, avatar_url)` only                                                                                                                                         | insert: `private.handle_new_user` trigger on `auth.users`; update: the owner directly (two columns); delete: cascade from `auth.users`           | `private.shares_org_with` |
+| `organizations`            | on  | select: members (`organizations_select_member`); no insert/update/delete                                                                                                                       | none   | `select`                                                                                                                                                                                   | insert: `create_organization`                                                                                                                    | `private.is_org_member`   |
+| `organization_members`     | on  | select: members of the same organization (`organization_members_select_member`); no insert/update/delete                                                                                       | none   | `select`                                                                                                                                                                                   | insert: `create_organization`, `accept_invitation`; update: `change_member_role`; delete: `remove_member`                                        | `private.is_org_member`   |
+| `organization_invitations` | on  | select: OWNER/ADMIN of the organization (`organization_invitations_select_managers`); no insert/update/delete                                                                                  | none   | `select` on every column except `token_hash` (column-level grant)                                                                                                                          | insert: `create_invitation`; update: `revoke_invitation`, `accept_invitation`, and `create_invitation` (retires an expired duplicate); no delete | `private.has_org_role`    |
+| `companies`                | on  | select / insert / update: members of the organization (`companies_select_member`, `companies_insert_member`, `companies_update_member`, all `with check`); **no delete policy** (archive only) | none   | `select`; `insert (organization_id, owner_id, name, domain, website, phone, industry, description)`; `update (owner_id, name, domain, website, phone, industry, description, archived_at)` | the caller directly (D-043); `id`, `version`, timestamps are never client-writable and `organization_id` is insert-only                          | `private.is_org_member`   |
 
 `service_role` keeps Supabase's default full grants on every table (it bypasses RLS by design).
 
@@ -27,17 +28,18 @@ No table has a `FOR ALL` policy; there are no views, materialized views or forei
 
 `anon` and `PUBLIC` have no execute right on any function in `public` or `private`.
 
-| Function                                                              | Security | Authorization inside                                                                            |
-| --------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `create_organization(name, slug)`                                     | definer  | `auth.uid()` required; caller becomes OWNER                                                     |
-| `list_members(org, limit, after_name, after_id)`                      | invoker  | RLS (co-members)                                                                                |
-| `change_member_role(org, user, role)`, `remove_member(org, user)`     | definer  | `private.authorize_member_change`: member (else `NOT_FOUND`), OWNER/ADMIN, owner rules          |
-| `create_invitation(...)`, `revoke_invitation(org, id)`                | definer  | member (else `NOT_FOUND`), OWNER/ADMIN (else `FORBIDDEN`), only OWNER touches OWNER invitations |
-| `get_invitation_preview(token_hash)`, `accept_invitation(token_hash)` | definer  | `auth.uid()` required; token hash; accept also matches the caller's confirmed email             |
-| `list_invitations(org, limit, after_created_at, after_id)`            | invoker  | RLS (OWNER/ADMIN)                                                                               |
+| Function                                                                                     | Security | Authorization inside                                                                            |
+| -------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `create_organization(name, slug)`                                                            | definer  | `auth.uid()` required; caller becomes OWNER                                                     |
+| `list_members(org, limit, after_name, after_id)`                                             | invoker  | RLS (co-members)                                                                                |
+| `change_member_role(org, user, role)`, `remove_member(org, user)`                            | definer  | `private.authorize_member_change`: member (else `NOT_FOUND`), OWNER/ADMIN, owner rules          |
+| `create_invitation(...)`, `revoke_invitation(org, id)`                                       | definer  | member (else `NOT_FOUND`), OWNER/ADMIN (else `FORBIDDEN`), only OWNER touches OWNER invitations |
+| `get_invitation_preview(token_hash)`, `accept_invitation(token_hash)`                        | definer  | `auth.uid()` required; token hash; accept also matches the caller's confirmed email             |
+| `list_invitations(org, limit, after_created_at, after_id)`                                   | invoker  | RLS (OWNER/ADMIN)                                                                               |
+| `list_companies(org, limit, sort, dir, after_value, after_id, owner, industry, archived, q)` | invoker  | RLS (members); static `sort x dir` branches, no dynamic SQL                                     |
 
-Internal (not executable by any client role): `private.set_updated_at`, `private.handle_new_user`,
-`private.authorize_member_change`. The RLS helpers `private.is_org_member`, `private.has_org_role`
+Internal (not executable by any client role): `private.set_updated_at`, `private.bump_version`,
+`private.handle_new_user`, `private.authorize_member_change`. The RLS helpers `private.is_org_member`, `private.has_org_role`
 and `private.shares_org_with` are executable by `authenticated` only, because policies call them as
 the caller. The `private` schema is not exposed by PostgREST (D-017).
 
@@ -61,9 +63,23 @@ adding it there with a one-line reason **and here**.
 | `public.remove_member`            | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.     |
 | `public.revoke_invitation`        | Clients have no write grants on `organization_invitations`; checks membership and role first.        |
 
+## Domain tables: direct writes under RLS (D-043)
+
+Membership and auth tables are RPC-only because a direct insert would let a user grant themselves
+access (D-029). Domain tables such as `companies` are different: any member may create and edit
+rows of their own organization, so they take direct writes through the caller's user-scoped client.
+Safety is layered: per-command policies with `with check`, column-level grants (a client cannot
+write `id`, `version`, timestamps, or change `organization_id`), a composite foreign key from
+`(organization_id, owner_id)` to `organization_members` (an owner must belong to the same
+organization), and no delete grant. `companies.read` and `companies.write` are held by every role
+today, so the policies use `private.is_org_member`; if `authz.ts` ever restricts
+`companies.write`, switch the insert/update policies to `private.has_org_role` (a tripwire in
+`packages/contracts/src/authz.test.ts` fails first). `pg_trgm` lives in the `extensions` schema;
+its functions are extension-owned and outside the catalog tripwires by design.
+
 ## Findings
 
-No RLS defect was found in the tables that exist at CRM-015. Every cross-tenant read returned zero
+No RLS defect was found in the tables that exist at CRM-016. Every cross-tenant read returned zero
 rows, every direct write was denied with `42501`, and every RPC aimed at another tenant's
 organization raised `NOT_FOUND` (see the tenant-isolation suite).
 

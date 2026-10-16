@@ -5,6 +5,69 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      companies: {
+        Row: {
+          archived_at: string | null;
+          created_at: string;
+          description: string | null;
+          domain: string | null;
+          id: string;
+          industry: string | null;
+          name: string;
+          organization_id: string;
+          owner_id: string | null;
+          phone: string | null;
+          updated_at: string;
+          version: number;
+          website: string | null;
+        };
+        Insert: {
+          archived_at?: string | null;
+          created_at?: string;
+          description?: string | null;
+          domain?: string | null;
+          id?: string;
+          industry?: string | null;
+          name: string;
+          organization_id: string;
+          owner_id?: string | null;
+          phone?: string | null;
+          updated_at?: string;
+          version?: number;
+          website?: string | null;
+        };
+        Update: {
+          archived_at?: string | null;
+          created_at?: string;
+          description?: string | null;
+          domain?: string | null;
+          id?: string;
+          industry?: string | null;
+          name?: string;
+          organization_id?: string;
+          owner_id?: string | null;
+          phone?: string | null;
+          updated_at?: string;
+          version?: number;
+          website?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "companies_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "companies_owner_fkey";
+            columns: ["organization_id", "owner_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "user_id"];
+          },
+        ];
+      };
       organization_invitations: {
         Row: {
           accepted_at: string | null;
@@ -231,6 +294,41 @@ export type Database = {
           role: string;
           status: string;
         }[];
+      };
+      list_companies: {
+        Args: {
+          p_after_id?: string;
+          p_after_value?: string;
+          p_archived?: string;
+          p_dir?: string;
+          p_industry?: string;
+          p_limit: number;
+          p_org_id: string;
+          p_owner_id?: string;
+          p_q?: string;
+          p_sort?: string;
+        };
+        Returns: {
+          archived_at: string | null;
+          created_at: string;
+          description: string | null;
+          domain: string | null;
+          id: string;
+          industry: string | null;
+          name: string;
+          organization_id: string;
+          owner_id: string | null;
+          phone: string | null;
+          updated_at: string;
+          version: number;
+          website: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "companies";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
       };
       list_invitations: {
         Args: {
