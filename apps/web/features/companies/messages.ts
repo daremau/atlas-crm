@@ -1,4 +1,5 @@
 import type { ApiError } from "@/lib/api/errors";
+import { apiFieldErrors, reference } from "@/features/shared/messages";
 import { isFormField } from "./schema";
 import type { CompanyFormField } from "./schema";
 
@@ -11,10 +12,6 @@ export interface CompanyActionState {
   fieldErrors?: Partial<Record<CompanyFormField, string>>;
   /** The record changed since it was loaded (409 VERSION_CONFLICT, D-044). */
   conflict?: boolean;
-}
-
-function reference(error: ApiError): string {
-  return error.requestId === undefined ? "" : ` (Reference: ${error.requestId})`;
 }
 
 /** Human result for a failed company call. Never exposes raw API text beyond contract messages. */
@@ -42,13 +39,7 @@ export function companyFailure(
     case "NOT_FOUND":
       return { ok: false, formError: "This company no longer exists. Go back to the list." };
     case "VALIDATION_FAILED": {
-      const fieldErrors: CompanyActionState["fieldErrors"] = {};
-      for (const issue of error.errors) {
-        const field = issue.path.split(".")[0];
-        if (isFormField(field) && fieldErrors[field] === undefined) {
-          fieldErrors[field] = issue.message;
-        }
-      }
+      const fieldErrors = apiFieldErrors(error, isFormField);
       if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
       return { ok: false, formError: `Check the details and try again.${reference(error)}` };
     }

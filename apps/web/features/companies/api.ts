@@ -1,16 +1,12 @@
 import "server-only";
-import { cache } from "react";
 import { companyPageSchema, companySchema } from "@atlas/contracts";
 import type {
   ArchiveCompanyRequest,
   Company,
   CreateCompanyRequest,
-  Member,
   UpdateCompanyRequest,
 } from "@atlas/contracts";
-import { listMembers } from "@/features/members/api";
 import { apiFetch } from "@/lib/api/server";
-import { createClient } from "@/lib/supabase/server";
 import { toApiQuery } from "./list-params";
 import type { CompanyListParams } from "./list-params";
 
@@ -59,15 +55,9 @@ export async function setCompanyArchivedRequest(
   );
 }
 
-/** The org's members (first page, max size), for owner filters and selects. Once per request. */
-export const listOrgMembers = cache(async (orgId: string): Promise<Member[]> => {
-  const page = await listMembers(orgId, undefined, 100);
-  return page.items;
-});
-
-/** The signed-in user's id from the verified session claims; `null` when signed out. */
-export const getSignedInUserId = cache(async (): Promise<string | null> => {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  return data?.claims.sub ?? null;
-});
+/** The first `limit` active companies whose name matches `q`, by name (company combobox, D-049). */
+export async function searchCompanies(orgId: string, q: string, limit: number) {
+  const query = new URLSearchParams({ limit: String(limit), sort: "name", archived: "active" });
+  if (q !== "") query.set("q", q);
+  return apiFetch(`${companiesPath(orgId)}?${query.toString()}`, { schema: companyPageSchema });
+}

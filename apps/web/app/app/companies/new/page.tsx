@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can } from "@atlas/contracts";
-import { getSignedInUserId, listOrgMembers } from "@/features/companies/api";
+import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import { CompanyForm } from "@/features/companies/company-form";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";

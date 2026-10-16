@@ -7,12 +7,12 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import type { SortingState } from "@tanstack/react-table";
-import { format, formatDistanceToNow } from "date-fns";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import type { CompanySort } from "@atlas/contracts";
+import { Dash, RelativeTime } from "@/components/list-parts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
 import type { CompanyRow } from "./company-row";
@@ -26,29 +26,6 @@ const SORTABLE: ReadonlySet<string> = new Set<CompanySort>(["name", "createdAt",
 
 function isSortable(id: string): id is CompanySort {
   return SORTABLE.has(id);
-}
-
-function Dash() {
-  return (
-    <span aria-label="None" className="text-muted-foreground">
-      –
-    </span>
-  );
-}
-
-/** Relative time with the absolute time in `title`. Server and browser time zones may differ. */
-function When({ value }: { value: string }) {
-  const date = new Date(value);
-  return (
-    <time
-      dateTime={value}
-      title={format(date, "d MMM yyyy, HH:mm")}
-      suppressHydrationWarning
-      className="whitespace-nowrap"
-    >
-      {formatDistanceToNow(date, { addSuffix: true })}
-    </time>
-  );
 }
 
 function NameCell({ row }: { row: CompanyRow }) {
@@ -85,12 +62,12 @@ const columns = helper.columns([
   helper.accessor("createdAt", {
     id: "createdAt",
     header: "Created",
-    cell: (info) => <When value={info.getValue()} />,
+    cell: (info) => <RelativeTime value={info.getValue()} />,
   }),
   helper.accessor("updatedAt", {
     id: "updatedAt",
     header: "Updated",
-    cell: (info) => <When value={info.getValue()} />,
+    cell: (info) => <RelativeTime value={info.getValue()} />,
   }),
 ]);
 
@@ -204,7 +181,7 @@ export function CompaniesTable({
                 "No domain or industry"}
             </p>
             <p className="text-sm text-muted-foreground">
-              {row.ownerName} · Updated <When value={row.updatedAt} />
+              {row.ownerName} · Updated <RelativeTime value={row.updatedAt} />
             </p>
           </li>
         ))}

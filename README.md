@@ -247,6 +247,15 @@ The companies screens live under `/app/companies` (D-047). Lists are Server Comp
 - `/app/companies`: search (`q`), owner (`owner`, a member or `me`), industry (exact match), status (`archived`), sortable Name / Created / Updated headers (`sort`, `dir`) and keyset "Next page" (`cursor`; there is no page count). Below 768px the table becomes cards with a sort menu.
 - `/app/companies/new`: create form (the owner defaults to you).
 - `/app/companies/:companyId`: details, inline edit (sends only changed fields plus `expectedVersion`), and archive / unarchive behind a confirmation. If somebody else saved first, your edits stay on screen with a conflict message and a "Load latest version" button; nothing is overwritten.
+- The company page also lists its first 10 active contacts (name, job title, email) with "View all" (`/app/contacts?companyId=...`) and "Add contact" (`/app/contacts/new?companyId=...`); if that fetch fails, only the section shows an error.
+
+The contacts screens live under `/app/contacts` and follow the same patterns:
+
+- `/app/contacts`: search (`q`, name or email), owner (`owner`), company (`companyId`, an async combobox), status (`archived`), sortable Name / Created / Updated headers and keyset paging. Rows show the email as `mailto:` and the company as a link (with an "Archived" badge when the company is archived).
+- `/app/contacts/new`: create form with a type-to-search company picker. `?companyId=` preselects the company. A duplicate email (compared without regard to case) shows on the email field.
+- `/app/contacts/:contactId`: details (`mailto:` and, for plain numbers, `tel:` links), inline edit with the same conflict handling as companies, and archive / unarchive behind a confirmation. Restoring a contact whose email is now used by an active contact explains that the email must change first.
+
+**Client-side reads (D-049).** The browser never calls the API. The one client-interactive read so far, the company picker, uses TanStack Query against a read-only route handler: `GET /app/api/organizations/:orgId/companies/search?q=` (at most 20 active companies by name; answers only `{ items: [{ id, name, archived }] }` with `Cache-Control: private, no-store`; failures are `{ error: { code, requestId } }` with the same status). Mutations stay Server Actions. Future client reads follow this pattern; there is no generic proxy.
 
 Editing and archiving need `companies.write`; the controls are hidden without it. The signed-in app has a sidebar (menu sheet below 1024px) with Companies and Settings.
 

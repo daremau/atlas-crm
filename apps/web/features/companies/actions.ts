@@ -9,6 +9,7 @@ import {
   updateCompanyRequestSchema,
 } from "@atlas/contracts";
 import type { Company } from "@atlas/contracts";
+import { zodFieldErrors } from "@/features/shared/messages";
 import { ApiError } from "@/lib/api/errors";
 import {
   createCompanyRequest,
@@ -26,11 +27,7 @@ const idSchema = z.uuid();
 const ID_ERROR: CompanyResult = { ok: false, formError: "That company could not be found." };
 
 function fromZod(error: z.ZodError): CompanyResult {
-  const fieldErrors: CompanyActionState["fieldErrors"] = {};
-  for (const issue of error.issues) {
-    const field = issue.path[0];
-    if (isFormField(field) && fieldErrors[field] === undefined) fieldErrors[field] = issue.message;
-  }
+  const fieldErrors = zodFieldErrors(error, isFormField);
   if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
   return { ok: false, formError: error.issues[0]?.message ?? "Check the details and try again." };
 }

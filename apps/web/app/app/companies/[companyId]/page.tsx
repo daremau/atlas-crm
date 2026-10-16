@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { z } from "zod";
 import { can } from "@atlas/contracts";
-import { getCompany, getSignedInUserId, listOrgMembers } from "@/features/companies/api";
+import { getCompany } from "@/features/companies/api";
 import { CompanyDetail } from "@/features/companies/company-detail";
-import { ownerName } from "@/features/companies/company-row";
+import { ownerName } from "@/features/shared/owner-name";
+import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
+import { CompanyContactsSection } from "@/features/contacts/company-contacts-section";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { ApiError } from "@/lib/api/errors";
@@ -51,6 +55,8 @@ export default async function CompanyPage({
   }
 
   const names = new Map(members.map((member) => [member.userId, member.displayName]));
+  const canWriteContacts = membership !== null && can(membership.capabilities, "contacts.write");
+  const canReadContacts = membership !== null && can(membership.capabilities, "contacts.read");
   return (
     <CompanyDetail
       orgId={current.id}
@@ -60,6 +66,17 @@ export default async function CompanyPage({
       currentUserId={userId}
       canWrite={membership !== null && can(membership.capabilities, "companies.write")}
       initialNotice={notice === "created" ? "Company created" : ""}
+      contactsSection={
+        canReadContacts ? (
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <CompanyContactsSection
+              orgId={current.id}
+              companyId={company.id}
+              canWrite={canWriteContacts}
+            />
+          </Suspense>
+        ) : null
+      }
     />
   );
 }

@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can } from "@atlas/contracts";
+import { ListPagination } from "@/components/list-parts";
 import { buttonVariants } from "@/components/ui/button";
-import { listCompanies, listOrgMembers, getSignedInUserId } from "@/features/companies/api";
+import { listCompanies } from "@/features/companies/api";
 import { CompaniesFilters } from "@/features/companies/companies-filters";
 import { CompaniesTable } from "@/features/companies/companies-table";
-import { ownerName } from "@/features/companies/company-row";
+import { ownerName } from "@/features/shared/owner-name";
+import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import {
   clearFilters,
   hasActiveFilters,
@@ -131,27 +133,13 @@ export default async function CompaniesPage({
             {nextHref === null ? "" : "; more are available"}.
           </p>
           <CompaniesTable rows={rows} params={params} />
-          <nav aria-label="Companies pagination" className="flex flex-wrap items-center gap-4">
-            {params.cursor !== undefined ? (
-              <Link
-                href={firstPageHref}
-                className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
-              >
-                Back to first page
-              </Link>
-            ) : null}
-            {nextHref !== null ? (
-              <Link
-                href={nextHref}
-                className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
-              >
-                Next page
-              </Link>
-            ) : null}
-            <span className="text-sm text-muted-foreground">
-              Companies load 25 at a time; there is no page count.
-            </span>
-          </nav>
+          <ListPagination
+            label="Companies pagination"
+            hint="Companies load 25 at a time; there is no page count."
+            firstHref={firstPageHref}
+            nextHref={nextHref}
+            onLaterPage={params.cursor !== undefined}
+          />
         </>
       )}
     </main>

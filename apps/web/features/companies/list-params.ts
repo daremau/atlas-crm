@@ -1,10 +1,10 @@
 import { companyListQuerySchema, defaultDirection } from "@atlas/contracts";
-import type { COMPANY_ARCHIVED_FILTERS, CompanySort, SortDirection } from "@atlas/contracts";
+import type { CompanySort, SortDirection } from "@atlas/contracts";
+import { ME, PAGE_SIZE, collectValid, toggleSort, withChange } from "@/features/shared/list-params";
+import type { ArchivedFilter, RawSearchParams } from "@/features/shared/list-params";
 
-/** The first page holds this many rows; there is no page count (keyset pagination, D-027). */
-export const PAGE_SIZE = 25;
-
-export type ArchivedFilter = (typeof COMPANY_ARCHIVED_FILTERS)[number];
+export { PAGE_SIZE, toggleSort, withChange };
+export type { ArchivedFilter, RawSearchParams };
 
 /** The list state that lives in the URL. `owner` is a user id or the literal `me`. */
 export interface CompanyListParams {
@@ -17,15 +17,8 @@ export interface CompanyListParams {
   cursor: string | undefined;
 }
 
-export type RawSearchParams = Record<string, string | string[] | undefined>;
-
-const ME = "me";
 const KEYS = ["q", "sort", "dir", "owner", "industry", "archived", "cursor"] as const;
 type Key = (typeof KEYS)[number];
-
-function firstValue(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 /** Validates one key on its own against the API's query schema; `owner` is checked here. */
 function isValid(key: Key, value: string, accepted: Record<string, string>): boolean {
@@ -41,12 +34,7 @@ function isValid(key: Key, value: string, accepted: Record<string, string>): boo
  * one bad value does not discard the others).
  */
 export function parseListParams(raw: RawSearchParams): CompanyListParams {
-  const accepted: Record<string, string> = {};
-  for (const key of KEYS) {
-    const value = firstValue(raw[key]);
-    if (value === undefined || value === "") continue;
-    if (isValid(key, value, accepted)) accepted[key] = value;
-  }
+  const accepted = collectValid(raw, KEYS, isValid);
   const { q, sort, dir, industry, archived } = companyListQuerySchema.parse({
     q: accepted["q"],
     sort: accepted["sort"],
@@ -81,31 +69,6 @@ export function serializeListParams(params: CompanyListParams): string {
   if (params.archived !== DEFAULT_PARAMS.archived) query.set("archived", params.archived);
   if (params.cursor !== undefined) query.set("cursor", params.cursor);
   return query.toString();
-}
-
-/**
- * Applies a change to the list state. A cursor only means something for the sort, direction and
- * filters it was minted for, so any change other than `cursor` itself drops it. Changing the sort
- * column also resets the direction to that column's default.
- */
-export function withChange(
-  params: CompanyListParams,
-  change: Partial<CompanyListParams>,
-): CompanyListParams {
-  const next = { ...params, ...change };
-  if (change.sort !== undefined && change.dir === undefined) {
-    next.dir = defaultDirection(change.sort);
-  }
-  if (!("cursor" in change)) next.cursor = undefined;
-  return next;
-}
-
-/** Click on a sortable header: same column flips the direction, a new column starts at its default. */
-export function toggleSort(params: CompanyListParams, sort: CompanySort): CompanyListParams {
-  if (params.sort === sort) {
-    return withChange(params, { dir: params.dir === "asc" ? "desc" : "asc" });
-  }
-  return withChange(params, { sort });
 }
 
 export function hasActiveFilters(params: CompanyListParams): boolean {
