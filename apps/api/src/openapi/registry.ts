@@ -24,6 +24,8 @@ import {
   organizationMembershipSchema,
   organizationPageSchema,
   organizationSchema,
+  pipelinePageSchema,
+  pipelineSchema,
   pageQuerySchema,
   problemDetailsSchema,
   updateCompanyRequestSchema,
@@ -49,6 +51,8 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   AcceptInvitationResponse: acceptInvitationResponseSchema,
   Company: companySchema,
   CompanyPage: companyPageSchema,
+  Pipeline: pipelineSchema,
+  PipelinePage: pipelinePageSchema,
   Contact: contactSchema,
   ContactPage: contactPageSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
@@ -335,5 +339,24 @@ export const ROUTES: readonly RouteDoc[] = [
     body: archiveContactRequestSchema,
     success: { status: 200, description: "The restored contact", schema: "Contact" },
     errors: [409],
+  },
+
+  // Pipelines (read-only, D-050)
+  {
+    method: "get",
+    path: "/organizations/{orgId}/pipelines",
+    summary: "List pipelines with their ordered stages (keyset pagination)",
+    tag: "Pipelines",
+    capability: "organization.read",
+    query: pageQuerySchema,
+    success: { status: 200, description: "A page of pipelines", schema: "PipelinePage" },
+  },
+  {
+    method: "get",
+    path: "/organizations/{orgId}/pipelines/{pipelineId}",
+    summary: "One pipeline with its ordered stages",
+    tag: "Pipelines",
+    capability: "organization.read",
+    success: { status: 200, description: "The pipeline", schema: "Pipeline" },
   },
 ];

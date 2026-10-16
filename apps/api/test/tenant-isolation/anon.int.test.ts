@@ -17,6 +17,8 @@ const TABLES = [
   "profiles",
   "companies",
   "contacts",
+  "pipelines",
+  "pipeline_stages",
 ] as const;
 
 const INSERTS = {
@@ -36,6 +38,15 @@ const INSERTS = {
   profiles: () => anon.from("profiles").insert({ id: ZERO, display_name: "x" }),
   companies: () => anon.from("companies").insert({ organization_id: ZERO, name: "x" }),
   contacts: () => anon.from("contacts").insert({ organization_id: ZERO, first_name: "x" }),
+  pipelines: () => anon.from("pipelines").insert({ organization_id: ZERO, name: "x" }),
+  pipeline_stages: () =>
+    anon.from("pipeline_stages").insert({
+      organization_id: ZERO,
+      pipeline_id: ZERO,
+      name: "x",
+      position: 0,
+      type: "OPEN",
+    }),
 } as const;
 
 /** One anonymous call per public RPC. A new RPC fails the drift test below until it is added. */

@@ -91,3 +91,10 @@ export type {
   CreateContactRequest,
   UpdateContactRequest,
 } from "./contact.js";
+export {
+  STAGE_TYPES,
+  pipelinePageSchema,
+  pipelineSchema,
+  pipelineStageSchema,
+} from "./pipeline.js";
+export type { Pipeline, PipelineStage, StageType } from "./pipeline.js";

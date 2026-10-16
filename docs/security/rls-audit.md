@@ -20,6 +20,8 @@ RLS; used by tests and, later, the worker, see D-009).
 | `organization_invitations` | on  | select: OWNER/ADMIN of the organization (`organization_invitations_select_managers`); no insert/update/delete                                                                                  | none   | `select` on every column except `token_hash` (column-level grant)                                                                                                                                                      | insert: `create_invitation`; update: `revoke_invitation`, `accept_invitation`, and `create_invitation` (retires an expired duplicate); no delete                             | `private.has_org_role`    |
 | `companies`                | on  | select / insert / update: members of the organization (`companies_select_member`, `companies_insert_member`, `companies_update_member`, all `with check`); **no delete policy** (archive only) | none   | `select`; `insert (organization_id, owner_id, name, domain, website, phone, industry, description)`; `update (owner_id, name, domain, website, phone, industry, description, archived_at)`                             | the caller directly (D-043); `id`, `version`, timestamps are never client-writable and `organization_id` is insert-only                                                      | `private.is_org_member`   |
 | `contacts`                 | on  | select / insert / update: members of the organization (`contacts_select_member`, `contacts_insert_member`, `contacts_update_member`, all `with check`); **no delete policy** (archive only)    | none   | `select`; `insert (organization_id, company_id, owner_id, first_name, last_name, email, phone, job_title, notes)`; `update (company_id, owner_id, first_name, last_name, email, phone, job_title, notes, archived_at)` | the caller directly (D-043); generated columns (`full_name`, `normalized_email`), `id`, `version`, timestamps are never client-writable and `organization_id` is insert-only | `private.is_org_member`   |
+| `pipelines`                | on  | select: members (`pipelines_select_member`); no insert/update/delete (D-050)                                                                                                                   | none   | `select`                                                                                                                                                                                                               | insert: `create_organization` via `private.create_default_pipeline`; no client writes                                                                                        | `private.is_org_member`   |
+| `pipeline_stages`          | on  | select: members (`pipeline_stages_select_member`); no insert/update/delete (D-050)                                                                                                             | none   | `select`                                                                                                                                                                                                               | insert: `create_organization` via `private.create_default_pipeline`; no client writes                                                                                        | `private.is_org_member`   |
 
 `service_role` keeps Supabase's default full grants on every table (it bypasses RLS by design).
 
@@ -29,19 +31,19 @@ No table has a `FOR ALL` policy; there are no views, materialized views or forei
 
 `anon` and `PUBLIC` have no execute right on any function in `public` or `private`.
 
-| Function                                                                                     | Security | Authorization inside                                                                            |
-| -------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `create_organization(name, slug)`                                                            | definer  | `auth.uid()` required; caller becomes OWNER                                                     |
-| `list_members(org, limit, after_name, after_id)`                                             | invoker  | RLS (co-members)                                                                                |
-| `change_member_role(org, user, role)`, `remove_member(org, user)`                            | definer  | `private.authorize_member_change`: member (else `NOT_FOUND`), OWNER/ADMIN, owner rules          |
-| `create_invitation(...)`, `revoke_invitation(org, id)`                                       | definer  | member (else `NOT_FOUND`), OWNER/ADMIN (else `FORBIDDEN`), only OWNER touches OWNER invitations |
-| `get_invitation_preview(token_hash)`, `accept_invitation(token_hash)`                        | definer  | `auth.uid()` required; token hash; accept also matches the caller's confirmed email             |
-| `list_invitations(org, limit, after_created_at, after_id)`                                   | invoker  | RLS (OWNER/ADMIN)                                                                               |
-| `list_companies(org, limit, sort, dir, after_value, after_id, owner, industry, archived, q)` | invoker  | RLS (members); static `sort x dir` branches, no dynamic SQL                                     |
-| `list_contacts(org, limit, sort, dir, after_value, after_id, company, owner, archived, q)`   | invoker  | RLS (members, also on the companies join); static `sort x dir` branches, no dynamic SQL         |
+| Function                                                                                     | Security | Authorization inside                                                                              |
+| -------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `create_organization(name, slug)`                                                            | definer  | `auth.uid()` required; caller becomes OWNER; also creates the default pipeline and stages (D-002) |
+| `list_members(org, limit, after_name, after_id)`                                             | invoker  | RLS (co-members)                                                                                  |
+| `change_member_role(org, user, role)`, `remove_member(org, user)`                            | definer  | `private.authorize_member_change`: member (else `NOT_FOUND`), OWNER/ADMIN, owner rules            |
+| `create_invitation(...)`, `revoke_invitation(org, id)`                                       | definer  | member (else `NOT_FOUND`), OWNER/ADMIN (else `FORBIDDEN`), only OWNER touches OWNER invitations   |
+| `get_invitation_preview(token_hash)`, `accept_invitation(token_hash)`                        | definer  | `auth.uid()` required; token hash; accept also matches the caller's confirmed email               |
+| `list_invitations(org, limit, after_created_at, after_id)`                                   | invoker  | RLS (OWNER/ADMIN)                                                                                 |
+| `list_companies(org, limit, sort, dir, after_value, after_id, owner, industry, archived, q)` | invoker  | RLS (members); static `sort x dir` branches, no dynamic SQL                                       |
+| `list_contacts(org, limit, sort, dir, after_value, after_id, company, owner, archived, q)`   | invoker  | RLS (members, also on the companies join); static `sort x dir` branches, no dynamic SQL           |
 
 Internal (not executable by any client role): `private.set_updated_at`, `private.bump_version`,
-`private.handle_new_user`, `private.authorize_member_change`. The RLS helpers `private.is_org_member`, `private.has_org_role`
+`private.handle_new_user`, `private.authorize_member_change`, `private.create_default_pipeline` (not definer; called only by `create_organization` and the CRM-020 backfill) and `private.assert_org_has_default_pipeline` (deferred constraint-trigger function, D-051; security definer, see below). The RLS helpers `private.is_org_member`, `private.has_org_role`
 and `private.shares_org_with` are executable by `authenticated` only, because policies call them as
 the caller. The `private` schema is not exposed by PostgREST (D-017).
 
@@ -50,20 +52,21 @@ the caller. The `private` schema is not exposed by PostgREST (D-017).
 This list is the allow-list in `00_catalog.test.sql` (test 9). Adding a definer function means
 adding it there with a one-line reason **and here**.
 
-| Function                          | Why it needs `security definer`                                                                      |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `private.authorize_member_change` | Reads and locks membership rows regardless of RLS; authenticates and authorizes the caller itself.   |
-| `private.handle_new_user`         | Auth trigger: the inserting role (`supabase_auth_admin`) has no rights on `public.profiles`.         |
-| `private.has_org_role`            | RLS helper: reads `organization_members` without recursing into its own policies.                    |
-| `private.is_org_member`           | RLS helper: same reason.                                                                             |
-| `private.shares_org_with`         | RLS helper for co-member profile visibility; answers only a boolean about the caller's memberships.  |
-| `public.accept_invitation`        | The invitee is not a member yet, so RLS hides the invitation; checks token hash and confirmed email. |
-| `public.change_member_role`       | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.     |
-| `public.create_invitation`        | Clients have no write grants on `organization_invitations`; checks membership and role first.        |
-| `public.create_organization`      | Clients cannot insert into `organizations`/`organization_members`; only ever makes the caller OWNER. |
-| `public.get_invitation_preview`   | The invitee is not a member yet; reveals a few fields, and only to the holder of the token hash.     |
-| `public.remove_member`            | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.     |
-| `public.revoke_invitation`        | Clients have no write grants on `organization_invitations`; checks membership and role first.        |
+| Function                                  | Why it needs `security definer`                                                                                                           |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `private.assert_org_has_default_pipeline` | Deferred D-051 check at commit: must see the org and its pipelines regardless of the committing role's RLS. Read-only; no client execute. |
+| `private.authorize_member_change`         | Reads and locks membership rows regardless of RLS; authenticates and authorizes the caller itself.                                        |
+| `private.handle_new_user`                 | Auth trigger: the inserting role (`supabase_auth_admin`) has no rights on `public.profiles`.                                              |
+| `private.has_org_role`                    | RLS helper: reads `organization_members` without recursing into its own policies.                                                         |
+| `private.is_org_member`                   | RLS helper: same reason.                                                                                                                  |
+| `private.shares_org_with`                 | RLS helper for co-member profile visibility; answers only a boolean about the caller's memberships.                                       |
+| `public.accept_invitation`                | The invitee is not a member yet, so RLS hides the invitation; checks token hash and confirmed email.                                      |
+| `public.change_member_role`               | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.                                          |
+| `public.create_invitation`                | Clients have no write grants on `organization_invitations`; checks membership and role first.                                             |
+| `public.create_organization`              | Clients cannot insert into `organizations`/`organization_members`; only ever makes the caller OWNER.                                      |
+| `public.get_invitation_preview`           | The invitee is not a member yet; reveals a few fields, and only to the holder of the token hash.                                          |
+| `public.remove_member`                    | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.                                          |
+| `public.revoke_invitation`                | Clients have no write grants on `organization_invitations`; checks membership and role first.                                             |
 
 ## Domain tables: direct writes under RLS (D-043)
 
@@ -80,6 +83,15 @@ today, so the policies use `private.is_org_member`; if `authz.ts` ever restricts
 `companies.write` or `contacts.write`, switch the insert/update policies to `private.has_org_role` (a tripwire in
 `packages/contracts/src/authz.test.ts` fails first). `pg_trgm` lives in the `extensions` schema;
 its functions are extension-owned and outside the catalog tripwires by design.
+
+## Pipelines and stages (D-050, D-051)
+
+`pipelines` and `pipeline_stages` are read-only for clients, like a lookup table: `select` through
+`private.is_org_member`, no write grants, no write policies. Stages reference pipelines through the
+composite FK `(organization_id, pipeline_id)`, so a stage cannot join another tenant's pipeline.
+"Exactly one default pipeline per organization" is a partial unique index (at most one) plus a
+deferred constraint trigger (at least one, checked at commit), so every organization creation path
+must go through `create_organization`. No new `security definer` function was added.
 
 ## Findings
 

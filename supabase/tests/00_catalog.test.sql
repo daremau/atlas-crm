@@ -98,6 +98,9 @@ select is(
 select is(
   array(select qualified_name::text from app_functions where prosecdef order by 1),
   array[
+    -- Deferred constraint-trigger check (D-051): must see the org and its pipelines regardless of
+    -- the committing role's RLS; read-only, not executable by any client role.
+    'private.assert_org_has_default_pipeline',
     -- Acts on rows the caller cannot read or write directly; authenticates via auth.uid() and checks role.
     'private.authorize_member_change',
     -- Auth trigger: the inserting role (supabase_auth_admin) has no rights on public.profiles.

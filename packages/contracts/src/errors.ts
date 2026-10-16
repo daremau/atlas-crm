@@ -15,6 +15,9 @@ export const ERROR_CODES = {
   CONTACT_EMAIL_TAKEN: { status: 409, title: "Another contact already uses this email address" },
   COMPANY_NOT_FOUND: { status: 422, title: "That company does not exist in this organization" },
   OWNER_NOT_MEMBER: { status: 422, title: "The owner must be a member of this organization" },
+  // Raised by the database at commit if an organization would lack a default pipeline (D-051);
+  // create_organization always creates one, so clients should never see it.
+  DEFAULT_PIPELINE_REQUIRED: { status: 409, title: "An organization must keep a default pipeline" },
   INVITATION_NOT_FOUND: { status: 404, title: "Invitation not found" },
   INVITATION_EXPIRED: { status: 410, title: "Invitation expired" },
   INVITATION_ALREADY_USED: { status: 409, title: "Invitation already used" },

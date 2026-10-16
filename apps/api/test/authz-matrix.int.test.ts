@@ -71,6 +71,26 @@ const PROBES: Probe[] = [
         .set(bearer(user)),
   },
   {
+    name: "GET /organizations/:orgId/pipelines",
+    capability: "organization.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/pipelines`)
+        .set(bearer(user)),
+  },
+  {
+    name: "GET /organizations/:orgId/pipelines/:pipelineId",
+    capability: "organization.read",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/pipelines/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
     name: "GET /organizations/:orgId/members",
     capability: "members.read",
     allowed: EVERYONE,
