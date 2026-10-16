@@ -2,10 +2,15 @@ import { z } from "zod";
 import {
   acceptInvitationResponseSchema,
   archiveCompanyRequestSchema,
+  archiveContactRequestSchema,
   companyListQuerySchema,
   companyPageSchema,
   companySchema,
+  contactListQuerySchema,
+  contactPageSchema,
+  contactSchema,
   createCompanyRequestSchema,
+  createContactRequestSchema,
   createInvitationRequestSchema,
   createInvitationResponseSchema,
   createOrganizationRequestSchema,
@@ -22,6 +27,7 @@ import {
   pageQuerySchema,
   problemDetailsSchema,
   updateCompanyRequestSchema,
+  updateContactRequestSchema,
   updateMemberRoleRequestSchema,
 } from "@atlas/contracts";
 import type { ComponentName, RouteDoc } from "./route-doc.js";
@@ -43,6 +49,8 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   AcceptInvitationResponse: acceptInvitationResponseSchema,
   Company: companySchema,
   CompanyPage: companyPageSchema,
+  Contact: contactSchema,
+  ContactPage: contactPageSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
 };
 
@@ -265,6 +273,67 @@ export const ROUTES: readonly RouteDoc[] = [
     capability: "companies.write",
     body: archiveCompanyRequestSchema,
     success: { status: 200, description: "The restored company", schema: "Company" },
+    errors: [409],
+  },
+
+  // Contacts
+  {
+    method: "get",
+    path: "/organizations/{orgId}/contacts",
+    summary:
+      "List contacts (keyset pagination, sorting, filters by company and owner, search by name or email)",
+    tag: "Contacts",
+    capability: "contacts.read",
+    query: contactListQuerySchema,
+    success: { status: 200, description: "A page of contacts", schema: "ContactPage" },
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/contacts",
+    summary:
+      "Create a contact (the caller owns it unless ownerId is given; 409 CONTACT_EMAIL_TAKEN, 422 COMPANY_NOT_FOUND)",
+    tag: "Contacts",
+    capability: "contacts.write",
+    body: createContactRequestSchema,
+    success: { status: 201, description: "The new contact", schema: "Contact" },
+    errors: [409, 422],
+  },
+  {
+    method: "get",
+    path: "/organizations/{orgId}/contacts/{contactId}",
+    summary: "One contact",
+    tag: "Contacts",
+    capability: "contacts.read",
+    success: { status: 200, description: "The contact", schema: "Contact" },
+  },
+  {
+    method: "patch",
+    path: "/organizations/{orgId}/contacts/{contactId}",
+    summary: "Update a contact; expectedVersion is required (409 VERSION_CONFLICT if stale)",
+    tag: "Contacts",
+    capability: "contacts.write",
+    body: updateContactRequestSchema,
+    success: { status: 200, description: "The updated contact", schema: "Contact" },
+    errors: [409, 422],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/contacts/{contactId}/archive",
+    summary: "Archive a contact (idempotent when already archived)",
+    tag: "Contacts",
+    capability: "contacts.write",
+    body: archiveContactRequestSchema,
+    success: { status: 200, description: "The archived contact", schema: "Contact" },
+    errors: [409],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/contacts/{contactId}/unarchive",
+    summary: "Restore an archived contact (idempotent when already active)",
+    tag: "Contacts",
+    capability: "contacts.write",
+    body: archiveContactRequestSchema,
+    success: { status: 200, description: "The restored contact", schema: "Contact" },
     errors: [409],
   },
 ];

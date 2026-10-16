@@ -52,4 +52,6 @@ export type ComponentName =
   | "AcceptInvitationResponse"
   | "Company"
   | "CompanyPage"
+  | "Contact"
+  | "ContactPage"
   | "OpenApiDocument";

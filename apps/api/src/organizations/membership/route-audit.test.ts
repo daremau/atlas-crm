@@ -58,10 +58,13 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "GET /organizations/:orgId :: auth + membership + organization.read",
         "GET /organizations/:orgId/companies :: auth + membership + companies.read",
         "GET /organizations/:orgId/companies/:companyId :: auth + membership + companies.read",
+        "GET /organizations/:orgId/contacts :: auth + membership + contacts.read",
+        "GET /organizations/:orgId/contacts/:contactId :: auth + membership + contacts.read",
         "GET /organizations/:orgId/invitations :: auth + membership + members.manage",
         "GET /organizations/:orgId/me :: auth + membership + organization.read",
         "GET /organizations/:orgId/members :: auth + membership + members.read",
         "PATCH /organizations/:orgId/companies/:companyId :: auth + membership + companies.write",
+        "PATCH /organizations/:orgId/contacts/:contactId :: auth + membership + contacts.write",
         "PATCH /organizations/:orgId/members/:userId :: auth + membership + members.manage",
         "POST /invitations/accept :: auth",
         "POST /invitations/preview :: auth",
@@ -69,6 +72,9 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "POST /organizations/:orgId/companies :: auth + membership + companies.write",
         "POST /organizations/:orgId/companies/:companyId/archive :: auth + membership + companies.write",
         "POST /organizations/:orgId/companies/:companyId/unarchive :: auth + membership + companies.write",
+        "POST /organizations/:orgId/contacts :: auth + membership + contacts.write",
+        "POST /organizations/:orgId/contacts/:contactId/archive :: auth + membership + contacts.write",
+        "POST /organizations/:orgId/contacts/:contactId/unarchive :: auth + membership + contacts.write",
         "POST /organizations/:orgId/invitations :: auth + membership + members.manage",
       ]
     `);

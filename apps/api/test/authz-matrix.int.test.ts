@@ -155,7 +155,7 @@ const PROBES: Probe[] = [
         .send({ name: `Matrix Co ${String(seq)}` }),
   },
   {
-    // The company does not exist, so an allowed caller reaches the handler and gets a 404.
+    // The contact does not exist, so an allowed caller reaches the handler and gets a 404.
     name: "GET /organizations/:orgId/companies/:companyId",
     capability: "companies.read",
     allowed: EVERYONE,
@@ -195,6 +195,71 @@ const PROBES: Probe[] = [
     send: (id, user) =>
       api()
         .post(`${base(id)}/companies/${randomUUID()}/unarchive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "GET /organizations/:orgId/contacts",
+    capability: "contacts.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/contacts`)
+        .set(bearer(user)),
+  },
+  {
+    name: "POST /organizations/:orgId/contacts",
+    capability: "contacts.write",
+    allowed: EVERYONE,
+    allowedStatus: 201,
+    send: (id, user, seq) =>
+      api()
+        .post(`${base(id)}/contacts`)
+        .set(bearer(user))
+        .send({ firstName: `Matrix Contact ${String(seq)}` }),
+  },
+  {
+    // The contact does not exist, so an allowed caller reaches the handler and gets a 404.
+    name: "GET /organizations/:orgId/contacts/:contactId",
+    capability: "contacts.read",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/contacts/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    name: "PATCH /organizations/:orgId/contacts/:contactId",
+    capability: "contacts.write",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .patch(`${base(id)}/contacts/${randomUUID()}`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1, firstName: "Renamed" }),
+  },
+  {
+    name: "POST /organizations/:orgId/contacts/:contactId/archive",
+    capability: "contacts.write",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/contacts/${randomUUID()}/archive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/contacts/:contactId/unarchive",
+    capability: "contacts.write",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/contacts/${randomUUID()}/unarchive`)
         .set(bearer(user))
         .send({ expectedVersion: 1 }),
   },

@@ -73,3 +73,21 @@ export type {
   SortDirection,
   UpdateCompanyRequest,
 } from "./company.js";
+export {
+  CONTACT_ARCHIVED_FILTERS,
+  CONTACT_SORTS,
+  archiveContactRequestSchema,
+  contactListQuerySchema,
+  contactPageSchema,
+  contactSchema,
+  createContactRequestSchema,
+  updateContactRequestSchema,
+} from "./contact.js";
+export type {
+  ArchiveContactRequest,
+  Contact,
+  ContactListQuery,
+  ContactSort,
+  CreateContactRequest,
+  UpdateContactRequest,
+} from "./contact.js";
