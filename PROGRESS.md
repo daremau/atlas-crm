@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-016 Companies database/API
+CRM-017 Companies UI
 
 ---
 
@@ -43,7 +43,7 @@ CRM-016 Companies database/API
 
 ### M1 — Functional CRM
 
-- [ ] CRM-016 Companies database/API
+- [x] CRM-016 Companies database/API
 - [ ] CRM-017 Companies UI
 - [ ] CRM-018 Contacts database/API
 - [ ] CRM-019 Contacts UI
@@ -209,9 +209,14 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-041 `@atlas/testing` contract (CRM-015).** One test-only package replaces the duplicated API and e2e helpers. `getLocalSupabase()` reads `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SERVICE_ROLE_KEY` from the environment and falls back to `supabase status -o json` (cached, never logged) and throws if `NODE_ENV=production`. `createTestUser()` signs up a random user through real local Auth and returns a publishable-key client carrying the user's JWT, which is exactly the production RLS path; `createTestOrg(user)` calls `create_organization` as that user. Everything that bypasses RLS (service-role client, `adminAddMember`, `adminRemoveMember`, `adminExpireInvitation`, `adminCountRows`, `adminCreateUser`, ...) is named `admin*` and is for setup and out-of-band assertions only; isolation is always exercised through a user's own client. `cleanupTestUsers()` (called from `afterAll`) deletes the organizations the test users created (users deleting does not remove organizations: `created_by` is `on delete set null`) and then the auth users, which cascades to profiles and memberships. No application code may import the package; it is a devDependency of `apps/api` and `apps/web` only. D-009 is unchanged.
 - **D-042 Catalog tripwires and the CI integration job (CRM-015).** `supabase/tests/00_catalog.test.sql` reads the system catalogs and fails on: a public table without RLS (or without any policy), a view/matview/foreign table in `public`, a `FOR ALL` policy, a bare `auth.uid()`/`auth.jwt()` in a policy, a function in `public`/`private` without a pinned `search_path`, executable by `anon` or `PUBLIC`, any `anon` privilege on a public table, and a `security definer` function missing from the justified allow-list (kept in step with `docs/security/rls-audit.md`). The tenant-isolation suite lives in `apps/api/test/tenant-isolation/` and talks to PostgREST directly with real users, asserting exact outcomes (counts, `42501`, domain codes) with a positive control for each "0 rows". CI has a second job, `integration` (parallel to `checks`): it starts local Supabase on the runner (minus studio, imgproxy, edge runtime, logflare, vector, mailpit, supavisor, postgres-meta and storage-api), runs `pnpm db:test`, `pnpm env:local --force` and `pnpm test:integration`, and never prints keys (start output is filed and shown only filtered on failure). Playwright e2e is still local-only (CRM-073).
 
+- **D-043 Domain CRUD tables use direct writes under RLS (CRM-016).** This refines D-029: membership and auth tables stay RPC-only, because there self-granting is the risk. Domain tables (`companies`, then contacts, deals, tasks) get per-command policies (`select`, `insert`, `update`, all `with check`; no delete policy, archive only), column-level `insert`/`update` grants (`id`, `version` and timestamps are never client-writable; `organization_id` is insert-only so a row can never change tenant), and writes through the user-scoped client. `companies` policies use `private.is_org_member` because every role holds `companies.write`; if `authz.ts` ever restricts it, switch them to `has_org_role` (tripwire in `authz.test.ts`). RPCs remain for multi-table atomic operations (AGENTS.md section 3).
+- **D-044 Optimistic concurrency on every mutable domain record (CRM-016).** `version integer not null default 1` is bumped by the generic `private.bump_version()` before-update trigger (not security definer). Clients send `expectedVersion`; the repository updates `where id = $1 and organization_id = $2 and version = $3`; zero rows triggers a re-select: missing is 404, otherwise `409 VERSION_CONFLICT`. Archive/unarchive are version-checked updates, but are idempotent when the record is already in the requested state (200, current record, no version bump, `expectedVersion` not compared). Deals get the full UI treatment in CRM-025.
+- **D-045 OpenAPI (CRM-016).** Resolves the Zod-to-OpenAPI question with no new dependency: the document is OpenAPI 3.1, generated from the `@atlas/contracts` Zod schemas with Zod 4's native `z.toJSONSchema()` (draft 2020-12), driven by a typed route registry (`apps/api/src/openapi/registry.ts`). It is served at `GET /api/v1/docs` as JSON, `@Public()`, 404 when `NODE_ENV=production`. `openapi.test.ts` asserts the registry equals the real controller routes (method, path, capability, public) using the same discovery helper as the route audit (`apps/api/test/support/routes.ts`), plus structural checks (3.1, every `$ref` resolves).
+- **D-046 Companies conventions that contacts and deals copy (CRM-016).** `list_companies` is a security-invoker plpgsql function: six static branches (sort x dir), each a plain `order by <col>, id` so nothing is built from input; `q` is an `ilike` with `%`, `_`, `\` escaped once, in SQL, backed by a `pg_trgm` GIN index (extension in the `extensions` schema; extension-owned functions are outside the catalog tripwires, which still pass unchanged). Keyset cursors are `{ sort, dir, value, id }` (`encodeSortedCursor`); the value is the name or the database's own microsecond timestamp text, cast back in SQL, and a cursor for another `sort`/`dir` or with a non-timestamp value is `400`. Constraint violations are mapped in the repository by constraint name (`companies_org_domain_active_key` is `COMPANY_DOMAIN_TAKEN` 409, `companies_owner_fkey` is `OWNER_NOT_MEMBER` 422); everything else goes through `mapPostgrestError`. Every repository statement filters by the route's `organization_id` explicitly, in addition to RLS. The owner FK is `(organization_id, owner_id) -> organization_members` with `on delete set null (owner_id)`, so removing a member unowns their companies without touching `organization_id`.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
-- Zod → OpenAPI generation approach (e.g. `nestjs-zod` vs. `zod-openapi`): decide in CRM-010 or CRM-016.
+None open.
 
 ## Known Issues
 
@@ -269,3 +274,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-15: CRM-014 implemented on branch `crm-014-rbac`: full capability map and helpers, role-comparison lint rule, `GET /organizations/:orgId/me`, route audit and endpoint x role matrix tests, web gating via `/me`. See D-039, D-040.
 - 2026-10-15: CRM-015 implemented on branch `crm-015-rls-harness`: `@atlas/testing` package (helpers migrated from api and web), tenant-isolation suite against PostgREST, pgTAP catalog tripwires, `docs/security/rls-audit.md`, CI `integration` job, e2e spec for the `/me` 404 recovery. See D-041, D-042. M0 complete.
 - 2026-10-15: M0 acceptance pass (#128): all 7 journeys pass. Fixed #126 (destructive button contrast: `--destructive` darkened in light, lightened in dark; dark tint 8%/12%) and #127 (visible Copied / copy-failed feedback on the invite link), with axe regression tests that run with the confirm dialogs open.
+- 2026-10-16: CRM-016 implemented on branch `crm-016-companies-api`: `companies` table (RLS, column grants, version trigger, trigram search), `list_companies` RPC, pgTAP suite, company contracts and error codes, companies API module, OpenAPI registry and `GET /api/v1/docs` with drift test, tenant-isolation and integration suites, authz matrix extended. See D-043 to D-046.
