@@ -112,3 +112,10 @@ export async function apiCreateCompany(
 export async function apiUserId(email: string): Promise<string> {
   return (await apiSession(email)).userId;
 }
+
+/** Waits for running CSS transitions and animations to finish, so axe never samples mid-fade. */
+export async function waitForAnimations(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== "running"),
+  );
+}

@@ -8,6 +8,7 @@ import {
   signUp,
   uniqueEmail,
   uniqueSuffix,
+  waitForAnimations,
 } from "./helpers";
 
 // Invitation links are read from the UI and kept in memory only; they are never logged.
@@ -231,6 +232,7 @@ test("members page and invite page have no serious axe violations and no 390px s
   const email = `${"w".repeat(60)}-${uniqueSuffix()}@example.com`;
   const link = await invite(page, email);
   expect(await noHorizontalScroll(page)).toBe(true);
+  await waitForAnimations(page);
   const members = await new AxeBuilder({ page }).analyze();
   expect(
     members.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
@@ -243,6 +245,7 @@ test("members page and invite page have no serious axe violations and no 390px s
   await signUpInvitee(invitee, email, "Axe Invitee");
   await expect(invitee.getByRole("button", { name: "Accept invitation" })).toBeVisible();
   expect(await noHorizontalScroll(invitee)).toBe(true);
+  await waitForAnimations(invitee);
   const results = await new AxeBuilder({ page: invitee }).analyze();
   expect(
     results.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
