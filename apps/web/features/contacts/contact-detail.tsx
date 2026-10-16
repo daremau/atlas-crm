@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import type { ReactNode } from "react";
 import type { Contact, Member } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailField as Field, DetailTime as When } from "@/components/detail-parts";
@@ -20,6 +21,8 @@ interface ContactDetailProps {
   canWrite: boolean;
   /** Set by the redirect after creating, e.g. "Contact created". */
   initialNotice: string;
+  /** Server-rendered section below the fields (the contact's deals). */
+  dealsSection?: ReactNode;
 }
 
 const LINK = "underline underline-offset-4";
@@ -33,6 +36,7 @@ export function ContactDetail({
   currentUserId,
   canWrite,
   initialNotice,
+  dealsSection,
 }: ContactDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
@@ -176,6 +180,8 @@ export function ContactDetail({
           </Field>
         </dl>
       )}
+
+      {dealsSection}
 
       <ConfirmDialog
         open={confirming}
