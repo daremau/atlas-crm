@@ -126,4 +126,14 @@ describe("DB mirror tripwire", () => {
     expect(rolesWith("contacts.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
     expect(rolesWith("contacts.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
   });
+
+  // CRM-021 (D-054): the deals INSERT/UPDATE policies hard-code the write-all roles as
+  // array['OWNER', 'ADMIN', 'MANAGER'] in `deals_insert_own_or_all` and `deals_update_own_or_all`
+  // (using + with check). Anyone else may write only deals they own. If either list below changes,
+  // ship a new migration that replaces both policies, then update this test.
+  it("deals.write.all matches the roles hard-coded in the deals RLS policies", () => {
+    expect(rolesWith("deals.write.all")).toEqual(["OWNER", "ADMIN", "MANAGER"]);
+    expect(rolesWith("deals.write.own")).toEqual(["OWNER", "ADMIN", "SALES_REP"]);
+    expect(rolesWith("deals.read.all")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+  });
 });
