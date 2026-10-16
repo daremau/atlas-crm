@@ -250,6 +250,20 @@ The companies screens live under `/app/companies` (D-047). Lists are Server Comp
 
 Editing and archiving need `companies.write`; the controls are hidden without it. The signed-in app has a sidebar (menu sheet below 1024px) with Companies and Settings.
 
+### Contacts (API)
+
+| Method and path                                          | Capability       | Description                                                                 |
+| -------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/contacts`              | `contacts.read`  | Keyset-paginated list with sorting and filters (below)                      |
+| `POST /api/v1/organizations/:orgId/contacts`             | `contacts.write` | Create; `201`. The caller owns the contact unless `ownerId` is given        |
+| `GET /api/v1/organizations/:orgId/contacts/:contactId`   | `contacts.read`  | One contact; `404` if missing or in another organization                    |
+| `PATCH /api/v1/organizations/:orgId/contacts/:contactId` | `contacts.write` | Partial update; body needs `expectedVersion`                                |
+| `POST .../contacts/:contactId/archive` and `/unarchive`  | `contacts.write` | Body `{ expectedVersion }`; soft delete and restore (no hard delete exists) |
+
+Fields (all optional except that one name is required): `firstName`, `lastName` (at least one non-blank, else `400`), `email`, `phone`, `jobTitle`, `notes`, `companyId`, `ownerId`. Responses add `fullName` and `company: { id, name, archived } | null`. The email is trimmed, keeps its casing, and must be unique among the organization's **active** contacts compared case-insensitively, else `409 CONTACT_EMAIL_TAKEN`; archived contacts do not block it, and unarchiving into a clash is the same `409` (D-048). A `companyId` that is not a company of this organization (another tenant's, or nonexistent) is `422 COMPANY_NOT_FOUND`; linking an archived company is allowed. `ownerId` must be a member (`422 OWNER_NOT_MEMBER`). Bodies are strict allow-lists: `normalizedEmail`, `fullName`, `organizationId`, `id`, `version` and timestamps are rejected with `400`. Deleting a company unlinks its contacts.
+
+List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt`, default `name`; `name` sorts by full name), `dir`, `companyId`, `ownerId`, `archived` (`active` default | `archived` | `all`), `q` (case-insensitive substring of the full name or email, at most 100 characters; `%`, `_` and `\` are literal). Versioning, archive idempotency and cursors work exactly as for companies.
+
 ### OpenAPI
 
 `GET /api/v1/docs` serves an OpenAPI 3.1 document (JSON) generated from the `@atlas/contracts` Zod schemas (D-045), with bearer auth, Problem Details for every error status and an `x-required-capability` per operation. It needs no token and answers `404` when `NODE_ENV=production`. The routes are listed in `apps/api/src/openapi/registry.ts`; a test fails if that list and the real routes ever differ.
