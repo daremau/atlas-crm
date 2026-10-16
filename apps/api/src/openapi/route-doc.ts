@@ -54,4 +54,6 @@ export type ComponentName =
   | "CompanyPage"
   | "Contact"
   | "ContactPage"
+  | "Pipeline"
+  | "PipelinePage"
   | "OpenApiDocument";
