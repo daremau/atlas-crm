@@ -20,6 +20,9 @@ async function ownerWithOrg(page: Page) {
 }
 
 async function openMembers(page: Page) {
+  // Below 1024px the navigation lives in a sheet behind the menu button.
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/app\/settings\/members$/);
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
@@ -175,7 +178,13 @@ test("a long row keeps its name readable at 1440px when an error shows", async (
   await page.getByLabel("Role for E2E User").selectOption("ADMIN");
   await page.getByRole("alertdialog").getByRole("button", { name: "Change my role" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "at least one owner" })).toBeVisible();
-  const box = await page.getByRole("listitem").first().locator("> div").first().boundingBox();
+  const box = await page
+    .getByRole("main")
+    .getByRole("listitem")
+    .first()
+    .locator("> div")
+    .first()
+    .boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(120);
   expect(await noHorizontalScroll(page)).toBe(true);
 });

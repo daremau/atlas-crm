@@ -21,6 +21,9 @@ async function ownerWithOrg(page: Page) {
 }
 
 async function openMembers(page: Page) {
+  // Below 1024px the navigation lives in a sheet behind the menu button.
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/app\/settings\/members$/);
   await expect(page.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
