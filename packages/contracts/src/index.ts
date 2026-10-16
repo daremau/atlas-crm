@@ -98,3 +98,34 @@ export {
   pipelineStageSchema,
 } from "./pipeline.js";
 export type { Pipeline, PipelineStage, StageType } from "./pipeline.js";
+export {
+  DEAL_ARCHIVED_FILTERS,
+  DEAL_SORTS,
+  DEAL_STATUSES,
+  archiveDealRequestSchema,
+  createDealRequestSchema,
+  dealListQuerySchema,
+  dealPageSchema,
+  dealSchema,
+  defaultDealDirection,
+  updateDealRequestSchema,
+} from "./deal.js";
+export type {
+  ArchiveDealRequest,
+  CreateDealRequest,
+  Deal,
+  DealListQuery,
+  DealSort,
+  DealStatus,
+  UpdateDealRequest,
+} from "./deal.js";
+export {
+  CURRENCY_MESSAGE,
+  DEFAULT_CURRENCY,
+  MONEY_MESSAGE,
+  MONEY_PATTERN,
+  currencySchema,
+  moneyAmountResponseSchema,
+  moneyAmountSchema,
+  normalizeMoney,
+} from "./money.js";

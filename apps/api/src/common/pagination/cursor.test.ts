@@ -87,11 +87,18 @@ describe("sorted cursor", () => {
     expect(decodeSortedCursor(encodeSortedCursor(byDate))).toEqual(byDate);
   });
 
+  it("round-trips an exact money string for the value sort (deals)", () => {
+    const byValue = { sort: "value", dir: "desc", value: "999999999999.99", id } as const;
+    expect(decodeSortedCursor(encodeSortedCursor(byValue))).toEqual(byValue);
+  });
+
   it.each([
     [
       "a timestamp sort with a non-timestamp value",
       { sort: "updatedAt", dir: "asc", value: "x", id },
     ],
+    ["a value sort with a non-money value", { sort: "value", dir: "asc", value: "1e3", id }],
+    ["a value sort with a timestamp", { sort: "value", dir: "asc", value: stamp, id }],
     ["an unknown direction", { sort: "name", dir: "up", value: "x", id }],
     ["an extra key", { sort: "name", dir: "asc", value: "x", id, extra: 1 }],
     ["a missing id", { sort: "name", dir: "asc", value: "x" }],

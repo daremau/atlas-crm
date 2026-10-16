@@ -273,6 +273,24 @@ Fields (all optional except that one name is required): `firstName`, `lastName` 
 
 List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt`, default `name`; `name` sorts by full name), `dir`, `companyId`, `ownerId`, `archived` (`active` default | `archived` | `all`), `q` (case-insensitive substring of the full name or email, at most 100 characters; `%`, `_` and `\` are literal). Versioning, archive idempotency and cursors work exactly as for companies.
 
+### Deals (API)
+
+| Method and path                                    | Capability                             | Description                                                                       |
+| -------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/deals`           | `deals.read.all`                       | Keyset-paginated list with sorting and filters (below)                            |
+| `POST /api/v1/organizations/:orgId/deals`          | `deals.write.all` or `deals.write.own` | Create; `201`. The caller owns the deal unless `ownerId` is given                 |
+| `GET /api/v1/organizations/:orgId/deals/:dealId`   | `deals.read.all`                       | One deal; `404` if missing or in another organization                             |
+| `PATCH /api/v1/organizations/:orgId/deals/:dealId` | `deals.write.all` or `deals.write.own` | Partial update; body needs `expectedVersion`; cannot change the stage or pipeline |
+| `POST .../deals/:dealId/archive` and `/unarchive`  | `deals.write.all` or `deals.write.own` | Body `{ expectedVersion }`; soft delete and restore (no hard delete exists)       |
+
+Fields: `name` (required), `description`, `value`, `currency`, `expectedCloseDate` (`YYYY-MM-DD`), `companyId`, `primaryContactId`, `ownerId`; create also takes `pipelineId` and `stageId`, which default to the organization's default pipeline and its first open stage (`422 PIPELINE_NOT_FOUND`, `422 STAGE_NOT_IN_PIPELINE`; a company, contact or owner outside the organization is `422 COMPANY_NOT_FOUND`, `CONTACT_NOT_FOUND` or `OWNER_NOT_MEMBER`). Responses embed `company`, `primaryContact`, `pipeline` and `stage`, plus `closedAt`, which the database sets while the deal sits in a won or lost stage. The stage changes only through the move endpoint added in CRM-024 (D-052); `pipelineId`, `stageId` and `closedAt` in a PATCH are `400`. Bodies are strict allow-lists.
+
+**Money is a decimal string, never a number (D-053).** `value` is sent and returned as text with up to two decimals (`"1250.5"` is stored and returned as `"1250.50"`; the largest amount is `"999999999999.99"`). Exponents, signs, leading zeros, a third decimal and JSON numbers are `400` ("Enter an amount like 1250 or 1250.50"). Clients must keep it a string; the API never converts it to a floating-point number, and totals are computed in SQL.
+
+**Own vs all (D-054).** Everyone in the organization can read every deal. Owners, admins and managers (`deals.write.all`) can change any deal; a sales rep (`deals.write.own`) only deals they own: another rep's deal is `403 FORBIDDEN`, as is creating a deal for someone else, leaving it unowned, or handing their own deal to someone else. Row-level security repeats the rule.
+
+List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt` | `value`, default `createdAt`; `value` sorts numerically), `dir`, `pipelineId`, `stageId`, `status` (`open` | `won` | `lost` | `all`, default `all`, by stage type), `ownerId`, `companyId`, `contactId` (the primary contact), `archived` (`active` default | `archived` | `all`), `q` (substring of the name; `%`, `_` and `\` are literal). A cursor is only valid for the `sort`/`dir` it came from (`400` otherwise). Stale edits get `409 VERSION_CONFLICT` (the plan's `DEAL_VERSION_CONFLICT` example maps to it).
+
 ### Pipelines (API)
 
 | Method and path                                          | Capability          | Description                                                                         |

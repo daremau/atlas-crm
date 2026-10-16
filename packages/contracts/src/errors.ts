@@ -14,6 +14,9 @@ export const ERROR_CODES = {
   COMPANY_DOMAIN_TAKEN: { status: 409, title: "Another company already uses this domain" },
   CONTACT_EMAIL_TAKEN: { status: 409, title: "Another contact already uses this email address" },
   COMPANY_NOT_FOUND: { status: 422, title: "That company does not exist in this organization" },
+  CONTACT_NOT_FOUND: { status: 422, title: "That contact does not exist in this organization" },
+  PIPELINE_NOT_FOUND: { status: 422, title: "That pipeline does not exist in this organization" },
+  STAGE_NOT_IN_PIPELINE: { status: 422, title: "That stage does not belong to the pipeline" },
   OWNER_NOT_MEMBER: { status: 422, title: "The owner must be a member of this organization" },
   // Raised by the database at commit if an organization would lack a default pipeline (D-051);
   // create_organization always creates one, so clients should never see it.

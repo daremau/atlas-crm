@@ -147,6 +147,109 @@ export type Database = {
           },
         ];
       };
+      deals: {
+        Row: {
+          archived_at: string | null;
+          closed_at: string | null;
+          company_id: string | null;
+          created_at: string;
+          currency: string;
+          description: string | null;
+          expected_close_date: string | null;
+          id: string;
+          name: string;
+          organization_id: string;
+          owner_id: string | null;
+          pipeline_id: string;
+          pipeline_stage_id: string;
+          primary_contact_id: string | null;
+          updated_at: string;
+          value: number;
+          version: number;
+        };
+        Insert: {
+          archived_at?: string | null;
+          closed_at?: string | null;
+          company_id?: string | null;
+          created_at?: string;
+          currency: string;
+          description?: string | null;
+          expected_close_date?: string | null;
+          id?: string;
+          name: string;
+          organization_id: string;
+          owner_id?: string | null;
+          pipeline_id: string;
+          pipeline_stage_id: string;
+          primary_contact_id?: string | null;
+          updated_at?: string;
+          value?: number;
+          version?: number;
+        };
+        Update: {
+          archived_at?: string | null;
+          closed_at?: string | null;
+          company_id?: string | null;
+          created_at?: string;
+          currency?: string;
+          description?: string | null;
+          expected_close_date?: string | null;
+          id?: string;
+          name?: string;
+          organization_id?: string;
+          owner_id?: string | null;
+          pipeline_id?: string;
+          pipeline_stage_id?: string;
+          primary_contact_id?: string | null;
+          updated_at?: string;
+          value?: number;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deals_company_fkey";
+            columns: ["organization_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "deals_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "deals_owner_fkey";
+            columns: ["organization_id", "owner_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "user_id"];
+          },
+          {
+            foreignKeyName: "deals_pipeline_fkey";
+            columns: ["organization_id", "pipeline_id"];
+            isOneToOne: false;
+            referencedRelation: "pipelines";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "deals_primary_contact_fkey";
+            columns: ["organization_id", "primary_contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "deals_stage_fkey";
+            columns: ["organization_id", "pipeline_id", "pipeline_stage_id"];
+            isOneToOne: false;
+            referencedRelation: "pipeline_stages";
+            referencedColumns: ["organization_id", "pipeline_id", "id"];
+          },
+        ];
+      };
       organization_invitations: {
         Row: {
           accepted_at: string | null;
@@ -516,6 +619,50 @@ export type Database = {
           owner_id: string;
           phone: string;
           updated_at: string;
+          version: number;
+        }[];
+      };
+      list_deals: {
+        Args: {
+          p_after_id?: string;
+          p_after_value?: string;
+          p_archived?: string;
+          p_company_id?: string;
+          p_contact_id?: string;
+          p_dir?: string;
+          p_limit: number;
+          p_org_id: string;
+          p_owner_id?: string;
+          p_pipeline_id?: string;
+          p_q?: string;
+          p_sort?: string;
+          p_stage_id?: string;
+          p_status?: string;
+        };
+        Returns: {
+          archived_at: string;
+          closed_at: string;
+          company_archived_at: string;
+          company_id: string;
+          company_name: string;
+          contact_archived_at: string;
+          contact_full_name: string;
+          created_at: string;
+          currency: string;
+          description: string;
+          expected_close_date: string;
+          id: string;
+          name: string;
+          organization_id: string;
+          owner_id: string;
+          pipeline_id: string;
+          pipeline_name: string;
+          pipeline_stage_id: string;
+          primary_contact_id: string;
+          stage_name: string;
+          stage_type: string;
+          updated_at: string;
+          value: string;
           version: number;
         }[];
       };

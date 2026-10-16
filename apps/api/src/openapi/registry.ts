@@ -3,14 +3,19 @@ import {
   acceptInvitationResponseSchema,
   archiveCompanyRequestSchema,
   archiveContactRequestSchema,
+  archiveDealRequestSchema,
   companyListQuerySchema,
   companyPageSchema,
   companySchema,
   contactListQuerySchema,
   contactPageSchema,
   contactSchema,
+  dealListQuerySchema,
+  dealPageSchema,
+  dealSchema,
   createCompanyRequestSchema,
   createContactRequestSchema,
+  createDealRequestSchema,
   createInvitationRequestSchema,
   createInvitationResponseSchema,
   createOrganizationRequestSchema,
@@ -30,6 +35,7 @@ import {
   problemDetailsSchema,
   updateCompanyRequestSchema,
   updateContactRequestSchema,
+  updateDealRequestSchema,
   updateMemberRoleRequestSchema,
 } from "@atlas/contracts";
 import type { ComponentName, RouteDoc } from "./route-doc.js";
@@ -55,6 +61,8 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   PipelinePage: pipelinePageSchema,
   Contact: contactSchema,
   ContactPage: contactPageSchema,
+  Deal: dealSchema,
+  DealPage: dealPageSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
 };
 
@@ -338,6 +346,69 @@ export const ROUTES: readonly RouteDoc[] = [
     capability: "contacts.write",
     body: archiveContactRequestSchema,
     success: { status: 200, description: "The restored contact", schema: "Contact" },
+    errors: [409],
+  },
+
+  // Deals (D-052 to D-054). Writes accept deals.write.all OR deals.write.own; the service then
+  // limits a caller holding only .own to deals they own (403 FORBIDDEN otherwise).
+  {
+    method: "get",
+    path: "/organizations/{orgId}/deals",
+    summary:
+      "List deals (keyset pagination, sorting by name, dates or value, filters by pipeline, stage, status, owner, company and contact, search by name)",
+    tag: "Deals",
+    capability: "deals.read.all",
+    query: dealListQuerySchema,
+    success: { status: 200, description: "A page of deals", schema: "DealPage" },
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/deals",
+    summary:
+      "Create a deal (the caller owns it unless ownerId is given; a sales rep can only create their own; pipeline and stage default to the default pipeline's first open stage; value is a decimal string)",
+    tag: "Deals",
+    capability: ["deals.write.all", "deals.write.own"],
+    body: createDealRequestSchema,
+    success: { status: 201, description: "The new deal", schema: "Deal" },
+    errors: [422],
+  },
+  {
+    method: "get",
+    path: "/organizations/{orgId}/deals/{dealId}",
+    summary: "One deal",
+    tag: "Deals",
+    capability: "deals.read.all",
+    success: { status: 200, description: "The deal", schema: "Deal" },
+  },
+  {
+    method: "patch",
+    path: "/organizations/{orgId}/deals/{dealId}",
+    summary:
+      "Update a deal (not its stage); expectedVersion is required (409 VERSION_CONFLICT if stale); a sales rep can only change their own deals",
+    tag: "Deals",
+    capability: ["deals.write.all", "deals.write.own"],
+    body: updateDealRequestSchema,
+    success: { status: 200, description: "The updated deal", schema: "Deal" },
+    errors: [409, 422],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/deals/{dealId}/archive",
+    summary: "Archive a deal (idempotent when already archived)",
+    tag: "Deals",
+    capability: ["deals.write.all", "deals.write.own"],
+    body: archiveDealRequestSchema,
+    success: { status: 200, description: "The archived deal", schema: "Deal" },
+    errors: [409],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/deals/{dealId}/unarchive",
+    summary: "Restore an archived deal (idempotent when already active)",
+    tag: "Deals",
+    capability: ["deals.write.all", "deals.write.own"],
+    body: archiveDealRequestSchema,
+    success: { status: 200, description: "The restored deal", schema: "Deal" },
     errors: [409],
   },
 
