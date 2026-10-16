@@ -102,9 +102,13 @@ revoke all on function private.create_default_pipeline(uuid) from public, anon, 
 -- "At least one default pipeline" (D-051): checked at commit, so create_organization can insert the
 -- organization first and its pipeline second. Passes when the organization no longer exists
 -- (cascade delete).
+-- Security definer: the deferred check runs at commit as whichever role is committing, and must
+-- see the organization and its pipelines regardless of that role's RLS. Otherwise an org the
+-- committer cannot see would pass silently. It reads only; it is not executable by any client role.
 create or replace function private.assert_org_has_default_pipeline()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare

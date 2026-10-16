@@ -43,7 +43,7 @@ No table has a `FOR ALL` policy; there are no views, materialized views or forei
 | `list_contacts(org, limit, sort, dir, after_value, after_id, company, owner, archived, q)`   | invoker  | RLS (members, also on the companies join); static `sort x dir` branches, no dynamic SQL           |
 
 Internal (not executable by any client role): `private.set_updated_at`, `private.bump_version`,
-`private.handle_new_user`, `private.authorize_member_change`, `private.create_default_pipeline` (not definer; called only by `create_organization` and the CRM-020 backfill) and `private.assert_org_has_default_pipeline` (deferred constraint-trigger function, D-051). The RLS helpers `private.is_org_member`, `private.has_org_role`
+`private.handle_new_user`, `private.authorize_member_change`, `private.create_default_pipeline` (not definer; called only by `create_organization` and the CRM-020 backfill) and `private.assert_org_has_default_pipeline` (deferred constraint-trigger function, D-051; security definer, see below). The RLS helpers `private.is_org_member`, `private.has_org_role`
 and `private.shares_org_with` are executable by `authenticated` only, because policies call them as
 the caller. The `private` schema is not exposed by PostgREST (D-017).
 
@@ -52,20 +52,21 @@ the caller. The `private` schema is not exposed by PostgREST (D-017).
 This list is the allow-list in `00_catalog.test.sql` (test 9). Adding a definer function means
 adding it there with a one-line reason **and here**.
 
-| Function                          | Why it needs `security definer`                                                                      |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `private.authorize_member_change` | Reads and locks membership rows regardless of RLS; authenticates and authorizes the caller itself.   |
-| `private.handle_new_user`         | Auth trigger: the inserting role (`supabase_auth_admin`) has no rights on `public.profiles`.         |
-| `private.has_org_role`            | RLS helper: reads `organization_members` without recursing into its own policies.                    |
-| `private.is_org_member`           | RLS helper: same reason.                                                                             |
-| `private.shares_org_with`         | RLS helper for co-member profile visibility; answers only a boolean about the caller's memberships.  |
-| `public.accept_invitation`        | The invitee is not a member yet, so RLS hides the invitation; checks token hash and confirmed email. |
-| `public.change_member_role`       | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.     |
-| `public.create_invitation`        | Clients have no write grants on `organization_invitations`; checks membership and role first.        |
-| `public.create_organization`      | Clients cannot insert into `organizations`/`organization_members`; only ever makes the caller OWNER. |
-| `public.get_invitation_preview`   | The invitee is not a member yet; reveals a few fields, and only to the holder of the token hash.     |
-| `public.remove_member`            | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.     |
-| `public.revoke_invitation`        | Clients have no write grants on `organization_invitations`; checks membership and role first.        |
+| Function                                  | Why it needs `security definer`                                                                                                           |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `private.assert_org_has_default_pipeline` | Deferred D-051 check at commit: must see the org and its pipelines regardless of the committing role's RLS. Read-only; no client execute. |
+| `private.authorize_member_change`         | Reads and locks membership rows regardless of RLS; authenticates and authorizes the caller itself.                                        |
+| `private.handle_new_user`                 | Auth trigger: the inserting role (`supabase_auth_admin`) has no rights on `public.profiles`.                                              |
+| `private.has_org_role`                    | RLS helper: reads `organization_members` without recursing into its own policies.                                                         |
+| `private.is_org_member`                   | RLS helper: same reason.                                                                                                                  |
+| `private.shares_org_with`                 | RLS helper for co-member profile visibility; answers only a boolean about the caller's memberships.                                       |
+| `public.accept_invitation`                | The invitee is not a member yet, so RLS hides the invitation; checks token hash and confirmed email.                                      |
+| `public.change_member_role`               | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.                                          |
+| `public.create_invitation`                | Clients have no write grants on `organization_invitations`; checks membership and role first.                                             |
+| `public.create_organization`              | Clients cannot insert into `organizations`/`organization_members`; only ever makes the caller OWNER.                                      |
+| `public.get_invitation_preview`           | The invitee is not a member yet; reveals a few fields, and only to the holder of the token hash.                                          |
+| `public.remove_member`                    | Clients have no write grants on `organization_members` (D-029); authorizes via the helper above.                                          |
+| `public.revoke_invitation`                | Clients have no write grants on `organization_invitations`; checks membership and role first.                                             |
 
 ## Domain tables: direct writes under RLS (D-043)
 
