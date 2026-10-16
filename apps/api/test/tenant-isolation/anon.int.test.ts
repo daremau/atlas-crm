@@ -16,6 +16,7 @@ const TABLES = [
   "organization_invitations",
   "profiles",
   "companies",
+  "contacts",
 ] as const;
 
 const INSERTS = {
@@ -34,6 +35,7 @@ const INSERTS = {
     }),
   profiles: () => anon.from("profiles").insert({ id: ZERO, display_name: "x" }),
   companies: () => anon.from("companies").insert({ organization_id: ZERO, name: "x" }),
+  contacts: () => anon.from("contacts").insert({ organization_id: ZERO, first_name: "x" }),
 } as const;
 
 /** One anonymous call per public RPC. A new RPC fails the drift test below until it is added. */
@@ -55,6 +57,7 @@ const RPC_CALLS = {
   accept_invitation: () => anon.rpc("accept_invitation", { p_token_hash: HASH }),
   list_invitations: () => anon.rpc("list_invitations", { p_org_id: ZERO, p_limit: 1 }),
   list_companies: () => anon.rpc("list_companies", { p_org_id: ZERO, p_limit: 1 }),
+  list_contacts: () => anon.rpc("list_contacts", { p_org_id: ZERO, p_limit: 1 }),
 } as const;
 
 describe("anonymous (no JWT) access", () => {
