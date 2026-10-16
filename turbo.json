@@ -25,6 +25,7 @@
       "cache": false
     },
     "test:e2e": {
+      "dependsOn": ["^build"],
       "cache": false,
       "passThroughEnv": ["WEB_PORT", "NEXT_PUBLIC_*"]
     },

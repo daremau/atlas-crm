@@ -2,11 +2,11 @@ import request from "supertest";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cleanupTestUsers, createTestUser } from "@atlas/testing";
+import type { TestUser } from "@atlas/testing";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import { meResponseSchema, problemDetailsSchema } from "@atlas/contracts";
 import { httpServer } from "./support/test-app.js";
-import { signUpUser } from "./support/users.js";
-import type { TestUser } from "./support/users.js";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 
@@ -25,12 +25,13 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
   await app.init();
-  alice = await signUpUser(config, "Alice Integration");
-  bob = await signUpUser(config, "Bob Integration");
+  alice = await createTestUser({ displayName: "Alice Integration" });
+  bob = await createTestUser({ displayName: "Bob Integration" });
 });
 
 afterAll(async () => {
   await app.close();
+  await cleanupTestUsers();
 });
 
 describe("GET /api/v1/me (real Supabase Auth, JWKS and RLS)", () => {
