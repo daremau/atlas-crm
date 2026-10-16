@@ -1,25 +1,115 @@
 import { describe, expect, it } from "vitest";
-import { CAPABILITIES, ROLES, hasCapability } from "./index.js";
+import {
+  CAPABILITIES,
+  ROLES,
+  assignableRoles,
+  can,
+  canManageMember,
+  canWriteOwned,
+  capabilitiesFor,
+  hasCapability,
+  rolesWith,
+} from "./index.js";
 import type { Capability, Role } from "./index.js";
 
-// Full role x capability matrix. CRM-014 extends this table with the domain capabilities.
-const MATRIX: Record<Capability, Record<Role, boolean>> = {
-  "organization.read": { OWNER: true, ADMIN: true, MANAGER: true, SALES_REP: true },
-  "members.read": { OWNER: true, ADMIN: true, MANAGER: true, SALES_REP: true },
-  "members.manage": { OWNER: true, ADMIN: true, MANAGER: false, SALES_REP: false },
-  "members.manage_owners": { OWNER: true, ADMIN: false, MANAGER: false, SALES_REP: false },
+const ALL4: Role[] = ["OWNER", "ADMIN", "MANAGER", "SALES_REP"];
+
+// Explicit expected role x capability table. Any change to the map is a deliberate test change.
+const ALLOWED: Record<Capability, Role[]> = {
+  "organization.read": ALL4,
+  "organization.manage": ["OWNER", "ADMIN"],
+  "members.read": ALL4,
+  "members.manage": ["OWNER", "ADMIN"],
+  "members.manage_owners": ["OWNER"],
+  "companies.read": ALL4,
+  "companies.write": ALL4,
+  "contacts.read": ALL4,
+  "contacts.write": ALL4,
+  "deals.read.all": ALL4,
+  "deals.write.all": ["OWNER", "ADMIN", "MANAGER"],
+  "deals.write.own": ["OWNER", "ADMIN", "SALES_REP"],
+  "tasks.read.all": ALL4,
+  "tasks.write.all": ["OWNER", "ADMIN", "MANAGER"],
+  "tasks.write.own": ["OWNER", "ADMIN", "SALES_REP"],
+  "audit.read": ["OWNER", "ADMIN", "MANAGER"],
+  "automations.manage": ["OWNER", "ADMIN"],
 };
 
-describe("hasCapability", () => {
-  it("covers every capability in the matrix", () => {
-    expect(Object.keys(MATRIX).sort()).toEqual([...CAPABILITIES].sort());
+describe("hasCapability (full matrix)", () => {
+  it("covers every capability in the table", () => {
+    expect(Object.keys(ALLOWED).sort()).toEqual([...CAPABILITIES].sort());
   });
 
   for (const capability of CAPABILITIES) {
     for (const role of ROLES) {
-      it(`${role} ${MATRIX[capability][role] ? "has" : "lacks"} ${capability}`, () => {
-        expect(hasCapability(role, capability)).toBe(MATRIX[capability][role]);
+      const expected = ALLOWED[capability].includes(role);
+      it(`${role} ${expected ? "has" : "lacks"} ${capability}`, () => {
+        expect(hasCapability(role, capability)).toBe(expected);
       });
     }
   }
+
+  it("capabilitiesFor returns exactly the table for each role", () => {
+    for (const role of ROLES) {
+      const expected = CAPABILITIES.filter((c) => ALLOWED[c].includes(role));
+      expect([...capabilitiesFor(role)].sort()).toEqual([...expected].sort());
+    }
+  });
+});
+
+describe("helpers", () => {
+  it("can checks a capability list", () => {
+    expect(can(capabilitiesFor("MANAGER"), "audit.read")).toBe(true);
+    expect(can(capabilitiesFor("SALES_REP"), "audit.read")).toBe(false);
+    expect(can([], "organization.read")).toBe(false);
+  });
+
+  it("rolesWith lists roles in ROLES order", () => {
+    expect(rolesWith("deals.write.own")).toEqual(["OWNER", "ADMIN", "SALES_REP"]);
+  });
+
+  it("assignableRoles includes OWNER only with members.manage_owners", () => {
+    expect(assignableRoles(capabilitiesFor("OWNER"))).toEqual([
+      "OWNER",
+      "ADMIN",
+      "MANAGER",
+      "SALES_REP",
+    ]);
+    expect(assignableRoles(capabilitiesFor("ADMIN"))).toEqual(["ADMIN", "MANAGER", "SALES_REP"]);
+    expect(assignableRoles([])).toEqual(["ADMIN", "MANAGER", "SALES_REP"]);
+  });
+
+  it("canManageMember needs members.manage and, for owners, members.manage_owners", () => {
+    expect(canManageMember(capabilitiesFor("OWNER"), "OWNER")).toBe(true);
+    expect(canManageMember(capabilitiesFor("ADMIN"), "OWNER")).toBe(false);
+    expect(canManageMember(capabilitiesFor("ADMIN"), "SALES_REP")).toBe(true);
+    expect(canManageMember(capabilitiesFor("MANAGER"), "SALES_REP")).toBe(false);
+    expect(canManageMember(["members.manage_owners"], "OWNER")).toBe(false);
+  });
+
+  describe("canWriteOwned", () => {
+    const required = { all: "deals.write.all", own: "deals.write.own" } as const;
+    it("allows with the all capability regardless of owner", () => {
+      expect(canWriteOwned(capabilitiesFor("MANAGER"), required, "u2", "u1")).toBe(true);
+      expect(canWriteOwned(capabilitiesFor("MANAGER"), required, null, "u1")).toBe(true);
+    });
+    it("allows with the own capability only for the owner", () => {
+      expect(canWriteOwned(capabilitiesFor("SALES_REP"), required, "u1", "u1")).toBe(true);
+      expect(canWriteOwned(capabilitiesFor("SALES_REP"), required, "u2", "u1")).toBe(false);
+      expect(canWriteOwned(capabilitiesFor("SALES_REP"), required, null, "u1")).toBe(false);
+    });
+    it("denies with neither", () => {
+      expect(canWriteOwned([], required, "u1", "u1")).toBe(false);
+    });
+  });
+});
+
+describe("DB mirror tripwire", () => {
+  // These lists are hard-coded in SQL. If this fails, review and update (with a new migration):
+  // authorize_member_change, create_invitation, revoke_invitation and the policy
+  // organization_invitations_select_managers.
+  it("member management roles match the SQL functions and policies", () => {
+    expect(rolesWith("members.manage")).toEqual(["OWNER", "ADMIN"]);
+    expect(rolesWith("members.manage_owners")).toEqual(["OWNER"]);
+  });
 });

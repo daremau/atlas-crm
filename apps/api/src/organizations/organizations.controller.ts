@@ -1,9 +1,31 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  Req,
+} from "@nestjs/common";
+import type { Request } from "express";
 import { z } from "zod";
-import { createOrganizationRequestSchema, pageQuerySchema } from "@atlas/contracts";
-import type { CreateOrganizationRequest, Organization, Page, PageQuery } from "@atlas/contracts";
+import {
+  capabilitiesFor,
+  createOrganizationRequestSchema,
+  pageQuerySchema,
+} from "@atlas/contracts";
+import type {
+  CreateOrganizationRequest,
+  Organization,
+  OrganizationMembership,
+  Page,
+  PageQuery,
+} from "@atlas/contracts";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { RequestUser } from "../auth/request-user.js";
+import { DomainError } from "../common/errors/domain-error.js";
 import { ZodValidationPipe } from "../common/errors/zod-validation.pipe.js";
 import { OrgScoped } from "./membership/org-scoped.decorator.js";
 import { RequireCapability } from "./membership/require-capability.decorator.js";
@@ -40,5 +62,19 @@ export class OrganizationsController {
     @Param("orgId", new ZodValidationPipe(z.uuid())) orgId: string,
   ): Promise<Organization> {
     return this.organizations.get(user, orgId);
+  }
+
+  /** The caller's role and capabilities here; the web gates its controls on this, not on a role. */
+  @Get(":orgId/me")
+  @OrgScoped()
+  @RequireCapability("organization.read")
+  membership(@Req() req: Request): OrganizationMembership {
+    const membership = req.membership;
+    if (membership === undefined) throw new DomainError("FORBIDDEN");
+    return {
+      organizationId: membership.organizationId,
+      role: membership.role,
+      capabilities: [...capabilitiesFor(membership.role)],
+    };
   }
 }

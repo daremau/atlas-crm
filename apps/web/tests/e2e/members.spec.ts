@@ -203,3 +203,28 @@ test("the members page has no serious or critical axe violations", async ({ page
     [],
   );
 });
+
+test("controls follow the capabilities from /me: owner sees all, manager none", async ({
+  page,
+  browser,
+}) => {
+  const slug = await ownerWithOrg(page);
+  const name = `Cap ${uniqueSuffix()}`;
+  const manager = await seedMember(slug, name, "MANAGER");
+
+  await openMembers(page);
+  await expect(page.getByRole("heading", { name: "Invite a member" })).toBeVisible();
+  await expect(page.getByLabel(`Role for ${name}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
+
+  const context = await browser.newContext();
+  const managerPage = await context.newPage();
+  await signIn(managerPage, manager.email);
+  await openMembers(managerPage);
+  await expect(managerPage.getByRole("listitem").filter({ hasText: "E2E User" })).toBeVisible();
+  await expect(managerPage.getByRole("heading", { name: "Invite a member" })).toHaveCount(0);
+  await expect(managerPage.getByRole("heading", { name: "Pending invitations" })).toHaveCount(0);
+  await expect(managerPage.getByRole("combobox")).toHaveCount(0);
+  await expect(managerPage.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await context.close();
+});

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { assignableRoles, can } from "@atlas/contracts";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
-import { getOrganizationContext } from "@/features/organizations/api";
+import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { listMembers } from "@/features/members/api";
 import { MembersList } from "@/features/members/members-list";
-import { assignableRoles, canManageMembers } from "@/features/members/permissions";
 import { listInvitations } from "@/features/invitations/api";
 import { InviteMemberForm } from "@/features/invitations/invite-member-form";
 import { PendingInvitations } from "@/features/invitations/pending-invitations";
@@ -79,8 +79,10 @@ export default async function MembersPage({
   let invitations: Awaited<ReturnType<typeof listInvitations>> | undefined;
   const { current } = await getOrganizationContext();
   if (current === null) redirect("/onboarding");
-  const canInvite = canManageMembers(current.role);
+  let membership: Awaited<ReturnType<typeof getCurrentMembership>>;
   try {
+    membership = await getCurrentMembership();
+    const canInvite = membership !== null && can(membership.capabilities, "members.manage");
     [page, invitations] = await Promise.all([
       listMembers(current.id, cursor),
       canInvite ? listInvitations(current.id, invitationCursor) : Promise.resolve(undefined),
@@ -105,7 +107,7 @@ export default async function MembersPage({
         orgId={current.id}
         members={page.items}
         currentUserId={currentUserId}
-        callerRole={current.role}
+        capabilities={membership?.capabilities ?? []}
       />
       <PageNav
         label="Members pagination"
@@ -118,7 +120,10 @@ export default async function MembersPage({
       />
       {invitations !== undefined ? (
         <>
-          <InviteMemberForm orgId={current.id} roles={assignableRoles(current.role)} />
+          <InviteMemberForm
+            orgId={current.id}
+            roles={assignableRoles(membership?.capabilities ?? [])}
+          />
           <PendingInvitations orgId={current.id} invitations={invitations.items} />
           <PageNav
             label="Invitations pagination"

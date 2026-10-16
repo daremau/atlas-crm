@@ -1,7 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { organizationPageSchema, organizationSchema } from "@atlas/contracts";
+import {
+  organizationMembershipSchema,
+  organizationPageSchema,
+  organizationSchema,
+} from "@atlas/contracts";
+import type { OrganizationMembership } from "@atlas/contracts";
 import type { CreateOrganizationRequest, Organization } from "@atlas/contracts";
 import { apiFetch } from "@/lib/api/server";
 import { ORG_COOKIE, resolveCurrentOrganization } from "./current-organization";
@@ -39,4 +44,18 @@ export const getOrganizationContext = cache(async () => {
   const [orgs, cookieStore] = await Promise.all([listOrganizations(), cookies()]);
   const current = resolveCurrentOrganization(orgs, cookieStore.get(ORG_COOKIE)?.value);
   return { orgs, current };
+});
+
+/**
+ * The caller's role and capabilities in the current organization, from
+ * `GET /organizations/:orgId/me`. The UI gates controls with `can(capabilities, ...)` and never
+ * derives capabilities from a role itself. Deduplicated per request, so the layout and the page
+ * share one API call. `null` when the caller has no organization.
+ */
+export const getCurrentMembership = cache(async (): Promise<OrganizationMembership | null> => {
+  const { current } = await getOrganizationContext();
+  if (current === null) return null;
+  return apiFetch(`/api/v1/organizations/${encodeURIComponent(current.id)}/me`, {
+    schema: organizationMembershipSchema,
+  });
 });

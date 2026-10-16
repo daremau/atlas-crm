@@ -1,6 +1,13 @@
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { organizationPageSchema, organizationSchema, problemDetailsSchema } from "@atlas/contracts";
+import {
+  ROLES,
+  capabilitiesFor,
+  organizationMembershipSchema,
+  organizationPageSchema,
+  organizationSchema,
+  problemDetailsSchema,
+} from "@atlas/contracts";
 import type { Organization } from "@atlas/contracts";
 import { createTestApp, httpServer, mintToken, TEST_USER_ID } from "../../test/support/test-app.js";
 import type { TestApp } from "../../test/support/test-app.js";
@@ -33,6 +40,7 @@ beforeEach(() => {
   t.orgs.listForUser.mockReset().mockResolvedValue([]);
   t.orgs.findForUser.mockReset().mockResolvedValue(null);
   t.orgs.create.mockReset();
+  t.membership.findRole.mockReset().mockResolvedValue("OWNER");
 });
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
@@ -185,5 +193,24 @@ describe("GET /api/v1/organizations/:orgId", () => {
     expect(res.status).toBe(400);
     expect(problemDetailsSchema.parse(res.body).code).toBe("VALIDATION_FAILED");
     expect(t.orgs.findForUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/v1/organizations/:orgId/me", () => {
+  it.each(ROLES)("returns the %s role and exactly its capabilities", async (role) => {
+    t.membership.findRole.mockResolvedValue(role);
+    const res = await api().get(`/api/v1/organizations/${ORG_ID}/me`).set(auth());
+    expect(res.status).toBe(200);
+    expect(organizationMembershipSchema.parse(res.body)).toEqual({
+      organizationId: ORG_ID,
+      role,
+      capabilities: [...capabilitiesFor(role)],
+    });
+  });
+
+  it("answers 404 for a non-member", async () => {
+    t.membership.findRole.mockResolvedValue(null);
+    const res = await api().get(`/api/v1/organizations/${ORG_ID}/me`).set(auth());
+    expect(res.status).toBe(404);
   });
 });
