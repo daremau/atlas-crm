@@ -1,7 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState, useTransition } from "react";
+import { Check } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { createInvitationRequestSchema } from "@atlas/contracts";
 import type { CreateInvitationRequest, Role } from "@atlas/contracts";
@@ -26,7 +27,9 @@ export function InviteMemberForm({ orgId, roles }: { orgId: string; roles: reado
   const [formError, setFormError] = useState<string>();
   const [created, setCreated] = useState<CreatedLink>();
   const [announcement, setAnnouncement] = useState("");
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const linkRef = useRef<HTMLInputElement>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const defaultRole: Role = roles.includes("SALES_REP") ? "SALES_REP" : (roles[0] ?? "SALES_REP");
   const {
     register,
@@ -39,9 +42,17 @@ export function InviteMemberForm({ orgId, roles }: { orgId: string; roles: reado
     defaultValues: { email: "", role: defaultRole },
   });
 
+  useEffect(
+    () => () => {
+      clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
   const onSubmit = handleSubmit((values) => {
     setFormError(undefined);
     setAnnouncement("");
+    setCopyState("idle");
     startTransition(async () => {
       const result = await createInvitation(orgId, values);
       if (result.ok) {
@@ -60,12 +71,19 @@ export function InviteMemberForm({ orgId, roles }: { orgId: string; roles: reado
 
   async function copyLink() {
     if (created === undefined) return;
+    clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(created.acceptUrl);
+      setCopyState("copied");
       setAnnouncement("Link copied to the clipboard");
+      copyTimer.current = setTimeout(() => {
+        setCopyState("idle");
+      }, 2000);
     } catch {
       // Clipboard access can be blocked (insecure origin, permissions): fall back to selecting.
+      linkRef.current?.focus();
       linkRef.current?.select();
+      setCopyState("failed");
       setAnnouncement("Could not copy automatically. The link is selected: copy it manually.");
     }
   }
@@ -136,7 +154,14 @@ export function InviteMemberForm({ orgId, roles }: { orgId: string; roles: reado
               className="h-10 min-w-0 flex-1"
             />
             <Button type="button" size="lg" onClick={() => void copyLink()}>
-              Copy link
+              {copyState === "copied" ? (
+                <>
+                  <Check data-icon="inline-start" aria-hidden="true" />
+                  Copied
+                </>
+              ) : (
+                "Copy link"
+              )}
             </Button>
             <Button
               type="button"
@@ -145,11 +170,18 @@ export function InviteMemberForm({ orgId, roles }: { orgId: string; roles: reado
               onClick={() => {
                 setCreated(undefined);
                 setAnnouncement("");
+                setCopyState("idle");
               }}
             >
               Done
             </Button>
           </div>
+          {copyState === "failed" ? (
+            // Visible twin of the live-region announcement; hidden from AT to avoid a double read.
+            <p aria-hidden="true" data-testid="copy-failed" className="text-sm text-destructive">
+              Couldn&apos;t copy. Select the link and copy it manually.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </section>

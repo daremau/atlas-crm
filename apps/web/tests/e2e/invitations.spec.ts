@@ -263,3 +263,70 @@ test("a sales rep sees no invitation controls", async ({ page, browser }) => {
   await expect(rep.getByRole("heading", { name: "Pending invitations" })).toHaveCount(0);
   await context.close();
 });
+
+type AxeViolations = Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"];
+
+const seriousOrCritical = (violations: AxeViolations) =>
+  violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+
+test("copy link shows visible confirmation that reverts", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.resolve() },
+    });
+  });
+  await ownerWithOrg(page);
+  await openMembers(page);
+  await invite(page, uniqueEmail());
+  await page.getByRole("button", { name: "Copy link" }).click();
+  const copied = page.getByRole("button", { name: "Copied" });
+  await expect(copied).toBeVisible();
+  await expect(copied).toHaveText("Copied");
+  // Polite live region still announces once.
+  await expect(page.locator("[aria-live=polite]").filter({ hasText: "Link copied" })).toHaveCount(
+    1,
+  );
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible({ timeout: 5000 });
+});
+
+test("copy link failure shows a visible message and selects the link", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+  });
+  await ownerWithOrg(page);
+  await openMembers(page);
+  await invite(page, uniqueEmail());
+  await page.getByRole("button", { name: "Copy link" }).click();
+  const message = page.getByTestId("copy-failed");
+  await expect(message).toBeVisible();
+  await expect(message).toHaveText("Couldn't copy. Select the link and copy it manually.");
+  await expect(page.getByLabel("Invitation link")).toBeFocused();
+  const selected = await page
+    .getByLabel("Invitation link")
+    .evaluate((el: HTMLInputElement) => (el.selectionEnd ?? 0) - (el.selectionStart ?? 0));
+  expect(selected).toBeGreaterThan(0);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(seriousOrCritical(results.violations)).toEqual([]);
+});
+
+test("the revoke confirm dialog has no serious or critical axe violations", async ({ page }) => {
+  await ownerWithOrg(page);
+  await openMembers(page);
+  const email = uniqueEmail();
+  await invite(page, email);
+  await page.getByRole("button", { name: `Revoke invitation for ${email}` }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect(
+    page.getByRole("alertdialog").getByRole("button", { name: "Revoke invitation" }),
+  ).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(
+    seriousOrCritical(results.violations).map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    ),
+  ).toEqual([]);
+});

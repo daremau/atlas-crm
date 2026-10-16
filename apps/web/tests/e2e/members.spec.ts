@@ -228,3 +228,18 @@ test("controls follow the capabilities from /me: owner sees all, manager none", 
   await expect(managerPage.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
   await context.close();
 });
+
+test("the remove confirm dialog has no serious or critical axe violations", async ({ page }) => {
+  const slug = await ownerWithOrg(page);
+  const name = `AxeDlg ${uniqueSuffix()}`;
+  await seedMember(slug, name, "SALES_REP");
+  await openMembers(page);
+  await page.getByRole("button", { name: `Remove ${name}` }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("button", { name: "Remove member" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual(
+    [],
+  );
+});
