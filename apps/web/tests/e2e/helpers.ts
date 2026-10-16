@@ -109,6 +109,47 @@ export async function apiCreateCompany(
   return (await res.json()) as ApiCompany;
 }
 
+export interface ApiContact {
+  id: string;
+  version: number;
+}
+
+async function apiRequest(
+  email: string,
+  orgSlug: string,
+  path: string,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  const [session, orgId] = await Promise.all([apiSession(email), adminFindOrganizationId(orgSlug)]);
+  const res = await fetch(`${API_URL}/api/v1/organizations/${orgId}/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`seeding ${path} failed: ${String(res.status)}`);
+  return res.json();
+}
+
+/** Creates a contact through the API as `email` (an existing member of `orgSlug`). */
+export async function apiCreateContact(
+  email: string,
+  orgSlug: string,
+  body: Record<string, unknown>,
+): Promise<ApiContact> {
+  return (await apiRequest(email, orgSlug, "contacts", body)) as ApiContact;
+}
+
+/** Archives a contact through the API (setup for the unarchive-clash test). */
+export async function apiArchiveContact(
+  email: string,
+  orgSlug: string,
+  contact: ApiContact,
+): Promise<void> {
+  await apiRequest(email, orgSlug, `contacts/${contact.id}/archive`, {
+    expectedVersion: contact.version,
+  });
+}
+
 export async function apiUserId(email: string): Promise<string> {
   return (await apiSession(email)).userId;
 }

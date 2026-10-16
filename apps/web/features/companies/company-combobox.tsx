@@ -83,6 +83,7 @@ export function CompanyCombobox({
       items={known}
       filteredItems={shown}
       filter={null}
+      modal
       value={value}
       itemToStringLabel={labelOf}
       isItemEqualToValue={(item, selected) => item.id === selected.id}
@@ -132,7 +133,11 @@ export function CompanyCombobox({
         </ComboboxStatus>
         <ComboboxList>
           {(item: CompanyOption) => (
-            <ComboboxItem key={item.id === NONE_ID ? "none" : item.id} value={item}>
+            <ComboboxItem
+              key={item.id === NONE_ID ? "none" : item.id}
+              value={item}
+              className="min-h-10 sm:min-h-8"
+            >
               <span className="min-w-0 [overflow-wrap:anywhere]">{labelOf(item)}</span>
             </ComboboxItem>
           )}
