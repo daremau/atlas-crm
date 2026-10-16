@@ -41,7 +41,7 @@ pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build
 
 Also run `pnpm format:check`. Add `pnpm test:integration` for changes touching migrations, RLS, RPC functions, repositories, guards, or the worker.
 
-`pnpm test:unit` exists (Vitest, introduced in CRM-005); `pnpm test:integration` does not yet (it arrives with CRM-015). The status of every command is in the AGENTS.md §5 table.
+`pnpm test:unit` (Vitest, CRM-005) and `pnpm test:integration` (CRM-010; run in CI since CRM-015, together with `pnpm db:test`) both exist. The status of every command is in the AGENTS.md §5 table.
 
 ## Pull request body
 

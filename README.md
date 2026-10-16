@@ -77,9 +77,11 @@ packages/
   contracts/            Placeholder for shared Zod schemas and types (@atlas/contracts)
   database-types/       Generated Supabase types (@atlas/database-types)
   eslint-config/        Shared ESLint config (@atlas/eslint-config)
+  testing/              Test-only helpers: real signed-in users, orgs, service-role setup (@atlas/testing)
   typescript-config/    Shared tsconfig bases (@atlas/typescript-config)
 docs/
   implementation-plan.md  The full specification
+  security/rls-audit.md   RLS audit: policies, grants, writers, security-definer list
 supabase/               Local Supabase config, migrations, seed
 docker-compose.yml      Local Redis
 scripts/                Repo tooling (write-local-env.mjs, gen-db-types.mjs)
@@ -141,7 +143,7 @@ Supabase realtime, edge runtime and analytics are disabled in `supabase/config.t
 
 `pnpm infra:start` (and `pnpm db:start`) also generates a local ES256 JWT signing key in `supabase/signing_keys.json` the first time it runs (via `scripts/ensure-signing-keys.mjs`). The file is gitignored, is never printed and must never be committed; Supabase then signs access tokens asymmetrically, like production, and the API verifies them against the JWKS endpoint. If you started the stack before this change, run `pnpm infra:stop && pnpm infra:start` once.
 
-`pnpm test:integration` runs the API integration tests against the local stack (`pnpm infra:start` and `pnpm env:local` first). They are not in CI yet (CRM-015). The full table with status is in [AGENTS.md §5](AGENTS.md).
+`pnpm test:integration` runs the API integration tests against the local stack (`pnpm infra:start` and `pnpm env:local` first). CI runs them, and `pnpm db:test`, in an `integration` job against a local Supabase started on the runner. The full table with status is in [AGENTS.md §5](AGENTS.md).
 
 ### Database workflow
 
@@ -153,6 +155,10 @@ With local infrastructure running (`pnpm infra:start`):
 4. Commit the migration and the regenerated types together. Never edit a committed migration or the generated file by hand.
 
 `pnpm db:lint` checks SQL functions. `pnpm seed` is an alias of `db:reset`, because the Supabase CLI has no seed-only command. The `private` schema (RLS helpers) is not exposed through the API.
+
+### How tenant isolation is tested
+
+Three layers, all in CI (the `integration` job): (1) pgTAP catalog tripwires (`supabase/tests/00_catalog.test.sql`) fail the build if any table in `public` lacks RLS, a `FOR ALL` policy or a bare `auth.uid()` appears, a function lacks a pinned `search_path`, `anon` gains any access, or a new `security definer` function is not in the justified allow-list; (2) the tenant-isolation suite (`apps/api/test/tenant-isolation/`) signs in real users through local Supabase Auth and talks to PostgREST directly, asserting exact outcomes (row counts, `42501`, domain codes) for Org B against Org A's data; (3) the API endpoint-by-role authorization matrix (`authz-matrix.int.test.ts`). The current state of every table is in [docs/security/rls-audit.md](docs/security/rls-audit.md). Test helpers live in `@atlas/testing` (test-only; its service-role helpers bypass RLS and are named `admin*`).
 
 ### Authentication (local)
 
@@ -268,6 +274,7 @@ The web app has no server-side secrets. `apps/web/lib/env.ts` reads each `NEXT_P
 - [AGENTS.md](AGENTS.md): operating manual, conventions, commands, definition of done.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute (workflow, commits, pull requests).
 - [PROGRESS.md](PROGRESS.md): current state, next issue, recorded decisions.
+- [docs/security/rls-audit.md](docs/security/rls-audit.md): RLS state of every table.
 - [docs/implementation-plan.md](docs/implementation-plan.md): the full specification.
 
 ## License
