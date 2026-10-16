@@ -133,6 +133,71 @@ const PROBES: Probe[] = [
         .delete(`${base(id)}/invitations/${randomUUID()}`)
         .set(bearer(user)),
   },
+  {
+    name: "GET /organizations/:orgId/companies",
+    capability: "companies.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/companies`)
+        .set(bearer(user)),
+  },
+  {
+    name: "POST /organizations/:orgId/companies",
+    capability: "companies.write",
+    allowed: EVERYONE,
+    allowedStatus: 201,
+    send: (id, user, seq) =>
+      api()
+        .post(`${base(id)}/companies`)
+        .set(bearer(user))
+        .send({ name: `Matrix Co ${String(seq)}` }),
+  },
+  {
+    // The company does not exist, so an allowed caller reaches the handler and gets a 404.
+    name: "GET /organizations/:orgId/companies/:companyId",
+    capability: "companies.read",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/companies/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    name: "PATCH /organizations/:orgId/companies/:companyId",
+    capability: "companies.write",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .patch(`${base(id)}/companies/${randomUUID()}`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1, name: "Renamed" }),
+  },
+  {
+    name: "POST /organizations/:orgId/companies/:companyId/archive",
+    capability: "companies.write",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/companies/${randomUUID()}/archive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/companies/:companyId/unarchive",
+    capability: "companies.write",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/companies/${randomUUID()}/unarchive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
 ];
 
 beforeAll(async () => {
