@@ -273,6 +273,15 @@ Fields (all optional except that one name is required): `firstName`, `lastName` 
 
 List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt`, default `name`; `name` sorts by full name), `dir`, `companyId`, `ownerId`, `archived` (`active` default | `archived` | `all`), `q` (case-insensitive substring of the full name or email, at most 100 characters; `%`, `_` and `\` are literal). Versioning, archive idempotency and cursors work exactly as for companies.
 
+### Pipelines (API)
+
+| Method and path                                          | Capability          | Description                                                                         |
+| -------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/pipelines`             | `organization.read` | Keyset-paginated (`limit` 1-100, `cursor`), ordered by name; each embeds its stages |
+| `GET /api/v1/organizations/:orgId/pipelines/:pipelineId` | `organization.read` | One pipeline; `404` if missing or in another organization                           |
+
+A pipeline is `{ id, name, isDefault, stages: [{ id, name, position, type }] }`, with stages ordered by `position` and `type` one of `OPEN`, `WON`, `LOST`. Every organization gets one default "Sales pipeline" from `create_organization` (D-002) with the stages Lead, Qualified, Proposal, Negotiation (open), Won and Lost. Pipelines are read-only for clients (D-050): there are no write endpoints yet. The database guarantees exactly one default pipeline per organization (D-051).
+
 ### OpenAPI
 
 `GET /api/v1/docs` serves an OpenAPI 3.1 document (JSON) generated from the `@atlas/contracts` Zod schemas (D-045), with bearer auth, Problem Details for every error status and an `x-required-capability` per operation. It needs no token and answers `404` when `NODE_ENV=production`. The routes are listed in `apps/api/src/openapi/registry.ts`; a test fails if that list and the real routes ever differ.
