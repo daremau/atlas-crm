@@ -8,6 +8,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { ProblemDetailsFilter } from "./common/errors/problem-details.filter.js";
 import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { CompaniesModule } from "./companies/companies.module.js";
+import { ContactsModule } from "./contacts/contacts.module.js";
 import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
@@ -39,6 +40,7 @@ export class AppModule {
         SupabaseModule,
         AuthModule,
         CompaniesModule,
+        ContactsModule,
         HealthModule,
         InvitationsModule,
         MeModule,

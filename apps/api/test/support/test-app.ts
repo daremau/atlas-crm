@@ -10,6 +10,7 @@ import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
 import { JWKS } from "../../src/auth/auth.tokens.js";
 import { CompaniesRepository } from "../../src/companies/companies.repository.js";
+import { ContactsRepository } from "../../src/contacts/contacts.repository.js";
 import { ProfilesRepository } from "../../src/me/profiles.repository.js";
 import { InvitationsRepository } from "../../src/invitations/invitations.repository.js";
 import { MembersRepository } from "../../src/members/members.repository.js";
@@ -113,6 +114,13 @@ export interface TestApp {
     create: Mock<CompaniesRepository["create"]>;
     update: Mock<CompaniesRepository["update"]>;
   };
+  /** Stubbed contacts repository (default: empty results). */
+  contacts: {
+    list: Mock<ContactsRepository["list"]>;
+    findById: Mock<ContactsRepository["findById"]>;
+    create: Mock<ContactsRepository["create"]>;
+    update: Mock<ContactsRepository["update"]>;
+  };
   /** Stubbed invitations repository (default: empty results). */
   invitations: {
     create: Mock<InvitationsRepository["create"]>;
@@ -162,6 +170,16 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("accept not stubbed")),
     ),
   };
+  const contacts = {
+    list: vi.fn<ContactsRepository["list"]>(() => Promise.resolve([])),
+    findById: vi.fn<ContactsRepository["findById"]>(() => Promise.resolve(null)),
+    create: vi.fn<ContactsRepository["create"]>(() =>
+      Promise.reject(new Error("create not stubbed")),
+    ),
+    update: vi.fn<ContactsRepository["update"]>(() =>
+      Promise.reject(new Error("update not stubbed")),
+    ),
+  };
   const companies = {
     list: vi.fn<CompaniesRepository["list"]>(() => Promise.resolve([])),
     findById: vi.fn<CompaniesRepository["findById"]>(() => Promise.resolve(null)),
@@ -191,6 +209,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(invitations)
     .overrideProvider(CompaniesRepository)
     .useValue(companies)
+    .overrideProvider(ContactsRepository)
+    .useValue(contacts)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -204,6 +224,7 @@ export async function createTestApp(): Promise<TestApp> {
     membership,
     members,
     companies,
+    contacts,
     invitations,
     setJwks: (getKey) => {
       current = getKey;
