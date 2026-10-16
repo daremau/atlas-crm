@@ -68,6 +68,85 @@ export type Database = {
           },
         ];
       };
+      contacts: {
+        Row: {
+          archived_at: string | null;
+          company_id: string | null;
+          created_at: string;
+          email: string | null;
+          first_name: string | null;
+          full_name: string | null;
+          id: string;
+          job_title: string | null;
+          last_name: string | null;
+          normalized_email: string | null;
+          notes: string | null;
+          organization_id: string;
+          owner_id: string | null;
+          phone: string | null;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          archived_at?: string | null;
+          company_id?: string | null;
+          created_at?: string;
+          email?: string | null;
+          first_name?: string | null;
+          full_name?: never;
+          id?: string;
+          job_title?: string | null;
+          last_name?: string | null;
+          normalized_email?: never;
+          notes?: string | null;
+          organization_id: string;
+          owner_id?: string | null;
+          phone?: string | null;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          archived_at?: string | null;
+          company_id?: string | null;
+          created_at?: string;
+          email?: string | null;
+          first_name?: string | null;
+          full_name?: never;
+          id?: string;
+          job_title?: string | null;
+          last_name?: string | null;
+          normalized_email?: never;
+          notes?: string | null;
+          organization_id?: string;
+          owner_id?: string | null;
+          phone?: string | null;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contacts_company_fkey";
+            columns: ["organization_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "contacts_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contacts_owner_fkey";
+            columns: ["organization_id", "owner_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "user_id"];
+          },
+        ];
+      };
       organization_invitations: {
         Row: {
           accepted_at: string | null;
@@ -329,6 +408,40 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      list_contacts: {
+        Args: {
+          p_after_id?: string;
+          p_after_value?: string;
+          p_archived?: string;
+          p_company_id?: string;
+          p_dir?: string;
+          p_limit: number;
+          p_org_id: string;
+          p_owner_id?: string;
+          p_q?: string;
+          p_sort?: string;
+        };
+        Returns: {
+          archived_at: string;
+          company_archived_at: string;
+          company_id: string;
+          company_name: string;
+          created_at: string;
+          email: string;
+          first_name: string;
+          full_name: string;
+          id: string;
+          job_title: string;
+          last_name: string;
+          normalized_email: string;
+          notes: string;
+          organization_id: string;
+          owner_id: string;
+          phone: string;
+          updated_at: string;
+          version: number;
+        }[];
       };
       list_invitations: {
         Args: {
