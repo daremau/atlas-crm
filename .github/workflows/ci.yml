@@ -35,3 +35,41 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:unit
       - run: pnpm build
+
+  integration:
+    # Local Supabase in Docker (Postgres, Auth, PostgREST, Kong): pgTAP catalog tests, then the
+    # integration and tenant-isolation suites. Keys are generated per run and are not secrets, but
+    # nothing here prints them: `supabase start` output goes to a file that is only shown (with
+    # key-looking lines removed) when the step fails.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate local JWT signing key
+        run: node scripts/ensure-signing-keys.mjs
+      - name: Start local Supabase
+        run: |
+          if ! pnpm exec supabase start \
+              -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor,postgres-meta,storage-api \
+              > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            grep -viE 'key|secret|jwt|token|eyJ' "$RUNNER_TEMP/supabase-start.log" || true
+            exit 1
+          fi
+          echo "Supabase started."
+      - name: Database tests (pgTAP)
+        run: pnpm db:test
+      - name: Write per-app env files
+        run: pnpm env:local --force
+      - name: Integration and tenant-isolation tests
+        run: pnpm test:integration
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup > /dev/null 2>&1 || true

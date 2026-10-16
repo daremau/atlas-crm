@@ -4,6 +4,8 @@ import type { Test as SuperTest } from "supertest";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { adminAddMember, cleanupTestUsers, createTestUser } from "@atlas/testing";
+import type { TestUser } from "@atlas/testing";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import {
   ROLES,
@@ -16,10 +18,7 @@ import {
 import type { Capability, Role } from "@atlas/contracts";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
-import { addMember } from "./support/members.js";
 import { httpServer } from "./support/test-app.js";
-import { signUpUser } from "./support/users.js";
-import type { TestUser } from "./support/users.js";
 
 // Endpoint x role matrix against real Supabase. Every org-scoped endpoint is probed by all four
 // roles plus an outsider. Allowed callers must reach the handler (2xx, or the expected domain
@@ -144,11 +143,11 @@ beforeAll(async () => {
   configureApp(app);
   await app.init();
   const [owner, admin, manager, rep, outsider] = await Promise.all([
-    signUpUser(config, "Matrix Owner"),
-    signUpUser(config, "Matrix Admin"),
-    signUpUser(config, "Matrix Manager"),
-    signUpUser(config, "Matrix Rep"),
-    signUpUser(config, "Matrix Outsider"),
+    createTestUser({ displayName: "Matrix Owner" }),
+    createTestUser({ displayName: "Matrix Admin" }),
+    createTestUser({ displayName: "Matrix Manager" }),
+    createTestUser({ displayName: "Matrix Rep" }),
+    createTestUser({ displayName: "Matrix Outsider" }),
   ]);
   Object.assign(users, {
     OWNER: owner,
@@ -163,13 +162,14 @@ beforeAll(async () => {
     .send({ name: "Matrix Org", slug: `mx-${randomUUID().slice(0, 12)}` });
   expect(created.status).toBe(201);
   orgId = organizationSchema.parse(created.body).id;
-  await addMember(orgId, admin.id, "ADMIN");
-  await addMember(orgId, manager.id, "MANAGER");
-  await addMember(orgId, rep.id, "SALES_REP");
+  await adminAddMember(orgId, admin.id, "ADMIN");
+  await adminAddMember(orgId, manager.id, "MANAGER");
+  await adminAddMember(orgId, rep.id, "SALES_REP");
 });
 
 afterAll(async () => {
   await app.close();
+  await cleanupTestUsers();
 });
 
 describe("expectation table agrees with the capability map", () => {

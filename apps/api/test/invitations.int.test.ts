@@ -3,6 +3,13 @@ import request from "supertest";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  adminAddMember,
+  adminExpireInvitation,
+  cleanupTestUsers,
+  createTestUser,
+} from "@atlas/testing";
+import type { TestUser } from "@atlas/testing";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import {
   acceptInvitationResponseSchema,
@@ -18,10 +25,7 @@ import type { Role } from "@atlas/contracts";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { hashInvitationToken } from "../src/invitations/token.js";
-import { addMember, expireInvitation } from "./support/members.js";
 import { httpServer, LogCapture } from "./support/test-app.js";
-import { signUpUser } from "./support/users.js";
-import type { TestUser } from "./support/users.js";
 
 // Runs against local Supabase (real Auth, JWKS, RLS and RPCs). Tokens live in memory only.
 loadEnvFileIfPresent();
@@ -73,23 +77,24 @@ beforeAll(async () => {
   configureApp(app);
   await app.init();
   [owner, admin, manager, outsider] = await Promise.all([
-    signUpUser(config, "Zed Owner"),
-    signUpUser(config, "Ann Admin"),
-    signUpUser(config, "Max Manager"),
-    signUpUser(config, "Olly Outsider"),
+    createTestUser({ displayName: "Zed Owner" }),
+    createTestUser({ displayName: "Ann Admin" }),
+    createTestUser({ displayName: "Max Manager" }),
+    createTestUser({ displayName: "Olly Outsider" }),
   ]);
   orgId = await createOrg(owner);
-  await addMember(orgId, admin.id, "ADMIN");
-  await addMember(orgId, manager.id, "MANAGER");
+  await adminAddMember(orgId, admin.id, "ADMIN");
+  await adminAddMember(orgId, manager.id, "MANAGER");
 });
 
 afterAll(async () => {
   await app.close();
+  await cleanupTestUsers();
 });
 
 describe("invitations API (real Supabase)", () => {
   it("runs the full flow: invite, preview, accept, list orgs, appear in members", async () => {
-    const invitee = await signUpUser(config, "Fay Invitee");
+    const invitee = await createTestUser({ displayName: "Fay Invitee" });
     const { token, invitation } = await invite(owner, invitee.email, "MANAGER");
     expect(invitation).toMatchObject({ email: invitee.email, role: "MANAGER", status: "pending" });
     expect(invitation.invitedBy?.displayName).toBe("Zed Owner");
@@ -131,8 +136,8 @@ describe("invitations API (real Supabase)", () => {
   });
 
   it("refuses to reuse a token (409), accept from the wrong account (403) and so on", async () => {
-    const invitee = await signUpUser(config, "Gus Invitee");
-    const wrong = await signUpUser(config, "Wrong Account");
+    const invitee = await createTestUser({ displayName: "Gus Invitee" });
+    const wrong = await createTestUser({ displayName: "Wrong Account" });
     const { token } = await invite(admin, invitee.email, "SALES_REP");
 
     const mismatch = await accept(wrong, token);
@@ -147,9 +152,9 @@ describe("invitations API (real Supabase)", () => {
   });
 
   it("answers 410 for an expired invitation and allows inviting that address again", async () => {
-    const invitee = await signUpUser(config, "Eve Expired");
+    const invitee = await createTestUser({ displayName: "Eve Expired" });
     const { token } = await invite(owner, invitee.email, "SALES_REP");
-    await expireInvitation(orgId, invitee.email);
+    await adminExpireInvitation(invitee.email, orgId);
 
     const previewRes = await preview(invitee, token);
     expect(invitationPreviewSchema.parse(previewRes.body).status).toBe("expired");
@@ -167,7 +172,7 @@ describe("invitations API (real Supabase)", () => {
   });
 
   it("answers 404 for a revoked invitation and for an unknown token", async () => {
-    const invitee = await signUpUser(config, "Rex Revoked");
+    const invitee = await createTestUser({ displayName: "Rex Revoked" });
     const { token, invitation } = await invite(owner, invitee.email, "SALES_REP");
     const revoke = await api().delete(`${invitationsUrl()}/${invitation.id}`).set(bearer(admin));
     expect(revoke.status).toBe(204);
@@ -186,7 +191,7 @@ describe("invitations API (real Supabase)", () => {
   });
 
   it("rejects duplicates, existing members and the limit's neighbours with domain codes", async () => {
-    const invitee = await signUpUser(config, "Dup Invitee");
+    const invitee = await createTestUser({ displayName: "Dup Invitee" });
     await invite(owner, invitee.email, "SALES_REP");
     const dup = await api()
       .post(invitationsUrl())
@@ -204,7 +209,7 @@ describe("invitations API (real Supabase)", () => {
   });
 
   it("enforces the role rules: ADMIN cannot invite or revoke an OWNER invitation", async () => {
-    const invitee = await signUpUser(config, "Olive Owner-to-be");
+    const invitee = await createTestUser({ displayName: "Olive Owner-to-be" });
     const forbidden = await api()
       .post(invitationsUrl())
       .set(bearer(admin))
@@ -243,7 +248,7 @@ describe("invitations API (real Supabase)", () => {
 
   it("lets only one of two simultaneous accepts of the same token succeed", async () => {
     for (let round = 0; round < 3; round += 1) {
-      const invitee = await signUpUser(config, `Race Invitee ${String(round)}`);
+      const invitee = await createTestUser({ displayName: `Race Invitee ${String(round)}` });
       const { token } = await invite(owner, invitee.email, "SALES_REP");
       const results = await Promise.all([accept(invitee, token), accept(invitee, token)]);
       const statuses = results.map((r) => r.status).sort();

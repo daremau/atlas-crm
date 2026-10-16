@@ -3,13 +3,13 @@ import request from "supertest";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cleanupTestUsers, createTestUser } from "@atlas/testing";
+import type { TestUser } from "@atlas/testing";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import { organizationPageSchema, organizationSchema, problemDetailsSchema } from "@atlas/contracts";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { httpServer } from "./support/test-app.js";
-import { signUpUser } from "./support/users.js";
-import type { TestUser } from "./support/users.js";
 
 // Runs against local Supabase (real Auth, real JWKS, real RLS and the real RPC).
 loadEnvFileIfPresent();
@@ -35,12 +35,13 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
   await app.init();
-  alice = await signUpUser(config, "Alice Orgs");
-  bob = await signUpUser(config, "Bob Orgs");
+  alice = await createTestUser({ displayName: "Alice Orgs" });
+  bob = await createTestUser({ displayName: "Bob Orgs" });
 });
 
 afterAll(async () => {
   await app.close();
+  await cleanupTestUsers();
 });
 
 describe("organizations API (real Supabase)", () => {
@@ -98,7 +99,7 @@ describe("organizations API (real Supabase)", () => {
   });
 
   it("paginates with a keyset cursor", async () => {
-    const carol = await signUpUser(config, "Carol Paging");
+    const carol = await createTestUser({ displayName: "Carol Paging" });
     const created: string[] = [];
     // Names with punctuation exercise the cursor filter quoting.
     for (const name of ['Pg "A", (one)', "Pg B", "Pg B"]) {

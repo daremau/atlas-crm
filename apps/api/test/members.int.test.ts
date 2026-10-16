@@ -3,6 +3,13 @@ import request from "supertest";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  adminAddMember,
+  adminCountMembersWithRole,
+  cleanupTestUsers,
+  createTestUser,
+} from "@atlas/testing";
+import type { TestUser } from "@atlas/testing";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import {
   memberPageSchema,
@@ -13,10 +20,7 @@ import {
 import type { Role } from "@atlas/contracts";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
-import { addMember, countMembersWithRole } from "./support/members.js";
 import { httpServer } from "./support/test-app.js";
-import { signUpUser } from "./support/users.js";
-import type { TestUser } from "./support/users.js";
 
 // Runs against local Supabase (real Auth, JWKS, RLS and RPCs). Memberships are seeded with a
 // test-only service-role client (D-033) because invitations do not exist yet.
@@ -59,20 +63,21 @@ beforeAll(async () => {
   configureApp(app);
   await app.init();
   [owner, admin, manager, rep, outsider] = await Promise.all([
-    signUpUser(config, "Zed Owner"),
-    signUpUser(config, "Ann Admin"),
-    signUpUser(config, "Max Manager"),
-    signUpUser(config, "Rae Rep"),
-    signUpUser(config, "Olly Outsider"),
+    createTestUser({ displayName: "Zed Owner" }),
+    createTestUser({ displayName: "Ann Admin" }),
+    createTestUser({ displayName: "Max Manager" }),
+    createTestUser({ displayName: "Rae Rep" }),
+    createTestUser({ displayName: "Olly Outsider" }),
   ]);
   orgId = await createOrg(owner);
-  await addMember(orgId, admin.id, "ADMIN");
-  await addMember(orgId, manager.id, "MANAGER");
-  await addMember(orgId, rep.id, "SALES_REP");
+  await adminAddMember(orgId, admin.id, "ADMIN");
+  await adminAddMember(orgId, manager.id, "MANAGER");
+  await adminAddMember(orgId, rep.id, "SALES_REP");
 });
 
 afterAll(async () => {
   await app.close();
+  await cleanupTestUsers();
 });
 
 describe("members API (real Supabase)", () => {
@@ -171,20 +176,20 @@ describe("members API (real Supabase)", () => {
     const remove = await api().delete(`${membersUrl()}/${owner.id}`).set(bearer(owner));
     expect(remove.status).toBe(409);
     expect(problemDetailsSchema.parse(remove.body).code).toBe("LAST_OWNER");
-    expect(await countMembersWithRole(orgId, "OWNER")).toBe(1);
+    expect(await adminCountMembersWithRole(orgId, "OWNER")).toBe(1);
   });
 
   it("allows an owner to demote themselves once another owner exists", async () => {
     const id = await createOrg(owner);
-    await addMember(id, admin.id, "ADMIN");
+    await adminAddMember(id, admin.id, "ADMIN");
     expect((await patch(owner, admin, "OWNER", id)).status).toBe(200);
     expect((await patch(owner, owner, "ADMIN", id)).status).toBe(200);
-    expect(await countMembersWithRole(id, "OWNER")).toBe(1);
+    expect(await adminCountMembersWithRole(id, "OWNER")).toBe(1);
   });
 
   it("removes a member: 204, and they lose access to the organization", async () => {
     const id = await createOrg(owner);
-    await addMember(id, rep.id, "SALES_REP");
+    await adminAddMember(id, rep.id, "SALES_REP");
     expect((await api().get(`/api/v1/organizations/${id}`).set(bearer(rep))).status).toBe(200);
 
     const del = await api()
@@ -205,7 +210,7 @@ describe("members API (real Supabase)", () => {
   it("serializes concurrent owner demotions: never zero owners (5 rounds)", async () => {
     for (let round = 0; round < 5; round++) {
       const id = await createOrg(owner);
-      await addMember(id, admin.id, "OWNER");
+      await adminAddMember(id, admin.id, "OWNER");
       // Each owner demotes the other at the same time.
       const [a, b] = await Promise.all([
         patch(owner, admin, "ADMIN", id),
@@ -218,14 +223,14 @@ describe("members API (real Supabase)", () => {
       const loser = a.status === 200 ? b : a;
       expect([403, 409]).toContain(loser.status);
       expect(["FORBIDDEN", "LAST_OWNER"]).toContain(problemDetailsSchema.parse(loser.body).code);
-      expect(await countMembersWithRole(id, "OWNER")).toBe(1);
+      expect(await adminCountMembersWithRole(id, "OWNER")).toBe(1);
     }
   });
 
   it("serializes concurrent self-demotions: exactly one 200 and one 409 LAST_OWNER (5 rounds)", async () => {
     for (let round = 0; round < 5; round++) {
       const id = await createOrg(owner);
-      await addMember(id, admin.id, "OWNER");
+      await adminAddMember(id, admin.id, "OWNER");
       const [a, b] = await Promise.all([
         patch(owner, owner, "ADMIN", id),
         patch(admin, admin, "ADMIN", id),
@@ -233,7 +238,7 @@ describe("members API (real Supabase)", () => {
       expect([a.status, b.status].sort()).toEqual([200, 409]);
       const loser = a.status === 409 ? a : b;
       expect(problemDetailsSchema.parse(loser.body).code).toBe("LAST_OWNER");
-      expect(await countMembersWithRole(id, "OWNER")).toBe(1);
+      expect(await adminCountMembersWithRole(id, "OWNER")).toBe(1);
     }
   });
 });
