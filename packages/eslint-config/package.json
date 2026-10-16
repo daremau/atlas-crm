@@ -10,7 +10,8 @@
     "index.js"
   ],
   "devDependencies": {
-    "eslint": "^10.11.0"
+    "eslint": "^10.11.0",
+    "vitest": "~5.0.3"
   },
   "dependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
@@ -21,5 +22,8 @@
   "peerDependencies": {
     "eslint": "^10.11.0",
     "typescript": ">=5.0.0 <6.1.0"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests=false"
   }
 }

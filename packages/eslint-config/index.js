@@ -3,6 +3,21 @@ import comments from "@eslint-community/eslint-plugin-eslint-comments";
 import prettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";
 
+const ROLE_LITERAL = "/^(OWNER|ADMIN|MANAGER|SALES_REP)$/";
+const ROLE_MESSAGE = "Compare capabilities, not roles (AGENTS.md §9). Use @atlas/contracts authz.";
+
+/** Role-name comparisons are banned outside the capability map (AGENTS.md §9). */
+export const noRoleComparisons = [
+  {
+    selector: `BinaryExpression[operator=/^(===|!==|==|!=)$/]:has(> Literal[value=${ROLE_LITERAL}])`,
+    message: ROLE_MESSAGE,
+  },
+  {
+    selector: `SwitchCase > Literal.test[value=${ROLE_LITERAL}]`,
+    message: ROLE_MESSAGE,
+  },
+];
+
 /**
  * Shared flat config for every TypeScript package in the workspace.
  * Consumers re-export it: `export { base as default } from "@atlas/eslint-config";`
@@ -41,6 +56,11 @@ export const base = tseslint.config(
       eqeqeq: "error",
       "@eslint-community/eslint-comments/require-description": "error",
     },
+  },
+  {
+    files: ["**/*.{ts,tsx,js,mjs,cjs}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/test/**", "**/tests/**"],
+    rules: { "no-restricted-syntax": ["error", ...noRoleComparisons] },
   },
   {
     // Plain JS config files are not part of any tsconfig project.

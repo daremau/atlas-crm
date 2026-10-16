@@ -7,8 +7,8 @@ export { ERROR_CODES, ERROR_CODE_VALUES, problemType } from "./errors.js";
 export type { ErrorCode } from "./errors.js";
 export { problemDetailsSchema } from "./problem-details.js";
 export type { ProblemDetails } from "./problem-details.js";
-export { meResponseSchema } from "./me.js";
-export type { MeResponse } from "./me.js";
+export { meResponseSchema, organizationMembershipSchema } from "./me.js";
+export type { MeResponse, OrganizationMembership } from "./me.js";
 export {
   createOrganizationRequestSchema,
   organizationNameSchema,
@@ -19,7 +19,17 @@ export {
 export type { CreateOrganizationRequest, Organization } from "./organization.js";
 export { MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE, pageQuerySchema, pageSchema } from "./pagination.js";
 export type { Page, PageQuery } from "./pagination.js";
-export { CAPABILITIES, ROLE_CAPABILITIES, hasCapability } from "./authz.js";
+export {
+  CAPABILITIES,
+  ROLE_CAPABILITIES,
+  assignableRoles,
+  can,
+  canManageMember,
+  canWriteOwned,
+  capabilitiesFor,
+  hasCapability,
+  rolesWith,
+} from "./authz.js";
 export type { Capability } from "./authz.js";
 export { memberPageSchema, memberSchema, updateMemberRoleRequestSchema } from "./member.js";
 export type { Member, UpdateMemberRoleRequest } from "./member.js";
