@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { can } from "@atlas/contracts";
 import { ListPagination } from "@/components/list-parts";
 import { buttonVariants } from "@/components/ui/button";
-import { listCompanies, listOrgMembers, getSignedInUserId } from "@/features/companies/api";
+import { listCompanies } from "@/features/companies/api";
 import { CompaniesFilters } from "@/features/companies/companies-filters";
 import { CompaniesTable } from "@/features/companies/companies-table";
-import { ownerName } from "@/features/companies/company-row";
+import { ownerName } from "@/features/shared/owner-name";
+import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import {
   clearFilters,
   hasActiveFilters,

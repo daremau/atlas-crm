@@ -25,4 +25,12 @@ describe("isNavActive", () => {
     expect(isNavActive("/app/settings", item("Settings"))).toBe(true);
     expect(isNavActive("/app/companies", item("Settings"))).toBe(false);
   });
+
+  it("marks Contacts active for its pages only", () => {
+    expect(isNavActive("/app/contacts", item("Contacts"))).toBe(true);
+    expect(isNavActive("/app/contacts/new", item("Contacts"))).toBe(true);
+    expect(isNavActive("/app/contacts-archive", item("Contacts"))).toBe(false);
+    expect(isNavActive("/app/companies", item("Contacts"))).toBe(false);
+    expect(isNavActive("/app/contacts", item("Companies"))).toBe(false);
+  });
 });

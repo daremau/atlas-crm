@@ -1,0 +1,251 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { useForm } from "react-hook-form";
+import type { Contact, Member } from "@atlas/contracts";
+import { ConflictNotice } from "@/components/conflict-notice";
+import { FormError, TextAreaField, TextField } from "@/components/form-parts";
+import { OwnerSelect } from "@/components/owner-select";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { CompanyCombobox } from "@/features/companies/company-combobox";
+import type { CompanyOption } from "@/features/companies/search";
+import { createContact, loadLatestContact, updateContact } from "./actions";
+import type { ContactResult } from "./actions";
+import { changedFields, contactFormSchema, contactToFormValues, isFormField } from "./schema";
+import type { ContactFormInput, ContactFormOutput } from "./schema";
+
+interface CreateProps {
+  mode: "create";
+  contact?: undefined;
+  onDone?: undefined;
+  /** A company to preselect, e.g. from the "Add contact" link on a company page. */
+  initialCompany: CompanyOption | null;
+}
+interface EditProps {
+  mode: "edit";
+  contact: Contact;
+  /** Called after a successful save, with the saved contact. */
+  onDone: (contact: Contact) => void;
+  initialCompany?: undefined;
+}
+
+type ContactFormProps = (CreateProps | EditProps) & {
+  orgId: string;
+  members: Member[];
+  currentUserId: string;
+  onCancel?: () => void;
+  cancelHref?: string;
+  /** Called with a short status sentence for the polite live region. */
+  announce?: (message: string) => void;
+};
+
+function optionOf(contact: Contact | undefined): CompanyOption | null {
+  return contact?.company ?? null;
+}
+
+/**
+ * Create / edit form. Edits send only the changed fields plus `expectedVersion`. On a version
+ * conflict the user's input stays on screen and nothing is overwritten (D-044); "Load latest
+ * version" is an explicit reset.
+ */
+export function ContactForm(props: ContactFormProps) {
+  const { orgId, members, currentUserId, onCancel, cancelHref, announce } = props;
+  const [pending, startTransition] = useTransition();
+  const [formError, setFormError] = useState<string>();
+  const [conflict, setConflict] = useState(false);
+  // The version the user is editing: the loaded record, or the one fetched by "Load latest".
+  const [base, setBase] = useState<Contact | undefined>(props.contact);
+  // What the company picker shows; the form value is just its id.
+  const [company, setCompany] = useState<CompanyOption | null>(
+    props.mode === "create" ? props.initialCompany : optionOf(props.contact),
+  );
+
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<ContactFormInput, unknown, ContactFormOutput>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: contactToFormValues(props.contact, {
+      ownerId: currentUserId,
+      companyId: props.initialCompany?.id ?? "",
+    }),
+  });
+
+  function apply(result: ContactResult) {
+    if (result.ok) return;
+    setConflict(result.conflict === true);
+    setFormError(result.formError);
+    let focused = false;
+    for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
+      if (!isFormField(name)) continue;
+      setError(name, { message }, { shouldFocus: !focused && name !== "companyId" });
+      // The company picker is not a registered input, so move focus to it by hand.
+      if (!focused && name === "companyId") document.getElementById("contact-company")?.focus();
+      focused = true;
+    }
+  }
+
+  const onSubmit = handleSubmit((values) => {
+    setFormError(undefined);
+    setConflict(false);
+    if (base === undefined) {
+      startTransition(async () => {
+        // On success the action redirects to the new contact and never returns.
+        apply(await createContact(orgId, values));
+      });
+      return;
+    }
+    const changes = changedFields(base, values);
+    if (Object.keys(changes).length === 0) {
+      setFormError("You haven't changed anything yet.");
+      return;
+    }
+    const current = base;
+    startTransition(async () => {
+      const result = await updateContact(orgId, current.id, {
+        expectedVersion: current.version,
+        ...changes,
+      });
+      if (result.ok && result.contact !== undefined) {
+        props.onDone?.(result.contact);
+        return;
+      }
+      apply(result);
+    });
+  });
+
+  function loadLatest() {
+    if (base === undefined) return;
+    const current = base;
+    startTransition(async () => {
+      const result = await loadLatestContact(orgId, current.id);
+      if (result.ok && result.contact !== undefined) {
+        setBase(result.contact);
+        setCompany(optionOf(result.contact));
+        reset(contactToFormValues(result.contact));
+        setConflict(false);
+        setFormError(undefined);
+        announce?.("Loaded the latest version. Your edits were replaced.");
+      } else {
+        apply(result);
+      }
+    });
+  }
+
+  const submitLabel = props.mode === "create" ? "Create contact" : "Save changes";
+  const companyError = errors.companyId;
+
+  return (
+    <form onSubmit={(event) => void onSubmit(event)} noValidate className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <TextField
+          id="contact-first-name"
+          label="First name"
+          autoComplete="given-name"
+          error={errors.firstName}
+          className="h-10"
+          {...register("firstName")}
+        />
+        <TextField
+          id="contact-last-name"
+          label="Last name"
+          autoComplete="family-name"
+          error={errors.lastName}
+          className="h-10"
+          {...register("lastName")}
+        />
+        <TextField
+          id="contact-email"
+          label="Email"
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          error={errors.email}
+          className="h-10"
+          {...register("email")}
+        />
+        <TextField
+          id="contact-phone"
+          label="Phone"
+          type="tel"
+          autoComplete="off"
+          error={errors.phone}
+          className="h-10"
+          {...register("phone")}
+        />
+        <TextField
+          id="contact-job-title"
+          label="Job title"
+          autoComplete="off"
+          error={errors.jobTitle}
+          className="h-10"
+          {...register("jobTitle")}
+        />
+        <Field data-invalid={companyError ? true : undefined} className="min-w-0">
+          <FieldLabel htmlFor="contact-company">Company</FieldLabel>
+          <CompanyCombobox
+            id="contact-company"
+            orgId={orgId}
+            value={company}
+            noneLabel="No company"
+            invalid={companyError !== undefined}
+            describedBy={companyError ? "contact-company-error" : undefined}
+            onChange={(next) => {
+              setCompany(next);
+              setValue("companyId", next?.id ?? "", { shouldDirty: true });
+            }}
+          />
+          {companyError ? (
+            <FieldError id="contact-company-error">{companyError.message}</FieldError>
+          ) : null}
+        </Field>
+      </div>
+      <OwnerSelect
+        id="contact-owner"
+        members={members}
+        currentUserId={currentUserId}
+        currentOwnerId={props.contact?.ownerId ?? null}
+        error={errors.ownerId}
+        {...register("ownerId")}
+      />
+      <TextAreaField
+        id="contact-notes"
+        label="Notes"
+        rows={4}
+        error={errors.notes}
+        {...register("notes")}
+      />
+
+      <FormError message={formError} />
+      {conflict ? <ConflictNotice pending={pending} onLoadLatest={loadLatest} /> : null}
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {onCancel !== undefined ? (
+          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+        {cancelHref !== undefined ? (
+          <Link
+            href={cancelHref}
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-border px-2.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Cancel
+          </Link>
+        ) : null}
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? "Saving…" : submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}

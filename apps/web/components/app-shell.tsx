@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Building2, Menu, Settings, X } from "lucide-react";
+import { Building2, Menu, Settings, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { cn } from "cn";
 import { NAV_ITEMS, isNavActive } from "@/features/shell/nav";
 
-const ICONS: Record<string, typeof Building2> = { Companies: Building2, Settings };
+const ICONS: Record<string, typeof Building2> = { Companies: Building2, Contacts: Users, Settings };
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
