@@ -272,6 +272,13 @@ None open.
   - **N-3 (nit):** at 768px the contacts Email column wraps addresses mid-word, making rows three lines tall. Handle it together with Q17-1 in CRM-084.
   - Touch targets at 390px on the contacts screens (the combobox toggle is 24px, card links 18–24px) are the same as known issue F-1, for CRM-084.
 
+- QA follow-ups from CRM-023 (tester, PR #139; PASS):
+  - **F1 (minor):** after a conflict revert on the board, keyboard focus falls to `<body>` (a successful menu move returns it to the Move button). Fixed in CRM-025.
+  - **F2 (minor):** board error banners have no dismiss control and push the columns down. Fixed in CRM-025.
+  - **F3 (nit):** at 390px the List/Board switch and "Create deal" are 36px tall and card title links 21px. Same as CRM-009 F-1; fix in CRM-084.
+  - Supervisor nit: "Create deal" on the board does not preselect the pipeline being viewed. Fix in CRM-031 (filtering).
+  - Not tested: real touch drag (200ms hold) and screen-reader speech.
+
 - E2E tests that sign users up through the UI do not clean them up (only users created through `@atlas/testing` are removed). Local-only noise until CRM-073.
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 

@@ -18,6 +18,7 @@ You are the **coder** for Atlas CRM (repo `/home/darem/dev/upwork/atlas-crm`, Gi
 - Look things up instead of guessing: `pnpm view <pkg> version`, `--help` output, and the bundled Next.js docs at `apps/web/node_modules/next/dist/docs/` (Next 16 differs from your training data; for example `middleware.ts` is now `proxy.ts`).
 - Add dependencies with `pnpm add` (`--filter <pkg>`, or `-w` for the root) so the lockfile is real. Dependency build-script permissions belong in `pnpm-workspace.yaml` (`onlyBuiltDependencies` / `ignoredBuiltDependencies`).
 - After any schema change, run `pnpm db:types` and commit the generated types.
+- UI states: don't signal "pending" or "dragging" with reduced opacity; axe flags the faded text for colour contrast. Use text ("Moving…"), an outline or an icon instead. Inside an `overflow-x-auto` container make the container `relative`: `sr-only` text is absolutely positioned and otherwise escapes it, causing page-level horizontal scroll (CRM-023).
 - In SQL functions, compare client-supplied values null-safely: `v_row.version is distinct from p_expected_version`, not `<>`. `null <> 1` is null, so the check silently passes. Add a pgTAP case with a `null` argument (CRM-024 review).
 
 ## Machine rules (non-negotiable)
