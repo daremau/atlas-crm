@@ -274,7 +274,10 @@ Rules:
 - The `PROGRESS.md` update goes in the same commit that completes the issue.
 - Never commit `.env*` files (except `.env.example`), keys, tokens, or generated secrets. Check `git diff --staged` before committing.
 - All work happens on short-lived branches named like `crm-024-stage-move` and lands on `main` through a PR that `Closes #N`. The supervisor squash-merges. Never push directly to `main`, except supervisor-only edits to docs and process files.
-- **No AI attribution.** Commits and PR descriptions never include a `Co-Authored-By:` trailer for an AI model or a "Generated with Claude Code" line. Commits are authored by the repository owner only.
+- **Disclose AI authorship** (owner rule, 2026-10-21; it replaces the earlier no-attribution rule and applies from then on; earlier commits and comments are left as they are). Agents act through the owner's GitHub account, so their work must say who wrote it:
+  - Commits written by an agent end with a `Co-Authored-By:` trailer naming the model, for example `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. When squash-merging, keep these trailers in the squash commit message.
+  - PR descriptions written by an agent end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+  - Every issue or PR comment an agent posts starts with an italic line naming the role, for example `_Written by the supervisor agent (Claude), posted via the owner's account._` (supervisor, atlas-coder, atlas-tester).
 
 ---
 

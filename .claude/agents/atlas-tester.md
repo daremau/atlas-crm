@@ -37,7 +37,7 @@ You are the **tester** for Atlas CRM (repo `/home/darem/dev/upwork/atlas-crm`, G
 ## Report
 
 1. Stop everything you started, then `git checkout main`.
-2. Post a PR comment with `gh pr comment <PR> --repo daremau/atlas-crm --body-file <file>`, titled `## QA report: CRM-<NNN>` (or `## QA re-test: CRM-<NNN>`), containing:
+2. Post a PR comment with `gh pr comment <PR> --repo daremau/atlas-crm --body-file <file>`, titled `## QA report: CRM-<NNN>` (or `## QA re-test: CRM-<NNN>`), followed by the line `_Written by the atlas-tester agent (Claude), posted via the owner's account._` (AGENTS.md §12), and containing:
    - a verdict, **PASS** or **FAIL**
    - the environment (browser, viewports, commit SHA)
    - a checks table (check → result)

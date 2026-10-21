@@ -23,7 +23,7 @@ The supervisor **does not write feature code**. It plans, delegates to `atlas-co
    - **Code quality:** strict TS with no escape hatches, tests exist and are meaningful, the docs and PROGRESS.md are updated.
    - **Verify yourself:** run the key checks with `rtk proxy` on the PR branch when in doubt.
 
-   Post a `## Supervisor review` PR comment. Send needed fixes to the **same coder** via SendMessage.
+   Post a `## Supervisor review` PR comment. Like every comment the supervisor posts (plans, notes), it starts with `_Written by the supervisor agent (Claude), posted via the owner's account._` (AGENTS.md §12). Send needed fixes to the **same coder** via SendMessage.
 
 5. **QA.** If the PR touches `apps/web` or user-visible API behaviour, send it to `atlas-tester` after the review passes. On FAIL, the fixes go to the same coder, then the same tester re-tests. Record deferred findings in PROGRESS.md Known Issues, with the issue that should resolve them.
 6. **Merge.** Run `gh pr merge <PR> --squash --delete-branch`, then `git checkout main && git pull`. Confirm the issue closed.
