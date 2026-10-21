@@ -119,10 +119,11 @@ async function apiRequest(
   orgSlug: string,
   path: string,
   body: Record<string, unknown>,
+  method: "POST" | "PATCH" = "POST",
 ): Promise<unknown> {
   const [session, orgId] = await Promise.all([apiSession(email), adminFindOrganizationId(orgSlug)]);
   const res = await fetch(`${API_URL}/api/v1/organizations/${orgId}/${path}`, {
-    method: "POST",
+    method,
     headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -148,6 +149,54 @@ export async function apiArchiveContact(
   await apiRequest(email, orgSlug, `contacts/${contact.id}/archive`, {
     expectedVersion: contact.version,
   });
+}
+
+export interface ApiDeal {
+  id: string;
+  version: number;
+}
+
+export interface ApiPipeline {
+  id: string;
+  stages: { id: string; name: string; type: "OPEN" | "WON" | "LOST" }[];
+}
+
+/** The organization's default pipeline with its stages. */
+export async function apiDefaultPipeline(email: string, orgSlug: string): Promise<ApiPipeline> {
+  const [session, orgId] = await Promise.all([apiSession(email), adminFindOrganizationId(orgSlug)]);
+  const res = await fetch(`${API_URL}/api/v1/organizations/${orgId}/pipelines`, {
+    headers: { Authorization: `Bearer ${session.accessToken}` },
+  });
+  if (!res.ok) throw new Error(`reading pipelines failed: ${String(res.status)}`);
+  const page = (await res.json()) as { items: (ApiPipeline & { isDefault: boolean })[] };
+  const found = page.items.find((pipeline) => pipeline.isDefault);
+  if (found === undefined) throw new Error("no default pipeline");
+  return found;
+}
+
+/** Creates a deal through the API as `email` (a member of `orgSlug`). */
+export async function apiCreateDeal(
+  email: string,
+  orgSlug: string,
+  body: { name: string } & Record<string, unknown>,
+): Promise<ApiDeal> {
+  return (await apiRequest(email, orgSlug, "deals", body)) as ApiDeal;
+}
+
+/** Updates a deal through the API (setup for ownership-change tests). */
+export async function apiUpdateDeal(
+  email: string,
+  orgSlug: string,
+  deal: ApiDeal,
+  changes: Record<string, unknown>,
+): Promise<ApiDeal> {
+  return (await apiRequest(
+    email,
+    orgSlug,
+    `deals/${deal.id}`,
+    { expectedVersion: deal.version, ...changes },
+    "PATCH",
+  )) as ApiDeal;
 }
 
 export async function apiUserId(email: string): Promise<string> {

@@ -1,13 +1,13 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { COMPANY_ARCHIVED_FILTERS, COMPANY_SORTS, defaultDirection } from "@atlas/contracts";
+import { COMPANY_ARCHIVED_FILTERS } from "@atlas/contracts";
 import type { SortDirection } from "@atlas/contracts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useUrlText } from "@/hooks/use-url-text";
-import type { ArchivedFilter, ListSort } from "@/features/shared/list-params";
+import type { ArchivedFilter } from "@/features/shared/list-params";
 
 const ARCHIVED_LABELS: Record<ArchivedFilter, string> = {
   active: "Active",
@@ -17,10 +17,6 @@ const ARCHIVED_LABELS: Record<ArchivedFilter, string> = {
 
 function isArchived(value: string): value is ArchivedFilter {
   return COMPANY_ARCHIVED_FILTERS.some((filter) => filter === value);
-}
-
-function isSort(value: string | undefined): value is ListSort {
-  return COMPANY_SORTS.some((sort) => sort === value);
 }
 
 /** Search box whose committed value lives in the URL (debounced; Enter commits at once). */
@@ -76,15 +72,18 @@ export function SearchField({
 export function ArchivedFilterSelect({
   id,
   value,
+  label = "Status",
   onChange,
 }: {
   id: string;
   value: ArchivedFilter;
+  /** Lists with another "status" filter of their own name this one differently. */
+  label?: string;
   onChange: (value: ArchivedFilter) => void;
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>Status</Label>
+      <Label htmlFor={id}>{label}</Label>
       <NativeSelect
         id={id}
         value={value}
@@ -103,24 +102,29 @@ export function ArchivedFilterSelect({
   );
 }
 
-export interface SortOption {
-  value: `${ListSort}:${SortDirection}`;
+export interface SortOption<S extends string = string> {
+  value: `${S}:${SortDirection}`;
   label: string;
 }
 
-/** The table headers sort on larger screens; cards have no headers, so small screens get a menu. */
-export function SortMenu({
+/**
+ * The table headers sort on larger screens; cards have no headers, so small screens get a menu.
+ * `isSort` narrows the menu's value back to the list's own sort type.
+ */
+export function SortMenu<S extends string>({
   id,
   sort,
   dir,
   options,
+  isSort,
   onChange,
 }: {
   id: string;
-  sort: ListSort;
+  sort: S;
   dir: SortDirection;
-  options: readonly SortOption[];
-  onChange: (sort: ListSort, dir: SortDirection) => void;
+  options: readonly SortOption<S>[];
+  isSort: (value: string) => value is S;
+  onChange: (sort: S, dir: SortDirection) => void;
 }) {
   return (
     <div className="flex flex-col gap-1 md:hidden">
@@ -129,12 +133,11 @@ export function SortMenu({
         id={id}
         value={`${sort}:${dir}`}
         onChange={(event) => {
-          const [nextSort, nextDir] = event.target.value.split(":");
-          if (isSort(nextSort)) {
-            onChange(
-              nextSort,
-              nextDir === "asc" || nextDir === "desc" ? nextDir : defaultDirection(nextSort),
-            );
+          const separator = event.target.value.lastIndexOf(":");
+          const nextSort = event.target.value.slice(0, separator);
+          const nextDir = event.target.value.slice(separator + 1);
+          if (isSort(nextSort) && (nextDir === "asc" || nextDir === "desc")) {
+            onChange(nextSort, nextDir);
           }
         }}
       >

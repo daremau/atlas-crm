@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-022 Deals UI
+CRM-023 Pipeline board (dnd-kit)
 
 ---
 
@@ -49,7 +49,7 @@ CRM-022 Deals UI
 - [x] CRM-019 Contacts UI
 - [x] CRM-020 Pipelines + stages; default pipeline created with each org (D-002)
 - [x] CRM-021 Deals database/API
-- [ ] CRM-022 Deals UI
+- [x] CRM-022 Deals UI
 - [ ] CRM-023 Pipeline board (dnd-kit)
 - [ ] CRM-024 Transactional stage change; creates `audit_events` + `outbox_events` tables (D-004)
 - [ ] CRM-025 Optimistic concurrency (version, expectedVersion, 409, UI handling)
@@ -304,3 +304,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-16: CRM-019 implemented on branch `crm-019-contacts-ui`: shared list/detail/conflict components extracted from companies, TanStack Query + read-only company search route handler + shadcn combobox (D-049), `/app/contacts` list, create, detail/edit/archive, company detail contacts section, Contacts nav link, unit and Playwright + axe specs.
 - 2026-10-16: CRM-020 implemented on branch `crm-020-pipelines`: `pipelines` / `pipeline_stages` (RLS select-only, composite FKs, deferrable stage positions), default pipeline in `create_organization` plus backfill and the deferred "one default" constraint (pgTAP 35 tests), pipeline contracts, read-only pipelines API module with OpenAPI, tenant-isolation and integration coverage. See D-050, D-051.
 - 2026-10-16: CRM-021 implemented on branch `crm-021-deals-api`: `deals` table (RLS own/all, column grants without stage/pipeline/closed_at, composite stage-in-pipeline FK, `closed_at` trigger, money as numeric(14,2)), `list_deals` RPC (8 static branches, value as text), pgTAP suite (86 tests), deal and money contracts with three new error codes, any-of `@RequireCapability`, deals API module and OpenAPI entries, integration, tenant-isolation, authz-matrix (rep rows) and money-guard tests. See D-052 to D-054.
+- 2026-10-21: CRM-022 implemented on branch `crm-022-deals-ui`: contacts search route handler and `ContactCombobox`, `/app/deals` list (filters, value sort, keyset paging), create, detail/edit/archive with `expectedVersion` and conflict handling, owner-only edit gating, Deals sections on company and contact pages, Deals nav link, money helpers (`formatMoney`, input cleaning; D-053) with the money guard extended to the web deals code, unit tests and `deals.spec.ts` (16 Playwright + axe tests).

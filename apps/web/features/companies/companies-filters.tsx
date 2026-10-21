@@ -9,11 +9,13 @@ import { OwnerFilter } from "@/components/owner-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isListSort } from "@/features/shared/list-params";
+import type { ListSort } from "@/features/shared/list-params";
 import { useUrlText } from "@/hooks/use-url-text";
 import { clearFilters, hasActiveFilters, listHref, withChange } from "./list-params";
 import type { CompanyListParams } from "./list-params";
 
-const SORT_OPTIONS: readonly SortOption[] = [
+const SORT_OPTIONS: readonly SortOption<ListSort>[] = [
   { value: "name:asc", label: "Name, A to Z" },
   { value: "name:desc", label: "Name, Z to A" },
   { value: "updatedAt:desc", label: "Recently updated" },
@@ -94,6 +96,7 @@ export function CompaniesFilters({ params, members, currentUserId }: CompaniesFi
         />
 
         <SortMenu
+          isSort={isListSort}
           id="sort-menu"
           sort={params.sort}
           dir={params.dir}

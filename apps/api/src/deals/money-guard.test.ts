@@ -4,10 +4,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // D-053: money is a decimal string end to end. No float parsing, no number conversion, no
-// arithmetic. This greps the money helpers, the deal contract and the whole deals module (tests
-// included) for the calls that would introduce one.
+// arithmetic. This greps the money helpers, the deal contract, the whole API deals module and the
+// whole web deals feature (tests included) for the calls that would introduce one.
 const here = dirname(fileURLToPath(import.meta.url));
 const contracts = join(here, "../../../../packages/contracts/src");
+const webDeals = join(here, "../../../web/features/deals");
 
 const FORBIDDEN = [
   /parseFloat/,
@@ -26,6 +27,9 @@ function sources(): { file: string; text: string }[] {
     ...readdirSync(dealsDir)
       .filter((name) => name.endsWith(".ts") && name !== "money-guard.test.ts")
       .map((name) => join(dealsDir, name)),
+    ...readdirSync(webDeals)
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => join(webDeals, name)),
   ];
   return files.map((file) => ({ file, text: readFileSync(file, "utf8") }));
 }
@@ -40,6 +44,9 @@ describe("money is never a JS number (D-053)", () => {
         "deals/deals.service.ts",
         "deals/deals.repository.ts",
         "deals/deals.controller.ts",
+        "deals/money.ts",
+        "deals/deal-form.tsx",
+        "deals/deals-table.tsx",
       ]),
     );
   });

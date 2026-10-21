@@ -7,6 +7,8 @@ import { getCompany } from "@/features/companies/api";
 import { CompanyDetail } from "@/features/companies/company-detail";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
+import { canCreateDeal } from "@/features/deals/permissions";
+import { RelatedDealsSection } from "@/features/deals/related-deals-section";
 import { CompanyContactsSection } from "@/features/contacts/company-contacts-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
@@ -73,6 +75,17 @@ export default async function CompanyPage({
               orgId={current.id}
               companyId={company.id}
               canWrite={canWriteContacts}
+            />
+          </Suspense>
+        ) : null
+      }
+      dealsSection={
+        membership !== null ? (
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <RelatedDealsSection
+              orgId={current.id}
+              owner={{ kind: "company", id: company.id }}
+              canWrite={canCreateDeal(membership.capabilities)}
             />
           </Suspense>
         ) : null

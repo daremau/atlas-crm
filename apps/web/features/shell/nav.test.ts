@@ -33,4 +33,12 @@ describe("isNavActive", () => {
     expect(isNavActive("/app/companies", item("Contacts"))).toBe(false);
     expect(isNavActive("/app/contacts", item("Companies"))).toBe(false);
   });
+
+  it("marks Deals active for its pages only", () => {
+    expect(isNavActive("/app/deals", item("Deals"))).toBe(true);
+    expect(isNavActive("/app/deals/new", item("Deals"))).toBe(true);
+    expect(isNavActive("/app/deals/0b2f", item("Deals"))).toBe(true);
+    expect(isNavActive("/app/deals-archive", item("Deals"))).toBe(false);
+    expect(isNavActive("/app/contacts", item("Deals"))).toBe(false);
+  });
 });

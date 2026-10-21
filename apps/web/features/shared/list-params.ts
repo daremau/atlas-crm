@@ -1,4 +1,4 @@
-import { defaultDirection } from "@atlas/contracts";
+import { COMPANY_SORTS, defaultDirection } from "@atlas/contracts";
 import type { COMPANY_ARCHIVED_FILTERS, CompanySort, SortDirection } from "@atlas/contracts";
 
 /** The first page holds this many rows; there is no page count (keyset pagination, D-027). */
@@ -9,6 +9,9 @@ export const ME = "me";
 
 /** Lists sort on these columns (companies and contacts share them). */
 export type ListSort = CompanySort;
+export function isListSort(value: string): value is ListSort {
+  return COMPANY_SORTS.some((sort) => sort === value);
+}
 export type ArchivedFilter = (typeof COMPANY_ARCHIVED_FILTERS)[number];
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
