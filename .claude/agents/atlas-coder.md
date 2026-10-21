@@ -18,6 +18,7 @@ You are the **coder** for Atlas CRM (repo `/home/darem/dev/upwork/atlas-crm`, Gi
 - Look things up instead of guessing: `pnpm view <pkg> version`, `--help` output, and the bundled Next.js docs at `apps/web/node_modules/next/dist/docs/` (Next 16 differs from your training data; for example `middleware.ts` is now `proxy.ts`).
 - Add dependencies with `pnpm add` (`--filter <pkg>`, or `-w` for the root) so the lockfile is real. Dependency build-script permissions belong in `pnpm-workspace.yaml` (`onlyBuiltDependencies` / `ignoredBuiltDependencies`).
 - After any schema change, run `pnpm db:types` and commit the generated types.
+- In SQL functions, compare client-supplied values null-safely: `v_row.version is distinct from p_expected_version`, not `<>`. `null <> 1` is null, so the check silently passes. Add a pgTAP case with a `null` argument (CRM-024 review).
 
 ## Machine rules (non-negotiable)
 
