@@ -347,6 +347,35 @@ export class DealsRepository {
     });
   }
 
+  /**
+   * Calls `move_deal_to_stage` (D-057): the only way to change a stage. The RPC authorizes the
+   * caller, checks the version and writes the deal, history, audit and outbox rows in one
+   * transaction, raising a stable code (mapped here) when it refuses. The deal is then re-read
+   * through the normal getter so there is a single mapping of the deal shape.
+   */
+  async moveToStage(
+    client: UserSupabaseClient,
+    orgId: string,
+    dealId: string,
+    toStageId: string,
+    expectedVersion: number,
+  ): Promise<{ record: DealRecord; fromStageId: string; moved: boolean }> {
+    const { data, error } = await client.rpc("move_deal_to_stage", {
+      p_org_id: orgId,
+      p_deal_id: dealId,
+      p_to_stage_id: toStageId,
+      p_expected_version: expectedVersion,
+    });
+    if (error) throw this.mapError(error, "deals.move");
+    const result = data[0];
+    if (result === undefined) {
+      throw new Error("move_deal_to_stage returned no row");
+    }
+    const record = await this.findById(client, orgId, dealId);
+    if (record === null) throw new DomainError("NOT_FOUND", { detail: "Deal not found." });
+    return { record, fromStageId: result.out_from_stage_id, moved: result.out_moved };
+  }
+
   private pipelineNotFound(): DomainError {
     return new DomainError("PIPELINE_NOT_FOUND", {
       detail: "That pipeline doesn't exist in this organization.",

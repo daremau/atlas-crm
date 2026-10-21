@@ -31,6 +31,7 @@ import {
   organizationSchema,
   pipelinePageSchema,
   pipelineSchema,
+  moveDealRequestSchema,
   pageQuerySchema,
   problemDetailsSchema,
   updateCompanyRequestSchema,
@@ -389,6 +390,17 @@ export const ROUTES: readonly RouteDoc[] = [
     capability: ["deals.write.all", "deals.write.own"],
     body: updateDealRequestSchema,
     success: { status: 200, description: "The updated deal", schema: "Deal" },
+    errors: [409, 422],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/deals/{dealId}/move",
+    summary:
+      "Move a deal to another stage of its pipeline, atomically with its history, audit and outbox rows; expectedVersion is required (409 VERSION_CONFLICT if stale, 409 DEAL_ARCHIVED, 422 STAGE_NOT_IN_PIPELINE); moving to the current stage is a no-op",
+    tag: "Deals",
+    capability: ["deals.write.all", "deals.write.own"],
+    body: moveDealRequestSchema,
+    success: { status: 200, description: "The moved deal", schema: "Deal" },
     errors: [409, 422],
   },
   {

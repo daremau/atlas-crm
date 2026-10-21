@@ -5,6 +5,53 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      audit_events: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          after_data: Json | null;
+          before_data: Json | null;
+          created_at: string;
+          entity_id: string;
+          entity_type: string;
+          id: string;
+          metadata: Json | null;
+          organization_id: string;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          after_data?: Json | null;
+          before_data?: Json | null;
+          created_at?: string;
+          entity_id: string;
+          entity_type: string;
+          id?: string;
+          metadata?: Json | null;
+          organization_id: string;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          after_data?: Json | null;
+          before_data?: Json | null;
+          created_at?: string;
+          entity_id?: string;
+          entity_type?: string;
+          id?: string;
+          metadata?: Json | null;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       companies: {
         Row: {
           archived_at: string | null;
@@ -144,6 +191,68 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "organization_members";
             referencedColumns: ["organization_id", "user_id"];
+          },
+        ];
+      };
+      deal_stage_history: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          deal_id: string;
+          from_stage_id: string | null;
+          id: string;
+          organization_id: string;
+          pipeline_id: string;
+          to_stage_id: string;
+        };
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          deal_id: string;
+          from_stage_id?: string | null;
+          id?: string;
+          organization_id: string;
+          pipeline_id: string;
+          to_stage_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          deal_id?: string;
+          from_stage_id?: string | null;
+          id?: string;
+          organization_id?: string;
+          pipeline_id?: string;
+          to_stage_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deal_stage_history_deal_fkey";
+            columns: ["organization_id", "deal_id"];
+            isOneToOne: false;
+            referencedRelation: "deals";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "deal_stage_history_from_fkey";
+            columns: ["organization_id", "pipeline_id", "from_stage_id"];
+            isOneToOne: false;
+            referencedRelation: "pipeline_stages";
+            referencedColumns: ["organization_id", "pipeline_id", "id"];
+          },
+          {
+            foreignKeyName: "deal_stage_history_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "deal_stage_history_to_fkey";
+            columns: ["organization_id", "pipeline_id", "to_stage_id"];
+            isOneToOne: false;
+            referencedRelation: "pipeline_stages";
+            referencedColumns: ["organization_id", "pipeline_id", "id"];
           },
         ];
       };
@@ -376,6 +485,53 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      outbox_events: {
+        Row: {
+          aggregate_id: string;
+          aggregate_type: string;
+          attempts: number;
+          created_at: string;
+          event_type: string;
+          id: string;
+          last_error: string | null;
+          organization_id: string;
+          payload: NonNullable<Json>;
+          published_at: string | null;
+        };
+        Insert: {
+          aggregate_id: string;
+          aggregate_type: string;
+          attempts?: number;
+          created_at?: string;
+          event_type: string;
+          id?: string;
+          last_error?: string | null;
+          organization_id: string;
+          payload: NonNullable<Json>;
+          published_at?: string | null;
+        };
+        Update: {
+          aggregate_id?: string;
+          aggregate_type?: string;
+          attempts?: number;
+          created_at?: string;
+          event_type?: string;
+          id?: string;
+          last_error?: string | null;
+          organization_id?: string;
+          payload?: NonNullable<Json>;
+          published_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "outbox_events_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       pipeline_stages: {
         Row: {
@@ -691,6 +847,20 @@ export type Database = {
           joined_at: string;
           role: string;
           user_id: string;
+        }[];
+      };
+      move_deal_to_stage: {
+        Args: {
+          p_deal_id: string;
+          p_expected_version: number;
+          p_org_id: string;
+          p_to_stage_id: string;
+        };
+        Returns: {
+          out_deal_id: string;
+          out_from_stage_id: string;
+          out_moved: boolean;
+          out_version: number;
         }[];
       };
       remove_member: { Args: { p_org_id: string; p_user_id: string }; Returns: undefined };

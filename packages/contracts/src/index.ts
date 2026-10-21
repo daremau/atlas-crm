@@ -108,6 +108,7 @@ export {
   dealPageSchema,
   dealSchema,
   defaultDealDirection,
+  moveDealRequestSchema,
   updateDealRequestSchema,
 } from "./deal.js";
 export type {
@@ -117,6 +118,7 @@ export type {
   DealListQuery,
   DealSort,
   DealStatus,
+  MoveDealRequest,
   UpdateDealRequest,
 } from "./deal.js";
 export {
@@ -129,3 +131,5 @@ export {
   moneyAmountSchema,
   normalizeMoney,
 } from "./money.js";
+export { DOMAIN_EVENT_TYPES, dealStageChangedEventSchema } from "./events.js";
+export type { DealStageChangedEvent, DomainEventType } from "./events.js";

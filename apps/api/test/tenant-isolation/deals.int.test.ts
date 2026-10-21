@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { adminAddMember, cleanupTestUsers, createTestUser, getAdminClient } from "@atlas/testing";
 import type { TestUser } from "@atlas/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTenants, expectPgError, PERMISSION_DENIED } from "./fixture.js";
+import { createTenants, expectDomainError, expectPgError, PERMISSION_DENIED } from "./fixture.js";
 import type { Tenants } from "./fixture.js";
 
 // Straight through PostgREST with real signed-in users: RLS, column grants and the composite
@@ -369,5 +369,90 @@ describe("deals: tenant isolation straight through PostgREST + RLS", () => {
         .select("id");
       expect(res.data).toEqual([{ id: repDeal }]);
     }
+  });
+});
+
+describe("deals: stage moves across tenants (CRM-024)", () => {
+  async function auditCount(orgId: string): Promise<number> {
+    const { count, error } = await getAdminClient()
+      .from("audit_events")
+      .select("*", { count: "exact", head: true })
+      .eq("organization_id", orgId);
+    expect(error).toBeNull();
+    return count ?? 0;
+  }
+
+  it("positive control: A's owner moves A's deal and A's manager reads history and audit", async () => {
+    const res = await t.a.client.rpc("move_deal_to_stage", {
+      p_org_id: t.orgA.id,
+      p_deal_id: dealA,
+      p_to_stage_id: wonA,
+      p_expected_version: 1,
+    });
+    expect(res.error).toBeNull();
+    const history = await t.managerA.client.from("deal_stage_history").select("id, to_stage_id");
+    expect(history.data).toEqual([expect.objectContaining({ to_stage_id: wonA })]);
+    const audit = await t.managerA.client.from("audit_events").select("action");
+    expect(audit.data).toEqual([{ action: "deal.stage_changed" }]);
+  });
+
+  it("B cannot move A's deal, through A's org id or through B's own", async () => {
+    const before = await snapshot(dealA);
+    for (const orgId of [t.orgA.id, t.orgB.id]) {
+      expectDomainError(
+        await t.b.client.rpc("move_deal_to_stage", {
+          p_org_id: orgId,
+          p_deal_id: dealA,
+          p_to_stage_id: leadA,
+          p_expected_version: before?.version ?? 0,
+        }),
+        "NOT_FOUND",
+      );
+    }
+    expect(await snapshot(dealA)).toEqual(before);
+  });
+
+  it("A cannot move A's deal into B's stage (STAGE_NOT_IN_PIPELINE), and nothing changes", async () => {
+    const before = await snapshot(dealA);
+    const auditBefore = await auditCount(t.orgA.id);
+    expectDomainError(
+      await t.a.client.rpc("move_deal_to_stage", {
+        p_org_id: t.orgA.id,
+        p_deal_id: dealA,
+        p_to_stage_id: leadB,
+        p_expected_version: before?.version ?? 0,
+      }),
+      "STAGE_NOT_IN_PIPELINE",
+    );
+    expect(await snapshot(dealA)).toEqual(before);
+    expect(await auditCount(t.orgA.id)).toBe(auditBefore);
+  });
+
+  it("B reads none of A's history or audit, and a rep of A reads no audit at all", async () => {
+    const history = await t.b.client.from("deal_stage_history").select("id");
+    expect(history.error).toBeNull();
+    expect(history.data).toEqual([]);
+    const audit = await t.b.client.from("audit_events").select("id");
+    expect(audit.error).toBeNull();
+    expect(audit.data).toEqual([]);
+    const repAudit = await repA.client.from("audit_events").select("id");
+    expect(repAudit.data).toEqual([]);
+    // Positive control: a rep does read A's history.
+    const repHistory = await repA.client.from("deal_stage_history").select("id");
+    expect(repHistory.data?.length).toBeGreaterThan(0);
+  });
+
+  it("nobody can read the outbox or write history/audit/outbox through the API", async () => {
+    expectPgError(await t.a.client.from("outbox_events").select("id"), PERMISSION_DENIED);
+    expectPgError(
+      await t.a.client
+        .from("audit_events")
+        .insert({ organization_id: t.orgA.id, entity_type: "deal", entity_id: dealA, action: "x" }),
+      PERMISSION_DENIED,
+    );
+    expectPgError(
+      await t.a.client.from("deal_stage_history").delete().eq("deal_id", dealA),
+      PERMISSION_DENIED,
+    );
   });
 });

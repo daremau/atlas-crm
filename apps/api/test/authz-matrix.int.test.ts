@@ -14,6 +14,7 @@ import {
   hasCapability,
   organizationMembershipSchema,
   organizationSchema,
+  pipelineSchema,
   problemDetailsSchema,
 } from "@atlas/contracts";
 import type { Capability, Role } from "@atlas/contracts";
@@ -329,6 +330,18 @@ const PROBES: Probe[] = [
         .send({ expectedVersion: 1, name: "Renamed" }),
   },
   {
+    // Admitted callers reach the RPC, which answers NOT_FOUND for an unknown deal (404).
+    name: "POST /organizations/:orgId/deals/:dealId/move",
+    capability: ["deals.write.all", "deals.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/deals/${randomUUID()}/move`)
+        .set(bearer(user))
+        .send({ stageId: randomUUID(), expectedVersion: 1 }),
+  },
+  {
     name: "POST /organizations/:orgId/deals/:dealId/archive",
     capability: ["deals.write.all", "deals.write.own"],
     allowed: EVERYONE,
@@ -499,5 +512,35 @@ describe("deals: own vs all, rep-specific rows (D-054)", () => {
       .send({ expectedVersion: mine.version, ownerId: users.MANAGER.id });
     expect(res.status).toBe(200);
     expect(dealSchema.parse(res.body).ownerId).toBe(users.MANAGER.id);
+  });
+
+  it("stage moves: a SALES_REP moves their own deal, never a manager's; a MANAGER moves a rep's", async () => {
+    const pipelines = await api()
+      .get(`${base(orgId)}/pipelines`)
+      .set(bearer(users.OWNER));
+    const stages = pipelineSchema.parse((pipelines.body as { items: unknown[] }).items[0]).stages;
+    const [lead, qualified] = [stages[0]?.id ?? "", stages[1]?.id ?? ""];
+    const mine = await createDeal(users.SALES_REP, {});
+    const theirs = await createDeal(users.MANAGER, {});
+    const own = await api()
+      .post(`${dealsUrl()}/${mine.id}/move`)
+      .set(bearer(users.SALES_REP))
+      .send({ stageId: qualified, expectedVersion: mine.version });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect(dealSchema.parse(own.body)).toMatchObject({ stageId: qualified, version: 2 });
+    const other = await api()
+      .post(`${dealsUrl()}/${theirs.id}/move`)
+      .set(bearer(users.SALES_REP))
+      .send({ stageId: qualified, expectedVersion: theirs.version });
+    expect(other.status).toBe(403);
+    expect(problemDetailsSchema.parse(other.body).code).toBe("FORBIDDEN");
+    const reread = await api().get(`${dealsUrl()}/${theirs.id}`).set(bearer(users.OWNER));
+    expect(dealSchema.parse(reread.body)).toMatchObject({ stageId: lead, version: 1 });
+    const byManager = await api()
+      .post(`${dealsUrl()}/${mine.id}/move`)
+      .set(bearer(users.MANAGER))
+      .send({ stageId: lead, expectedVersion: 2 });
+    expect(byManager.status).toBe(200);
+    expect(dealSchema.parse(byManager.body)).toMatchObject({ stageId: lead, version: 3 });
   });
 });

@@ -4,6 +4,7 @@ import {
   createDealRequestSchema,
   dealListQuerySchema,
   dealSchema,
+  moveDealRequestSchema,
   updateDealRequestSchema,
 } from "./index.js";
 
@@ -158,5 +159,24 @@ describe("dealSchema", () => {
     expect(dealSchema.parse(deal)).toEqual(deal);
     expect(dealSchema.safeParse({ ...deal, value: 1250.5 }).success).toBe(false);
     expect(dealSchema.safeParse({ ...deal, value: "1250.5" }).success).toBe(false);
+  });
+});
+
+describe("moveDealRequestSchema", () => {
+  it("needs a stage uuid and a positive expectedVersion, and nothing else", () => {
+    expect(moveDealRequestSchema.parse({ stageId: ID, expectedVersion: 3 })).toEqual({
+      stageId: ID,
+      expectedVersion: 3,
+    });
+    expect(moveDealRequestSchema.safeParse({ stageId: "nope", expectedVersion: 3 }).success).toBe(
+      false,
+    );
+    expect(moveDealRequestSchema.safeParse({ stageId: ID }).success).toBe(false);
+    expect(moveDealRequestSchema.safeParse({ stageId: ID, expectedVersion: 0 }).success).toBe(
+      false,
+    );
+    expect(
+      moveDealRequestSchema.safeParse({ stageId: ID, expectedVersion: 1, pipelineId: ID }).success,
+    ).toBe(false);
   });
 });

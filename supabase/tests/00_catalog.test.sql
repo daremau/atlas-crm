@@ -121,6 +121,9 @@ select is(
     'public.create_organization',
     -- The invitee is not a member yet; reveals limited fields only to the holder of the token hash.
     'public.get_invitation_preview',
+    -- No client write grants on deals.pipeline_stage_id, history, audit or outbox (D-052); the RPC is the
+    -- only stage change and authorizes the caller itself (membership, ownership, version) (D-057).
+    'public.move_deal_to_stage',
     -- No client write grants on organization_members (D-029); authorizes via authorize_member_change.
     'public.remove_member',
     -- No client write grants on organization_invitations; checks caller membership and role first.

@@ -20,6 +20,9 @@ const TABLES = [
   "deals",
   "pipelines",
   "pipeline_stages",
+  "deal_stage_history",
+  "audit_events",
+  "outbox_events",
 ] as const;
 
 const INSERTS = {
@@ -56,6 +59,22 @@ const INSERTS = {
       position: 0,
       type: "OPEN",
     }),
+  deal_stage_history: () =>
+    anon
+      .from("deal_stage_history")
+      .insert({ organization_id: ZERO, deal_id: ZERO, pipeline_id: ZERO, to_stage_id: ZERO }),
+  audit_events: () =>
+    anon
+      .from("audit_events")
+      .insert({ organization_id: ZERO, entity_type: "deal", entity_id: ZERO, action: "x" }),
+  outbox_events: () =>
+    anon.from("outbox_events").insert({
+      organization_id: ZERO,
+      aggregate_type: "deal",
+      aggregate_id: ZERO,
+      event_type: "x",
+      payload: {},
+    }),
 } as const;
 
 /** One anonymous call per public RPC. A new RPC fails the drift test below until it is added. */
@@ -79,6 +98,13 @@ const RPC_CALLS = {
   list_companies: () => anon.rpc("list_companies", { p_org_id: ZERO, p_limit: 1 }),
   list_contacts: () => anon.rpc("list_contacts", { p_org_id: ZERO, p_limit: 1 }),
   list_deals: () => anon.rpc("list_deals", { p_org_id: ZERO, p_limit: 1 }),
+  move_deal_to_stage: () =>
+    anon.rpc("move_deal_to_stage", {
+      p_org_id: ZERO,
+      p_deal_id: ZERO,
+      p_to_stage_id: ZERO,
+      p_expected_version: 1,
+    }),
 } as const;
 
 describe("anonymous (no JWT) access", () => {
