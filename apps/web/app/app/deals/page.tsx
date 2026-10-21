@@ -19,6 +19,8 @@ import {
 } from "@/features/deals/list-params";
 import { canCreateDeal } from "@/features/deals/permissions";
 import { defaultFirst } from "@/features/deals/stages";
+import { ViewSwitch } from "@/features/deals/view-switch";
+import { boardHref, fromListParams } from "@/features/deals/board-params";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { listPipelines } from "@/features/pipelines/api";
@@ -126,7 +128,14 @@ export default async function DealsPage({
     <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Deals</h1>
-        {canWrite && !trulyEmpty ? createLink : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <ViewSwitch
+            active="list"
+            listHref={listHref(params)}
+            boardHref={boardHref(fromListParams(params))}
+          />
+          {canWrite && !trulyEmpty ? createLink : null}
+        </div>
       </div>
 
       <DealsFilters

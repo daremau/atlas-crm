@@ -199,6 +199,19 @@ export async function apiUpdateDeal(
   )) as ApiDeal;
 }
 
+/** Moves a deal through the API (setup for the board's out-of-band conflict test). */
+export async function apiMoveDeal(
+  email: string,
+  orgSlug: string,
+  deal: ApiDeal,
+  stageId: string,
+): Promise<ApiDeal> {
+  return (await apiRequest(email, orgSlug, `deals/${deal.id}/move`, {
+    stageId,
+    expectedVersion: deal.version,
+  })) as ApiDeal;
+}
+
 export async function apiUserId(email: string): Promise<string> {
   return (await apiSession(email)).userId;
 }

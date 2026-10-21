@@ -6,13 +6,20 @@ import { z } from "zod";
 import {
   archiveDealRequestSchema,
   createDealRequestSchema,
+  moveDealRequestSchema,
   updateDealRequestSchema,
 } from "@atlas/contracts";
 import type { Deal } from "@atlas/contracts";
 import { zodFieldErrors } from "@/features/shared/messages";
 import { ApiError } from "@/lib/api/errors";
-import { createDealRequest, getDeal, setDealArchivedRequest, updateDealRequest } from "./api";
-import { dealFailure } from "./messages";
+import {
+  createDealRequest,
+  getDeal,
+  moveDealRequest,
+  setDealArchivedRequest,
+  updateDealRequest,
+} from "./api";
+import { dealFailure, moveFailure } from "./messages";
 import type { DealActionState } from "./messages";
 import { isFormField } from "./schema";
 
@@ -102,4 +109,38 @@ export async function loadLatestDeal(orgId: string, dealId: string): Promise<Dea
   } catch (error) {
     return failure(error, "load");
   }
+}
+
+export type MoveDealResult = { ok: true; deal: Deal } | { ok: false; message: string };
+
+/**
+ * Moves a deal to another stage of its pipeline (CRM-024's endpoint). Validates again, then maps
+ * every API failure to a message; a conflict or a vanished deal refreshes the board behind it.
+ */
+export async function moveDeal(
+  orgId: string,
+  dealId: string,
+  stageId: string,
+  expectedVersion: number,
+): Promise<MoveDealResult> {
+  const ids = z.tuple([idSchema, idSchema]).safeParse([orgId, dealId]);
+  const body = moveDealRequestSchema.safeParse({ stageId, expectedVersion });
+  if (!ids.success) return { ok: false, message: "That deal could not be found." };
+  if (!body.success) {
+    return { ok: false, message: body.error.issues[0]?.message ?? "Check the move and try again." };
+  }
+  let deal: Deal;
+  try {
+    deal = await moveDealRequest(ids.data[0], ids.data[1], body.data);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.code === "AUTH_REQUIRED" || error.code === "AUTH_INVALID_TOKEN") {
+      redirect("/sign-in");
+    }
+    const failed = moveFailure(error);
+    if (failed.refresh) refresh();
+    return { ok: false, message: failed.message };
+  }
+  refresh();
+  return { ok: true, deal };
 }
