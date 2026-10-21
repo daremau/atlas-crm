@@ -155,9 +155,13 @@ export function listHref(params: DealListParams): string {
 }
 
 /** The query sent to the API; `me` is resolved to the caller's user id. */
-export function toApiQuery(params: DealListParams, userId: string): URLSearchParams {
+export function toApiQuery(
+  params: DealListParams,
+  userId: string,
+  limit: number = PAGE_SIZE,
+): URLSearchParams {
   const query = new URLSearchParams({
-    limit: String(PAGE_SIZE),
+    limit: String(limit),
     sort: params.sort,
     dir: params.dir,
     status: params.status,

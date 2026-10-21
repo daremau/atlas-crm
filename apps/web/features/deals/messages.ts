@@ -74,3 +74,38 @@ export function dealFailure(
     }
   }
 }
+
+/** Why a board move failed, and whether the board must be re-read to show the truth. */
+export interface MoveFailure {
+  message: string;
+  /** The deal changed or vanished behind the board: refresh so it shows what is current. */
+  refresh: boolean;
+}
+
+/** Human result for a failed stage move (CRM-023). Never exposes raw API text. */
+export function moveFailure(error: ApiError): MoveFailure {
+  switch (error.code) {
+    case "VERSION_CONFLICT":
+      return {
+        message:
+          "This deal was changed by someone else. The board now shows the latest version; try again.",
+        refresh: true,
+      };
+    case "DEAL_ARCHIVED":
+      return { message: "This deal was archived, so it can't be moved.", refresh: true };
+    case "FORBIDDEN":
+      return { message: "You can only move deals you own.", refresh: false };
+    case "NOT_FOUND":
+      return { message: "This deal no longer exists.", refresh: true };
+    case "STAGE_NOT_IN_PIPELINE":
+      return {
+        message: "That stage is not part of this deal's pipeline. The board was refreshed.",
+        refresh: true,
+      };
+    default:
+      return {
+        message: `We could not move the deal. Please try again.${reference(error)}`,
+        refresh: false,
+      };
+  }
+}

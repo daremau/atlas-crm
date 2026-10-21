@@ -4,6 +4,7 @@ import type {
   ArchiveDealRequest,
   CreateDealRequest,
   Deal,
+  MoveDealRequest,
   UpdateDealRequest,
 } from "@atlas/contracts";
 import { apiFetch } from "@/lib/api/server";
@@ -12,8 +13,13 @@ import type { DealListParams } from "./list-params";
 
 const dealsPath = (orgId: string) => `/api/v1/organizations/${encodeURIComponent(orgId)}/deals`;
 
-export async function listDeals(orgId: string, params: DealListParams, userId: string) {
-  const query = toApiQuery(params, userId);
+export async function listDeals(
+  orgId: string,
+  params: DealListParams,
+  userId: string,
+  limit?: number,
+) {
+  const query = toApiQuery(params, userId, limit);
   return apiFetch(`${dealsPath(orgId)}?${query.toString()}`, { schema: dealPageSchema });
 }
 
@@ -66,4 +72,16 @@ export async function setDealArchivedRequest(
     `${dealsPath(orgId)}/${encodeURIComponent(dealId)}/${archived ? "archive" : "unarchive"}`,
     { method: "POST", body, schema: dealSchema },
   );
+}
+
+export async function moveDealRequest(
+  orgId: string,
+  dealId: string,
+  body: MoveDealRequest,
+): Promise<Deal> {
+  return apiFetch(`${dealsPath(orgId)}/${encodeURIComponent(dealId)}/move`, {
+    method: "POST",
+    body,
+    schema: dealSchema,
+  });
 }

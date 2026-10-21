@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../lib/api/errors";
-import { CONFLICT_MESSAGE, dealFailure } from "./messages";
+import { CONFLICT_MESSAGE, dealFailure, moveFailure } from "./messages";
 
 const failure = (
   code: ApiError["code"],
@@ -59,5 +59,34 @@ describe("dealFailure", () => {
     expect(result.formError).toBe(
       "We could not archive the deal. Please try again. (Reference: req_2)",
     );
+  });
+});
+
+describe("moveFailure", () => {
+  it("explains a conflict and asks for a refresh", () => {
+    const result = moveFailure(failure("VERSION_CONFLICT"));
+    expect(result.message).toMatch(/changed by someone else/);
+    expect(result.refresh).toBe(true);
+  });
+
+  it("covers the other known codes", () => {
+    expect(moveFailure(failure("DEAL_ARCHIVED")).message).toBe(
+      "This deal was archived, so it can't be moved.",
+    );
+    expect(moveFailure(failure("FORBIDDEN"))).toEqual({
+      message: "You can only move deals you own.",
+      refresh: false,
+    });
+    expect(moveFailure(failure("NOT_FOUND"))).toEqual({
+      message: "This deal no longer exists.",
+      refresh: true,
+    });
+    expect(moveFailure(failure("STAGE_NOT_IN_PIPELINE")).refresh).toBe(true);
+  });
+
+  it("falls back to a generic message with the request id", () => {
+    const result = moveFailure(failure("INTERNAL_ERROR", { requestId: "req-1" }));
+    expect(result.message).toBe("We could not move the deal. Please try again. (Reference: req-1)");
+    expect(result.refresh).toBe(false);
   });
 });
