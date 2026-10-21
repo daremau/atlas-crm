@@ -171,7 +171,8 @@ begin
     raise exception 'STAGE_NOT_IN_PIPELINE' using errcode = 'P0001';
   end if;
 
-  if v_deal.version <> p_expected_version then
+  -- `is distinct from`: a null expected version is a conflict, never a pass.
+  if v_deal.version is distinct from p_expected_version then
     raise exception 'VERSION_CONFLICT' using errcode = 'P0001';
   end if;
 

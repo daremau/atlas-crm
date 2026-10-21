@@ -1,6 +1,6 @@
 -- CRM-024: move_deal_to_stage, deal_stage_history, audit_events, outbox_events (D-055 to D-058).
 begin;
-select plan(60);
+select plan(61);
 
 -- Fixtures: org X (A owner, B manager, D rep, E rep), org Y (C owner; outsider to X).
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
@@ -105,6 +105,7 @@ select results_eq(
   $$values (false, 4)$$,
   'moving to the current stage is a no-op that returns the current version');
 select throws_ok($$select * from public.move_deal_to_stage(current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-00000000dea1', current_setting('test.lost_x')::uuid, 1)$$, 'P0001', 'VERSION_CONFLICT', 'the same stage with a stale version still reports the conflict');
+select throws_ok($$select * from public.move_deal_to_stage(current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-00000000dea1', current_setting('test.lost_x')::uuid, null)$$, 'P0001', 'VERSION_CONFLICT', 'a null expected version is a conflict, even on the current stage');
 reset role;
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no history row');
 select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no audit row');
