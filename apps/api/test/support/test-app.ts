@@ -129,6 +129,7 @@ export interface TestApp {
     resolvePlacement: Mock<DealsRepository["resolvePlacement"]>;
     create: Mock<DealsRepository["create"]>;
     update: Mock<DealsRepository["update"]>;
+    moveToStage: Mock<DealsRepository["moveToStage"]>;
   };
   /** Stubbed invitations repository (default: empty results). */
   invitations: {
@@ -200,6 +201,9 @@ export async function createTestApp(): Promise<TestApp> {
     ),
     create: vi.fn<DealsRepository["create"]>(() => Promise.reject(new Error("create not stubbed"))),
     update: vi.fn<DealsRepository["update"]>(() => Promise.reject(new Error("update not stubbed"))),
+    moveToStage: vi.fn<DealsRepository["moveToStage"]>(() =>
+      Promise.reject(new Error("moveToStage not stubbed")),
+    ),
   };
   const companies = {
     list: vi.fn<CompaniesRepository["list"]>(() => Promise.resolve([])),

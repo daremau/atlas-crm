@@ -87,6 +87,7 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "POST /organizations/:orgId/contacts/:contactId/unarchive :: auth + membership + contacts.write",
         "POST /organizations/:orgId/deals :: auth + membership + deals.write.all | deals.write.own",
         "POST /organizations/:orgId/deals/:dealId/archive :: auth + membership + deals.write.all | deals.write.own",
+        "POST /organizations/:orgId/deals/:dealId/move :: auth + membership + deals.write.all | deals.write.own",
         "POST /organizations/:orgId/deals/:dealId/unarchive :: auth + membership + deals.write.all | deals.write.own",
         "POST /organizations/:orgId/invitations :: auth + membership + members.manage",
       ]

@@ -14,6 +14,7 @@ import {
   archiveDealRequestSchema,
   createDealRequestSchema,
   dealListQuerySchema,
+  moveDealRequestSchema,
   updateDealRequestSchema,
 } from "@atlas/contracts";
 import type {
@@ -21,6 +22,7 @@ import type {
   CreateDealRequest,
   Deal,
   DealListQuery,
+  MoveDealRequest,
   Page,
   Role,
   UpdateDealRequest,
@@ -95,6 +97,22 @@ export class DealsController {
     @Body(new ZodValidationPipe(updateDealRequestSchema)) body: UpdateDealRequest,
   ): Promise<Deal> {
     return this.deals.update(user, orgId, membership.role, dealId, body);
+  }
+
+  /**
+   * The only way to change a deal's stage (D-052, D-057). The guard admits write-all and write-own
+   * callers; the RPC then enforces ownership against the locked deal row.
+   */
+  @Post(":dealId/move")
+  @HttpCode(HttpStatus.OK)
+  @RequireCapability(WRITE)
+  move(
+    @CurrentUser() user: RequestUser,
+    @Param("orgId") orgId: string,
+    @Param("dealId", dealIdPipe) dealId: string,
+    @Body(new ZodValidationPipe(moveDealRequestSchema)) body: MoveDealRequest,
+  ): Promise<Deal> {
+    return this.deals.move(user, orgId, dealId, body);
   }
 
   @Post(":dealId/archive")

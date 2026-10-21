@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PinoLogger } from "nestjs-pino";
 import { DomainError } from "../common/errors/domain-error.js";
 import type { UserSupabaseClient } from "../supabase/supabase-client.factory.js";
@@ -67,4 +67,39 @@ describe("DealsRepository constraint mapping (by constraint name)", () => {
       "INTERNAL_ERROR",
     );
   });
+});
+
+describe("DealsRepository.moveToStage", () => {
+  const DEAL = "33333333-3333-4333-8333-333333333333";
+  const STAGE = "22222222-2222-4222-8222-222222222222";
+
+  function rpcClient(result: { data: unknown; error: unknown }) {
+    const rpc = vi.fn(() => Promise.resolve(result));
+    return { client: { rpc } as unknown as UserSupabaseClient, rpc };
+  }
+
+  it("maps the arguments to the RPC's p_* parameters", async () => {
+    const { client, rpc } = rpcClient({ data: [], error: null });
+    const repo = new DealsRepository(logger);
+    // An empty result is a bug in the function, not a client error.
+    await expect(repo.moveToStage(client, ORG, DEAL, STAGE, 7)).rejects.toThrow(/no row/);
+    expect(rpc).toHaveBeenCalledWith("move_deal_to_stage", {
+      p_org_id: ORG,
+      p_deal_id: DEAL,
+      p_to_stage_id: STAGE,
+      p_expected_version: 7,
+    });
+  });
+
+  it.each(["VERSION_CONFLICT", "DEAL_ARCHIVED", "STAGE_NOT_IN_PIPELINE", "NOT_FOUND", "FORBIDDEN"])(
+    "maps the RPC's %s to the same API code",
+    async (code) => {
+      const { client } = rpcClient({
+        data: null,
+        error: { name: "PostgrestError", code: "P0001", message: code, details: "", hint: "" },
+      });
+      const repo = new DealsRepository(logger);
+      await expect(repo.moveToStage(client, ORG, DEAL, STAGE, 1)).rejects.toMatchObject({ code });
+    },
+  );
 });

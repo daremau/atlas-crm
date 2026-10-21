@@ -89,6 +89,7 @@ describe("deals: access", () => {
       () => api().post(BASE).send({ name: "A" }),
       () => api().get(`${BASE}/${DEAL_ID}`),
       () => api().patch(`${BASE}/${DEAL_ID}`).send({ expectedVersion: 1, name: "A" }),
+      () => api().post(`${BASE}/${DEAL_ID}/move`).send({ stageId: STAGE_ID, expectedVersion: 1 }),
       () => api().post(`${BASE}/${DEAL_ID}/archive`).send({ expectedVersion: 1 }),
       () => api().post(`${BASE}/${DEAL_ID}/unarchive`).send({ expectedVersion: 1 }),
     ];
@@ -407,6 +408,57 @@ describe("archive / unarchive", () => {
       (await api().post(`${BASE}/${DEAL_ID}/archive`).set(auth()).send({ expectedVersion: 1 }))
         .status,
     ).toBe(404);
+  });
+});
+
+describe("POST deals/:dealId/move", () => {
+  const body = { stageId: STAGE_ID, expectedVersion: 3 };
+
+  beforeEach(() => {
+    t.deals.moveToStage.mockReset().mockResolvedValue({
+      record: record(1, { version: 4 }),
+      fromStageId: "55555555-5555-4555-8555-555555555555",
+      moved: true,
+    });
+  });
+
+  it("passes the route ids and body to the repository and returns the moved deal", async () => {
+    const res = await api().post(`${BASE}/${DEAL_ID}/move`).set(auth()).send(body);
+    expect(res.status).toBe(200);
+    expect(dealSchema.parse(res.body).version).toBe(4);
+    expect(t.deals.moveToStage).toHaveBeenCalledWith(
+      expect.anything(),
+      ORG_ID,
+      DEAL_ID,
+      STAGE_ID,
+      3,
+    );
+  });
+
+  it("logs ids only, never the value or description", async () => {
+    await api().post(`${BASE}/${DEAL_ID}/move`).set(auth()).send(body).expect(200);
+    const line = t.logs.lines().find((entry) => entry["operation"] === "deals.move");
+    expect(line).toMatchObject({ dealId: DEAL_ID, toStageId: STAGE_ID, moved: true });
+    expect(JSON.stringify(line)).not.toContain("1250");
+  });
+
+  it("surfaces the RPC's domain errors as Problem Details", async () => {
+    t.deals.moveToStage.mockRejectedValue(new DomainError("DEAL_ARCHIVED"));
+    const res = await api().post(`${BASE}/${DEAL_ID}/move`).set(auth()).send(body);
+    expect(res.status).toBe(409);
+    expect(problemDetailsSchema.parse(res.body).code).toBe("DEAL_ARCHIVED");
+  });
+
+  it("rejects extra keys, a bad uuid, a bad deal id and a missing version with 400", async () => {
+    for (const bad of [
+      { ...body, pipelineId: STAGE_ID },
+      { ...body, stageId: "nope" },
+      { stageId: STAGE_ID },
+    ]) {
+      expect((await api().post(`${BASE}/${DEAL_ID}/move`).set(auth()).send(bad)).status).toBe(400);
+    }
+    expect((await api().post(`${BASE}/nope/move`).set(auth()).send(body)).status).toBe(400);
+    expect(t.deals.moveToStage).not.toHaveBeenCalled();
   });
 });
 

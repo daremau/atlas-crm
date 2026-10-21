@@ -107,6 +107,18 @@ export const archiveDealRequestSchema = z.strictObject(
 
 export type ArchiveDealRequest = z.infer<typeof archiveDealRequestSchema>;
 
+/**
+ * `POST /organizations/:orgId/deals/:dealId/move` (CRM-024). Moves the deal to another stage of its
+ * own pipeline. `expectedVersion` is the optimistic-concurrency check; moving to the stage the deal
+ * is already in is an idempotent no-op (after the version check).
+ */
+export const moveDealRequestSchema = z.strictObject(
+  { stageId: z.uuid({ error: "Choose a valid stage" }), expectedVersion: expectedVersionField },
+  strictOptions("stageId, expectedVersion"),
+);
+
+export type MoveDealRequest = z.infer<typeof moveDealRequestSchema>;
+
 export const dealSchema = z.object({
   id: z.uuid(),
   name: z.string(),

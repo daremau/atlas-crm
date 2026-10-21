@@ -35,6 +35,7 @@ export const ERROR_CODES = {
   INVITATION_LIMIT_REACHED: { status: 409, title: "Too many pending invitations" },
   LAST_OWNER: { status: 409, title: "An organization must keep at least one owner" },
   ORGANIZATION_SLUG_TAKEN: { status: 409, title: "Organization slug already taken" },
+  DEAL_ARCHIVED: { status: 409, title: "Archived deals cannot be moved" },
   VERSION_CONFLICT: { status: 409, title: "This record changed since you loaded it" },
   PAYLOAD_TOO_LARGE: { status: 413, title: "Payload too large" },
   INTERNAL_ERROR: { status: 500, title: "Internal server error" },

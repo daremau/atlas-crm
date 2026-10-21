@@ -136,4 +136,11 @@ describe("DB mirror tripwire", () => {
     expect(rolesWith("deals.write.own")).toEqual(["OWNER", "ADMIN", "SALES_REP"]);
     expect(rolesWith("deals.read.all")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
   });
+
+  // CRM-024 (D-004): the audit_events SELECT policy `audit_events_select_audit_readers` hard-codes
+  // array['OWNER', 'ADMIN', 'MANAGER']. IF THE CAPABILITY MAP CHANGES who holds audit.read, ship a
+  // new migration that replaces that policy, then update this test.
+  it("audit.read matches the roles hard-coded in the audit_events RLS policy", () => {
+    expect(rolesWith("audit.read")).toEqual(["OWNER", "ADMIN", "MANAGER"]);
+  });
 });

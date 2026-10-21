@@ -70,7 +70,7 @@ async function pipelineOf(id: string) {
   return pipelineSchema.parse(first);
 }
 
-/** Moves a deal's stage as the table owner: CRM-024's RPC will do this for real. */
+/** Test shortcut: moves a stage as the service role, without history, audit or outbox rows (the move RPC is covered in deals-move.int.test.ts). */
 async function moveStage(dealId: string, stageId: string): Promise<void> {
   const { error } = await getAdminClient()
     .from("deals")

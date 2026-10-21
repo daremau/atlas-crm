@@ -8,6 +8,7 @@ import type {
   Deal,
   DealListQuery,
   DealSort,
+  MoveDealRequest,
   Page,
   Role,
   UpdateDealRequest,
@@ -177,6 +178,42 @@ export class DealsService {
       toWrite(input),
     );
     this.logOperation("deal.update", user, orgId, dealId, startedAt);
+    return record.deal;
+  }
+
+  /**
+   * Moves a deal to another stage of its pipeline (CRM-024). Deliberately thin: the RPC is
+   * authoritative for membership, ownership, archive state, stage membership and the version check
+   * (one round trip, no TOCTOU), and writes history, audit and outbox rows atomically (D-057).
+   */
+  async move(
+    user: RequestUser,
+    orgId: string,
+    dealId: string,
+    input: MoveDealRequest,
+  ): Promise<Deal> {
+    const startedAt = performance.now();
+    const { record, fromStageId, moved } = await this.deals.moveToStage(
+      this.supabase.forUser(user),
+      orgId,
+      dealId,
+      input.stageId,
+      input.expectedVersion,
+    );
+    // Ids only: never the value or the description (D-053).
+    this.logger.info(
+      {
+        operation: "deals.move",
+        organizationId: orgId,
+        userId: user.id,
+        dealId,
+        fromStageId,
+        toStageId: input.stageId,
+        moved,
+        durationMs: Math.round(performance.now() - startedAt),
+      },
+      "Deal moved",
+    );
     return record.deal;
   }
 
