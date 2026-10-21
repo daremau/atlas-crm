@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { z } from "zod";
 import { can } from "@atlas/contracts";
 import { getContact } from "@/features/contacts/api";
+import { canCreateDeal } from "@/features/deals/permissions";
+import { RelatedDealsSection } from "@/features/deals/related-deals-section";
 import { ContactDetail } from "@/features/contacts/contact-detail";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { ApiError } from "@/lib/api/errors";
@@ -61,6 +65,17 @@ export default async function ContactPage({
       currentUserId={userId}
       canWrite={membership !== null && can(membership.capabilities, "contacts.write")}
       initialNotice={notice === "created" ? "Contact created" : ""}
+      dealsSection={
+        membership !== null ? (
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <RelatedDealsSection
+              orgId={current.id}
+              owner={{ kind: "contact", id: contact.id }}
+              canWrite={canCreateDeal(membership.capabilities)}
+            />
+          </Suspense>
+        ) : null
+      }
     />
   );
 }

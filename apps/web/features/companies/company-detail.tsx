@@ -24,6 +24,8 @@ interface CompanyDetailProps {
   initialNotice: string;
   /** Server-rendered section below the fields (the company's contacts). */
   contactsSection?: ReactNode;
+  /** Server-rendered section below the contacts (the company's deals). */
+  dealsSection?: ReactNode;
 }
 
 /** The company header and fields, with inline edit and archive/unarchive. */
@@ -36,6 +38,7 @@ export function CompanyDetail({
   canWrite,
   initialNotice,
   contactsSection,
+  dealsSection,
 }: CompanyDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
@@ -166,6 +169,8 @@ export function CompanyDetail({
       )}
 
       {contactsSection}
+
+      {dealsSection}
 
       <ConfirmDialog
         open={confirming}

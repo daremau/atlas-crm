@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { CompanyCombobox } from "@/features/companies/company-combobox";
 import type { CompanyOption } from "@/features/companies/search";
-import { withChange } from "@/features/shared/list-params";
+import { isListSort, withChange } from "@/features/shared/list-params";
+import type { ListSort } from "@/features/shared/list-params";
 import { clearFilters, hasActiveFilters, listHref } from "./list-params";
 import type { ContactListParams } from "./list-params";
 
-const SORT_OPTIONS: readonly SortOption[] = [
+const SORT_OPTIONS: readonly SortOption<ListSort>[] = [
   { value: "name:asc", label: "Name, A to Z" },
   { value: "name:desc", label: "Name, Z to A" },
   { value: "updatedAt:desc", label: "Recently updated" },
@@ -104,6 +105,7 @@ export function ContactsFilters({
         />
 
         <SortMenu
+          isSort={isListSort}
           id="sort-menu"
           sort={params.sort}
           dir={params.dir}

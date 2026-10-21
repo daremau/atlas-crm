@@ -65,3 +65,18 @@ export async function setContactArchivedRequest(
     { method: "POST", body, schema: contactSchema },
   );
 }
+
+/**
+ * The first `limit` active contacts matching `q` (name or email), optionally of one company, by
+ * name (contact combobox, D-049).
+ */
+export async function searchContacts(
+  orgId: string,
+  filter: { q: string; companyId: string | undefined },
+  limit: number,
+) {
+  const query = new URLSearchParams({ limit: String(limit), sort: "name", archived: "active" });
+  if (filter.q !== "") query.set("q", filter.q);
+  if (filter.companyId !== undefined) query.set("companyId", filter.companyId);
+  return apiFetch(`${contactsPath(orgId)}?${query.toString()}`, { schema: contactPageSchema });
+}
