@@ -38,6 +38,21 @@ describe("cleanMoneyInput", () => {
     expect(cleanMoneyInput("abc")).toBe("abc");
   });
 
+  it("leaves commas that are not thousands separators for the contract to reject", () => {
+    for (const odd of ["2000,50", "1,25", "1,2345", ",500", "1,250,5"]) {
+      expect(cleanMoneyInput(odd), odd).toBe(odd);
+      expect(moneyAmountSchema.safeParse(cleanMoneyInput(odd)).success, odd).toBe(false);
+    }
+    expect(moneyAmountSchema.safeParse(cleanMoneyInput("12,345,678"))).toMatchObject({
+      success: true,
+      data: "12345678.00",
+    });
+    expect(moneyAmountSchema.safeParse(cleanMoneyInput("1,250.50"))).toMatchObject({
+      success: true,
+      data: "1250.50",
+    });
+  });
+
   it("feeds the contract: valid input pads to two decimals, the rest is rejected", () => {
     const parse = (text: string) => moneyAmountSchema.safeParse(cleanMoneyInput(text));
     expect(parse("1,250.5")).toMatchObject({ success: true, data: "1250.50" });

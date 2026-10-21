@@ -47,7 +47,7 @@ function NameCell({ row }: { row: DealRow }) {
 
 function ValueText({ row }: { row: DealRow }) {
   return (
-    <span className="tabular-nums [overflow-wrap:anywhere]">
+    <span className="tabular-nums [overflow-wrap:anywhere] md:[overflow-wrap:normal]">
       {formatMoney(row.value, row.currency)}
     </span>
   );
@@ -189,6 +189,10 @@ export function DealsTable({ rows, params }: { rows: DealRow[]; params: DealList
                       "px-3 py-2 align-middle [overflow-wrap:anywhere]",
                       cell.column.id === "name" ? "min-w-40" : undefined,
                       cell.column.id === "value" ? "text-right" : undefined,
+                      // Never wrap a number or a stage name mid-word; the name column absorbs the squeeze.
+                      cell.column.id === "value" || cell.column.id === "stage"
+                        ? "whitespace-nowrap"
+                        : undefined,
                     )}
                   >
                     <table.FlexRender cell={cell} />

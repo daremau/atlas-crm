@@ -104,6 +104,10 @@ function ComboboxContent({
   >) {
   return (
     <ComboboxPrimitive.Portal>
+      {/* The popup is modal: it traps focus and hides the page from assistive technology. A
+          transparent full-screen backdrop makes that visible to axe's modal detection, which
+          otherwise reports aria-hidden-focus on the hidden page at phone width (CRM-022 QA F3). */}
+      <ComboboxPrimitive.Backdrop className="fixed inset-0 z-50" />
       <ComboboxPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}

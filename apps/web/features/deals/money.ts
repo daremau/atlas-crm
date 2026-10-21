@@ -57,7 +57,12 @@ export function formatMoney(
  * `moneyAmountSchema`; the two-decimal padding is the contract's `normalizeMoney`.
  */
 export function cleanMoneyInput(raw: string): string {
-  return raw.trim().replaceAll(",", "");
+  const text = raw.trim();
+  // Only real thousands separators go ("1,250.50", "12,345,678"). A comma anywhere else ("2000,50",
+  // "1,25") stays, so the contract rejects it instead of silently changing the amount.
+  return GROUPED_INTEGER.test(text) ? text.replaceAll(",", "") : text;
 }
+
+const GROUPED_INTEGER = /^\d{1,3}(,\d{3})+(\.\d*)?$/;
 
 export { normalizeMoney };

@@ -112,7 +112,7 @@ test("invalid amounts show a human error and nothing is created", async ({ page 
   await ownerWithOrg(page);
   await page.goto("/app/deals/new");
   await page.getByLabel("Name").fill("Bad amounts");
-  for (const bad of ["1.234", "-5", "abc"]) {
+  for (const bad of ["1.234", "-5", "abc", "2000,50"]) {
     await page.getByLabel("Value").fill(bad);
     await page.getByRole("button", { name: "Create deal" }).click();
     await expect(page.getByText("Enter an amount like 1250 or 1250.50")).toBeVisible();
@@ -526,6 +526,11 @@ test("no serious accessibility violations on list, form (combobox open), detail 
 }) => {
   const { email, slug } = await ownerWithOrg(page);
   const company = await apiCreateCompany(email, slug, { name: "Axe Co" });
+  await apiCreateContact(email, slug, {
+    firstName: "Axe",
+    lastName: "Person",
+    companyId: company.id,
+  });
   const deal = await apiCreateDeal(email, slug, {
     name: "Axe deal",
     value: "100",
@@ -559,6 +564,15 @@ test("no serious accessibility violations on list, form (combobox open), detail 
 
   await page.goto(`/app/companies/${company.id}`);
   await expect(page.getByRole("region", { name: "Deals" })).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+
+  // Phone width, contact picker open: nothing focusable may stay inside an aria-hidden region.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/app/deals/new?companyId=${company.id}`);
+  await openPicker(contactBox(page), page);
+  await expectNoSeriousAxeViolations(page);
+  await page.keyboard.press("Escape");
+  await openPicker(companyBox(page), page);
   await expectNoSeriousAxeViolations(page);
 });
 

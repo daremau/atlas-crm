@@ -15,8 +15,11 @@ const STYLES: Record<StageType, string> = {
  */
 export function StageBadge({ name, type }: { name: string; type: StageType }) {
   return (
-    <Badge variant="secondary" className={cn("h-auto min-h-5 whitespace-normal", STYLES[type])}>
-      <span className="[overflow-wrap:anywhere]">{name}</span>
+    <Badge
+      variant="secondary"
+      className={cn("h-auto min-h-5 whitespace-normal md:whitespace-nowrap", STYLES[type])}
+    >
+      <span className="[overflow-wrap:anywhere] md:[overflow-wrap:normal]">{name}</span>
       {type === "OPEN" ? null : <span className="sr-only"> ({STAGE_TYPE_LABELS[type]})</span>}
     </Badge>
   );
