@@ -282,6 +282,17 @@ Fields (all optional except that one name is required): `firstName`, `lastName` 
 
 List query: `limit` (1-100, default 25), `cursor`, `sort` (`name` | `createdAt` | `updatedAt`, default `name`; `name` sorts by full name), `dir`, `companyId`, `ownerId`, `archived` (`active` default | `archived` | `all`), `q` (case-insensitive substring of the full name or email, at most 100 characters; `%`, `_` and `\` are literal). Versioning, archive idempotency and cursors work exactly as for companies.
 
+### Activities (API)
+
+An append-only log of interactions (D-061, D-062). No UI yet (CRM-027).
+
+| Route                                          | Capability         | Notes                                                                         |
+| ---------------------------------------------- | ------------------ | ----------------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/activities`  | `activities.read`  | Newest first, keyset paged; exactly one of `dealId`, `companyId`, `contactId` |
+| `POST /api/v1/organizations/:orgId/activities` | `activities.write` | Log a `NOTE`, `CALL`, `MEETING` or `EMAIL`; `201`                             |
+
+Create body (strict): `type`, `body` (1 to 10000 characters), optional `occurredAt` (ISO 8601 with offset; defaults to now, at most 5 minutes in the future) and at least one of `companyId`, `contactId`, `dealId`. `actorId`, `organizationId` and `metadata` are rejected with `400`, and so is `SYSTEM`: only the database writes those (a deal stage move adds one, with `body: null` and `metadata: { kind: "deal.stage_changed", fromStageId, toStageId, fromStageName, toStageName }`). A link to a record that is not in the organization (another tenant's, or nonexistent) is `422 COMPANY_NOT_FOUND`, `CONTACT_NOT_FOUND` or `DEAL_NOT_FOUND`. The list takes `type`, `limit` (1 to 100, default 25) and `cursor`; filtering by none or by more than one owner returns `400`. A company's list shows only activities linked to the company itself, not those of its contacts or deals. There is no edit or delete.
+
 ### Deals (API)
 
 | Method and path                                    | Capability                             | Description                                                                       |

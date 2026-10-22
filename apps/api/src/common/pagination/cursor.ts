@@ -100,3 +100,25 @@ export function encodeSortedCursor(cursor: SortedCursor): string {
 export function decodeSortedCursor(raw: string): SortedCursor {
   return decode(raw, sortedCursorSchema);
 }
+
+/**
+ * Keyset position for lists ordered by `(occurred_at desc, id desc)` (activities, CRM-026).
+ * `occurredAt` is the database's own timestamp string at full microsecond precision.
+ */
+export interface OccurredAtIdCursor {
+  occurredAt: string;
+  id: string;
+}
+
+const occurredAtIdCursorSchema = z.strictObject({
+  occurredAt: z.iso.datetime({ offset: true }),
+  id: z.uuid(),
+});
+
+export function encodeOccurredAtIdCursor(cursor: OccurredAtIdCursor): string {
+  return encode({ occurredAt: cursor.occurredAt, id: cursor.id });
+}
+
+export function decodeOccurredAtIdCursor(raw: string): OccurredAtIdCursor {
+  return decode(raw, occurredAtIdCursorSchema);
+}

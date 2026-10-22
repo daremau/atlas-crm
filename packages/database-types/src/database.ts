@@ -5,6 +5,77 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      activities: {
+        Row: {
+          actor_id: string | null;
+          body: string | null;
+          company_id: string | null;
+          contact_id: string | null;
+          created_at: string;
+          deal_id: string | null;
+          id: string;
+          metadata: Json | null;
+          occurred_at: string;
+          organization_id: string;
+          type: string;
+        };
+        Insert: {
+          actor_id?: string | null;
+          body?: string | null;
+          company_id?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          deal_id?: string | null;
+          id?: string;
+          metadata?: Json | null;
+          occurred_at?: string;
+          organization_id: string;
+          type: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          body?: string | null;
+          company_id?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          deal_id?: string | null;
+          id?: string;
+          metadata?: Json | null;
+          occurred_at?: string;
+          organization_id?: string;
+          type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "activities_company_fkey";
+            columns: ["organization_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "activities_contact_fkey";
+            columns: ["organization_id", "contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "activities_deal_fkey";
+            columns: ["organization_id", "deal_id"];
+            isOneToOne: false;
+            referencedRelation: "deals";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "activities_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           action: string;

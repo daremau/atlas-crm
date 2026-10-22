@@ -3,6 +3,8 @@ import { DomainError } from "../errors/domain-error.js";
 import {
   decodeCreatedAtIdCursor,
   decodeNameIdCursor,
+  decodeOccurredAtIdCursor,
+  encodeOccurredAtIdCursor,
   decodeSortedCursor,
   encodeSortedCursor,
   encodeCreatedAtIdCursor,
@@ -111,5 +113,27 @@ describe("sorted cursor", () => {
       expect(error).toBeInstanceOf(DomainError);
       expect((error as DomainError).code).toBe("VALIDATION_FAILED");
     }
+  });
+});
+
+describe("occurred-at cursor", () => {
+  const occurredAt = "2026-10-15T12:00:00.123456+00:00";
+
+  it("round-trips, keeping microsecond precision", () => {
+    expect(decodeOccurredAtIdCursor(encodeOccurredAtIdCursor({ occurredAt, id }))).toEqual({
+      occurredAt,
+      id,
+    });
+  });
+
+  it.each([
+    ["garbage", "%%%not-a-cursor"],
+    ["a created-at cursor", b64({ createdAt: occurredAt, id })],
+    ["not a date", b64({ occurredAt: "yesterday", id })],
+    ["id not a uuid", b64({ occurredAt, id: "nope" })],
+    ["an injected filter", b64({ occurredAt: "2026-01-01T00:00:00Z),id.gt.0", id })],
+    ["extra key", b64({ occurredAt, id, extra: 1 })],
+  ])("rejects %s with VALIDATION_FAILED", (_label, raw) => {
+    expect(() => decodeOccurredAtIdCursor(raw)).toThrow(DomainError);
   });
 });

@@ -2,6 +2,9 @@ import { z } from "zod";
 import {
   acceptInvitationResponseSchema,
   archiveCompanyRequestSchema,
+  activityListQuerySchema,
+  activityPageSchema,
+  activitySchema,
   archiveContactRequestSchema,
   archiveDealRequestSchema,
   companyListQuerySchema,
@@ -14,6 +17,7 @@ import {
   dealPageSchema,
   dealSchema,
   createCompanyRequestSchema,
+  createActivityRequestSchema,
   createContactRequestSchema,
   createDealRequestSchema,
   createInvitationRequestSchema,
@@ -60,6 +64,8 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   CompanyPage: companyPageSchema,
   Pipeline: pipelineSchema,
   PipelinePage: pipelinePageSchema,
+  Activity: activitySchema,
+  ActivityPage: activityPageSchema,
   Contact: contactSchema,
   ContactPage: contactPageSchema,
   Deal: dealSchema,
@@ -287,6 +293,29 @@ export const ROUTES: readonly RouteDoc[] = [
     body: archiveCompanyRequestSchema,
     success: { status: 200, description: "The restored company", schema: "Company" },
     errors: [409],
+  },
+
+  // Activities
+  {
+    method: "get",
+    path: "/organizations/{orgId}/activities",
+    summary:
+      "List the activities of one deal, company or contact (exactly one filter; newest first, keyset pagination, optional type filter)",
+    tag: "Activities",
+    capability: "activities.read",
+    query: activityListQuerySchema,
+    success: { status: 200, description: "A page of activities", schema: "ActivityPage" },
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/activities",
+    summary:
+      "Log a note, call, meeting or email against a company, contact or deal (append-only; 422 COMPANY_NOT_FOUND, CONTACT_NOT_FOUND or DEAL_NOT_FOUND)",
+    tag: "Activities",
+    capability: "activities.write",
+    body: createActivityRequestSchema,
+    success: { status: 201, description: "The new activity", schema: "Activity" },
+    errors: [422],
   },
 
   // Contacts

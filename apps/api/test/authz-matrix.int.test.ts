@@ -222,6 +222,28 @@ const PROBES: Probe[] = [
         .send({ expectedVersion: 1 }),
   },
   {
+    name: "GET /organizations/:orgId/activities",
+    capability: "activities.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/activities?dealId=${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    // The deal does not exist, so an allowed caller reaches the handler and gets a 422.
+    name: "POST /organizations/:orgId/activities",
+    capability: "activities.write",
+    allowed: EVERYONE,
+    allowedStatus: 422,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/activities`)
+        .set(bearer(user))
+        .send({ type: "NOTE", body: "Matrix note", dealId: randomUUID() }),
+  },
+  {
     name: "GET /organizations/:orgId/contacts",
     capability: "contacts.read",
     allowed: EVERYONE,
