@@ -290,6 +290,12 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
   - **F2 (nit):** a stale "Move stage" on the deal page shows plain alert text and focus stays on the Move stage button (announced via `role="alert"`). Consider moving focus to the message in CRM-085 (keyboard pass).
   - F1 (archive/unarchive with a stale version succeeds when the record is already in the requested state) is the documented idempotent behaviour of D-044. No action.
 
+- QA follow-ups from CRM-027 (tester, PR #142; PASS):
+  - **F1 (minor):** at 390px the activity form's tap targets are under 44px (type pills 40px, submit 36px, When input 32px, Show more 40px). Same as CRM-009 F-1; fix in CRM-084.
+  - **F2 (minor):** after "Show older activity" the page scrolls to `#activity` but keyboard focus resets to `<body>`. Move focus to the Activity heading or the first new entry. Fix in CRM-085 (keyboard pass).
+  - **F3 (nit):** several clamped entries each have a button named only "Show more". Give each an accessible name tied to its entry (for example via `aria-describedby`). Fix in CRM-085.
+  - The `contacts.spec.ts` "Email" textbox failure the coder saw once did not reproduce (60/60 with `--repeat-each=3`).
+
 - E2E tests that sign users up through the UI do not clean them up (only users created through `@atlas/testing` are removed). Local-only noise until CRM-073.
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
