@@ -73,10 +73,13 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "GET /organizations/:orgId/members :: auth + membership + members.read",
         "GET /organizations/:orgId/pipelines :: auth + membership + organization.read",
         "GET /organizations/:orgId/pipelines/:pipelineId :: auth + membership + organization.read",
+        "GET /organizations/:orgId/tasks :: auth + membership + tasks.read.all",
+        "GET /organizations/:orgId/tasks/:taskId :: auth + membership + tasks.read.all",
         "PATCH /organizations/:orgId/companies/:companyId :: auth + membership + companies.write",
         "PATCH /organizations/:orgId/contacts/:contactId :: auth + membership + contacts.write",
         "PATCH /organizations/:orgId/deals/:dealId :: auth + membership + deals.write.all | deals.write.own",
         "PATCH /organizations/:orgId/members/:userId :: auth + membership + members.manage",
+        "PATCH /organizations/:orgId/tasks/:taskId :: auth + membership + tasks.write.all | tasks.write.own",
         "POST /invitations/accept :: auth",
         "POST /invitations/preview :: auth",
         "POST /organizations :: auth",
@@ -92,6 +95,11 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "POST /organizations/:orgId/deals/:dealId/move :: auth + membership + deals.write.all | deals.write.own",
         "POST /organizations/:orgId/deals/:dealId/unarchive :: auth + membership + deals.write.all | deals.write.own",
         "POST /organizations/:orgId/invitations :: auth + membership + members.manage",
+        "POST /organizations/:orgId/tasks :: auth + membership + tasks.write.all | tasks.write.own",
+        "POST /organizations/:orgId/tasks/:taskId/archive :: auth + membership + tasks.write.all | tasks.write.own",
+        "POST /organizations/:orgId/tasks/:taskId/complete :: auth + membership + tasks.write.all | tasks.write.own",
+        "POST /organizations/:orgId/tasks/:taskId/reopen :: auth + membership + tasks.write.all | tasks.write.own",
+        "POST /organizations/:orgId/tasks/:taskId/unarchive :: auth + membership + tasks.write.all | tasks.write.own",
       ]
     `);
   });

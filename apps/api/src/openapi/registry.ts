@@ -42,6 +42,12 @@ import {
   updateContactRequestSchema,
   updateDealRequestSchema,
   updateMemberRoleRequestSchema,
+  createTaskRequestSchema,
+  taskListQuerySchema,
+  taskPageSchema,
+  taskSchema,
+  taskVersionRequestSchema,
+  updateTaskRequestSchema,
 } from "@atlas/contracts";
 import type { ComponentName, RouteDoc } from "./route-doc.js";
 
@@ -70,6 +76,8 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   ContactPage: contactPageSchema,
   Deal: dealSchema,
   DealPage: dealPageSchema,
+  Task: taskSchema,
+  TaskPage: taskPageSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
 };
 
@@ -450,6 +458,91 @@ export const ROUTES: readonly RouteDoc[] = [
     capability: ["deals.write.all", "deals.write.own"],
     body: archiveDealRequestSchema,
     success: { status: 200, description: "The restored deal", schema: "Deal" },
+    errors: [409],
+  },
+
+  // Tasks (D-067 to D-069). Writes accept tasks.write.all OR tasks.write.own; a caller holding only
+  // .own is limited to tasks assigned to them (403 FORBIDDEN otherwise).
+  {
+    method: "get",
+    path: "/organizations/{orgId}/tasks",
+    summary:
+      "List tasks (keyset pagination; due date first by default with undated tasks last, or by created/updated date; filters by assignee (me, unassigned or a member), status, archive state, due-date range, overdue, company, contact and deal; search by title)",
+    tag: "Tasks",
+    capability: "tasks.read.all",
+    query: taskListQuerySchema,
+    success: { status: 200, description: "A page of tasks", schema: "TaskPage" },
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/tasks",
+    summary:
+      "Create a task (assigned to the caller unless assignedTo is given; a sales rep can only create tasks for themselves; links to a company, contact and deal are optional)",
+    tag: "Tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    body: createTaskRequestSchema,
+    success: { status: 201, description: "The new task", schema: "Task" },
+    errors: [422],
+  },
+  {
+    method: "get",
+    path: "/organizations/{orgId}/tasks/{taskId}",
+    summary: "One task",
+    tag: "Tasks",
+    capability: "tasks.read.all",
+    success: { status: 200, description: "The task", schema: "Task" },
+  },
+  {
+    method: "patch",
+    path: "/organizations/{orgId}/tasks/{taskId}",
+    summary:
+      "Update a task (not its status); expectedVersion is required (409 VERSION_CONFLICT if stale); a sales rep can only change tasks assigned to them",
+    tag: "Tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    body: updateTaskRequestSchema,
+    success: { status: 200, description: "The updated task", schema: "Task" },
+    errors: [409, 422],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/tasks/{taskId}/complete",
+    summary:
+      "Complete a task, atomically with its audit row and (when the task has links) a SYSTEM activity; expectedVersion is required (409 VERSION_CONFLICT if stale, 409 TASK_ARCHIVED); completing a completed task is a no-op",
+    tag: "Tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    body: taskVersionRequestSchema,
+    success: { status: 200, description: "The completed task", schema: "Task" },
+    errors: [409],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/tasks/{taskId}/reopen",
+    summary:
+      "Reopen a completed task, atomically with its audit row; expectedVersion is required (409 VERSION_CONFLICT if stale, 409 TASK_ARCHIVED); reopening an open task is a no-op",
+    tag: "Tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    body: taskVersionRequestSchema,
+    success: { status: 200, description: "The reopened task", schema: "Task" },
+    errors: [409],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/tasks/{taskId}/archive",
+    summary: "Archive (cancel) a task (idempotent when already archived)",
+    tag: "Tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    body: taskVersionRequestSchema,
+    success: { status: 200, description: "The archived task", schema: "Task" },
+    errors: [409],
+  },
+  {
+    method: "post",
+    path: "/organizations/{orgId}/tasks/{taskId}/unarchive",
+    summary: "Restore an archived task (idempotent when already active)",
+    tag: "Tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    body: taskVersionRequestSchema,
+    success: { status: 200, description: "The restored task", schema: "Task" },
     errors: [409],
   },
 

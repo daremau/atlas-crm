@@ -115,6 +115,9 @@ select is(
     'public.accept_invitation',
     -- No client write grants on organization_members (D-029); authorizes via authorize_member_change.
     'public.change_member_role',
+    -- No client update grant on tasks.status/completed_at, audit or activity metadata (D-068); the
+    -- only completion path, it authorizes the caller itself (membership, assignee, version).
+    'public.complete_task',
     -- No client write grants on organization_invitations; checks caller membership and role first.
     'public.create_invitation',
     -- Callers have no insert rights on organizations/members; only ever makes the caller OWNER.
@@ -126,6 +129,8 @@ select is(
     'public.move_deal_to_stage',
     -- No client write grants on organization_members (D-029); authorizes via authorize_member_change.
     'public.remove_member',
+    -- Mirror of complete_task: the only way to reopen a task (D-068).
+    'public.reopen_task',
     -- No client write grants on organization_invitations; checks caller membership and role first.
     'public.revoke_invitation'
   ]::text[],

@@ -19,6 +19,10 @@ export const ERROR_CODES = {
   PIPELINE_NOT_FOUND: { status: 422, title: "That pipeline does not exist in this organization" },
   STAGE_NOT_IN_PIPELINE: { status: 422, title: "That stage does not belong to the pipeline" },
   OWNER_NOT_MEMBER: { status: 422, title: "The owner must be a member of this organization" },
+  ASSIGNEE_NOT_MEMBER: {
+    status: 422,
+    title: "The assignee must be a member of this organization",
+  },
   // Raised by the database at commit if an organization would lack a default pipeline (D-051);
   // create_organization always creates one, so clients should never see it.
   DEFAULT_PIPELINE_REQUIRED: { status: 409, title: "An organization must keep a default pipeline" },
@@ -37,6 +41,7 @@ export const ERROR_CODES = {
   LAST_OWNER: { status: 409, title: "An organization must keep at least one owner" },
   ORGANIZATION_SLUG_TAKEN: { status: 409, title: "Organization slug already taken" },
   DEAL_ARCHIVED: { status: 409, title: "Archived deals cannot be moved" },
+  TASK_ARCHIVED: { status: 409, title: "Archived tasks cannot be completed or reopened" },
   VERSION_CONFLICT: { status: 409, title: "This record changed since you loaded it" },
   PAYLOAD_TOO_LARGE: { status: 413, title: "Payload too large" },
   INTERNAL_ERROR: { status: 500, title: "Internal server error" },

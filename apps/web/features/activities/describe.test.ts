@@ -47,6 +47,17 @@ describe("describeActivity", () => {
     );
   });
 
+  it("describes a completed task with the snapshotted title", () => {
+    const activity = make({
+      type: "SYSTEM",
+      body: null,
+      metadata: { kind: "task.completed", taskId: ID, title: "Send proposal" },
+    });
+    expect(describeActivity(activity, "Alice")).toBe(
+      "Alice completed the task \u201cSend proposal\u201d",
+    );
+  });
+
   it("copes with a SYSTEM entry without metadata", () => {
     expect(describeActivity(make({ type: "SYSTEM", body: null }), "Alice")).toBe(
       "Alice updated the deal",

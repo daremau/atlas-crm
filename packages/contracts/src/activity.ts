@@ -97,7 +97,17 @@ export const stageChangedMetadataSchema = z.object({
   toStageName: z.string(),
 });
 
-export const activityMetadataSchema = z.discriminatedUnion("kind", [stageChangedMetadataSchema]);
+/** Metadata of the SYSTEM entry `complete_task` writes (CRM-028; the title is a snapshot). */
+export const taskCompletedMetadataSchema = z.object({
+  kind: z.literal("task.completed"),
+  taskId: z.uuid(),
+  title: z.string(),
+});
+
+export const activityMetadataSchema = z.discriminatedUnion("kind", [
+  stageChangedMetadataSchema,
+  taskCompletedMetadataSchema,
+]);
 
 export type ActivityMetadata = z.infer<typeof activityMetadataSchema>;
 

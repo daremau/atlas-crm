@@ -144,6 +144,7 @@ export {
   activityTypeSchema,
   createActivityRequestSchema,
   stageChangedMetadataSchema,
+  taskCompletedMetadataSchema,
   userActivityTypeSchema,
 } from "./activity.js";
 export type {
@@ -154,3 +155,30 @@ export type {
   CreateActivityRequest,
   UserActivityType,
 } from "./activity.js";
+export {
+  TASK_ARCHIVED_FILTERS,
+  TASK_PRIORITIES,
+  TASK_SORTS,
+  TASK_STATUSES,
+  TASK_STATUS_FILTERS,
+  createTaskRequestSchema,
+  defaultTaskDirection,
+  taskListQuerySchema,
+  taskPageSchema,
+  taskPrioritySchema,
+  taskSchema,
+  taskStatusSchema,
+  taskVersionRequestSchema,
+  updateTaskRequestSchema,
+} from "./task.js";
+export type {
+  CreateTaskRequest,
+  Task,
+  TaskListQuery,
+  TaskPriority,
+  TaskSort,
+  TaskStatus,
+  TaskStatusFilter,
+  TaskVersionRequest,
+  UpdateTaskRequest,
+} from "./task.js";

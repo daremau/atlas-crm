@@ -15,12 +15,20 @@ const VERBS = {
   EMAIL: "logged an email",
 } as const;
 
-/** "Alice added a note", "Alice moved the deal from Qualified to Proposal". */
+/**
+ * "Alice added a note", "Alice moved the deal from Qualified to Proposal",
+ * "Alice completed the task "Send proposal"".
+ */
 export function describeActivity(activity: Activity, actor: string): string {
   if (activity.type === "SYSTEM") {
     const metadata = activity.metadata;
     if (metadata === null) return `${actor} updated the deal`;
-    return `${actor} moved the deal from ${metadata.fromStageName} to ${metadata.toStageName}`;
+    switch (metadata.kind) {
+      case "deal.stage_changed":
+        return `${actor} moved the deal from ${metadata.fromStageName} to ${metadata.toStageName}`;
+      case "task.completed":
+        return `${actor} completed the task “${metadata.title}”`;
+    }
   }
   return `${actor} ${VERBS[activity.type]}`;
 }
