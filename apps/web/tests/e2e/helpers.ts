@@ -212,6 +212,11 @@ export async function apiMoveDeal(
   })) as ApiDeal;
 }
 
+/** Archives a deal through the API (setup for the board's "card vanished" focus test). */
+export async function apiArchiveDeal(email: string, orgSlug: string, deal: ApiDeal): Promise<void> {
+  await apiRequest(email, orgSlug, `deals/${deal.id}/archive`, { expectedVersion: deal.version });
+}
+
 export async function apiUserId(email: string): Promise<string> {
   return (await apiSession(email)).userId;
 }

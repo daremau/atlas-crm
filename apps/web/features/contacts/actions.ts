@@ -21,7 +21,11 @@ import { contactFailure } from "./messages";
 import type { ContactActionState } from "./messages";
 import { isFormField } from "./schema";
 
-export type ContactResult = ContactActionState & { contact?: Contact };
+/**
+ * `latest` is set on a save conflict when the current record could be re-read, so the form can
+ * offer the field-level review (D-060). Without it the form falls back to "Load latest version".
+ */
+export type ContactResult = ContactActionState & { contact?: Contact; latest?: Contact };
 
 const idSchema = z.uuid();
 const ID_ERROR: ContactResult = { ok: false, formError: "That contact could not be found." };
@@ -39,6 +43,23 @@ function failure(error: unknown, action: Parameters<typeof contactFailure>[1]): 
   // The record moved on: refresh so the page behind the message shows what is current.
   if (result.conflict === true) refresh();
   return result;
+}
+
+/** A failed save: on a version conflict also re-read the record for the conflict review. */
+async function saveFailure(
+  error: unknown,
+  orgId: string,
+  contactId: string,
+): Promise<ContactResult> {
+  const result = failure(error, "save");
+  if (result.conflict !== true) return result;
+  try {
+    return { ...result, latest: await getContact(orgId, contactId) };
+  } catch (reread) {
+    if (!(reread instanceof ApiError)) throw reread;
+    // Archived and gone, or the API is unreachable: the form offers "Load latest version".
+    return result;
+  }
 }
 
 /** Server Action: validates again (never trust the client), calls the API, then redirects. */
@@ -70,7 +91,7 @@ export async function updateContact(
   try {
     contact = await updateContactRequest(ids.data[0], ids.data[1], body.data);
   } catch (error) {
-    return failure(error, "save");
+    return saveFailure(error, ids.data[0], ids.data[1]);
   }
   refresh();
   return { ok: true, contact };

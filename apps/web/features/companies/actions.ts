@@ -21,7 +21,11 @@ import { companyFailure } from "./messages";
 import type { CompanyActionState } from "./messages";
 import { isFormField } from "./schema";
 
-export type CompanyResult = CompanyActionState & { company?: Company };
+/**
+ * `latest` is set on a save conflict when the current record could be re-read, so the form can
+ * offer the field-level review (D-060). Without it the form falls back to "Load latest version".
+ */
+export type CompanyResult = CompanyActionState & { company?: Company; latest?: Company };
 
 const idSchema = z.uuid();
 const ID_ERROR: CompanyResult = { ok: false, formError: "That company could not be found." };
@@ -39,6 +43,23 @@ function failure(error: unknown, action: Parameters<typeof companyFailure>[1]): 
   // The record moved on: refresh so the page behind the message shows what is current.
   if (result.conflict === true) refresh();
   return result;
+}
+
+/** A failed save: on a version conflict also re-read the record for the conflict review. */
+async function saveFailure(
+  error: unknown,
+  orgId: string,
+  companyId: string,
+): Promise<CompanyResult> {
+  const result = failure(error, "save");
+  if (result.conflict !== true) return result;
+  try {
+    return { ...result, latest: await getCompany(orgId, companyId) };
+  } catch (reread) {
+    if (!(reread instanceof ApiError)) throw reread;
+    // Archived and gone, or the API is unreachable: the form offers "Load latest version".
+    return result;
+  }
 }
 
 /** Server Action: validates again (never trust the client), calls the API, then redirects. */
@@ -70,7 +91,7 @@ export async function updateCompany(
   try {
     company = await updateCompanyRequest(ids.data[0], ids.data[1], body.data);
   } catch (error) {
-    return failure(error, "save");
+    return saveFailure(error, ids.data[0], ids.data[1]);
   }
   refresh();
   return { ok: true, company };

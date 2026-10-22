@@ -2,10 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { Deal, Member, Pipeline } from "@atlas/contracts";
 import { ConflictNotice } from "@/components/conflict-notice";
+import { ConflictReview } from "@/components/conflict-review";
 import { FormError, SelectField, TextAreaField, TextField } from "@/components/form-parts";
 import { OwnerSelect } from "@/components/owner-select";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,17 @@ import { CompanyCombobox } from "@/features/companies/company-combobox";
 import type { CompanyOption } from "@/features/companies/search";
 import { ContactCombobox } from "@/features/contacts/contact-combobox";
 import type { ContactOption } from "@/features/contacts/search";
+import { conflictItems, mergeOnConflict } from "@/features/shared/conflict";
 import { createDeal, loadLatestDeal, updateDeal } from "./actions";
 import type { DealResult } from "./actions";
+import {
+  DEAL_EDIT_FIELDS,
+  DEAL_FIELD_LABELS,
+  dealEditValues,
+  formatDealField,
+  outputEditValues,
+} from "./conflict";
+import type { DealEditValues } from "./conflict";
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from "./money";
 import { changedFields, dealFormSchema, dealToFormValues, isFormField } from "./schema";
 import type { DealFormInput, DealFormOutput } from "./schema";
@@ -65,6 +75,13 @@ function contactOf(deal: Deal | undefined): ContactOption | null {
   return { id: linked.id, fullName: linked.fullName, email: null, companyName: null };
 }
 
+/** What the conflict review compares: the version the user opened, the latest, and their edits. */
+interface Review {
+  base: Deal;
+  latest: Deal;
+  mine: DealEditValues;
+}
+
 /**
  * Create / edit form. Edits send only the changed fields plus `expectedVersion`. On a version
  * conflict the user's input stays on screen and nothing is overwritten (D-044); "Load latest
@@ -75,6 +92,9 @@ export function DealForm(props: DealFormProps) {
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
   const [conflict, setConflict] = useState(false);
+  // Set when the latest record could be re-read: the field-level review (D-060).
+  const [review, setReview] = useState<Review | null>(null);
+  const [conflictCount, setConflictCount] = useState(0);
   // The version the user is editing: the loaded record, or the one fetched by "Load latest".
   const [base, setBase] = useState<Deal | undefined>(props.deal);
   // What the pickers show; the form values are just their ids.
@@ -114,9 +134,17 @@ export function DealForm(props: DealFormProps) {
   const pipelineIdValue = useWatch({ control, name: "pipelineId" });
   const selectedPipeline = pipelines.find((item) => item.id === pipelineIdValue);
 
-  function apply(result: DealResult) {
+  function apply(result: DealResult, mine?: DealEditValues) {
     if (result.ok) return;
     setConflict(result.conflict === true);
+    if (result.conflict === true) {
+      setConflictCount((count) => count + 1);
+      setReview(
+        base !== undefined && result.latest !== undefined && mine !== undefined
+          ? { base, latest: result.latest, mine }
+          : null,
+      );
+    }
     setFormError(result.formError);
     const pickers: Record<string, string> = {
       companyId: "deal-company",
@@ -136,6 +164,7 @@ export function DealForm(props: DealFormProps) {
   const onSubmit = handleSubmit((values) => {
     setFormError(undefined);
     setConflict(false);
+    setReview(null);
     if (base === undefined) {
       startTransition(async () => {
         // On success the action redirects to the new deal and never returns.
@@ -158,7 +187,7 @@ export function DealForm(props: DealFormProps) {
         props.onDone?.(result.deal);
         return;
       }
-      apply(result);
+      apply(result, outputEditValues(values));
     });
   });
 
@@ -173,12 +202,66 @@ export function DealForm(props: DealFormProps) {
         setContact(contactOf(result.deal));
         reset(dealToFormValues(result.deal, { currency: DEFAULT_CURRENCY }));
         setConflict(false);
+        setReview(null);
         setFormError(undefined);
         announce?.("Loaded the latest version. Your edits were replaced.");
       } else {
         apply(result);
       }
     });
+  }
+
+  // Names for the review text; ids are never shown.
+  const reviewItems = useMemo(() => {
+    if (review === null) return [];
+    const owners = new Map(members.map((member) => [member.userId, member.displayName]));
+    const companies = new Map<string, string>();
+    for (const option of [review.base.company, review.latest.company, company]) {
+      if (option !== null) companies.set(option.id, option.name);
+    }
+    const contacts = new Map<string, string>();
+    for (const linked of [review.base.primaryContact, review.latest.primaryContact]) {
+      if (linked !== null) contacts.set(linked.id, linked.fullName);
+    }
+    if (contact !== null) contacts.set(contact.id, contact.fullName);
+    const latestValues = dealEditValues(review.latest);
+    const merge = mergeOnConflict(
+      DEAL_EDIT_FIELDS,
+      dealEditValues(review.base),
+      latestValues,
+      review.mine,
+    );
+    return conflictItems(
+      DEAL_EDIT_FIELDS,
+      merge,
+      latestValues,
+      review.mine,
+      DEAL_FIELD_LABELS,
+      (field, values) => formatDealField(field, values, { owners, companies, contacts }),
+    );
+  }, [review, members, company, contact]);
+
+  /** Puts the user's edits on top of the latest version in the form. Does not save. */
+  function applyMine() {
+    if (review === null) return;
+    const { base: opened, latest, mine } = review;
+    const merge = mergeOnConflict(
+      DEAL_EDIT_FIELDS,
+      dealEditValues(opened),
+      dealEditValues(latest),
+      mine,
+    );
+    setBase(latest);
+    reset({ ...dealToFormValues(latest, { currency: DEFAULT_CURRENCY }), ...merge.values });
+    // A picker shows the latest option where the merge took their value; otherwise it is mine.
+    if (merge.values.companyId === (latest.companyId ?? "")) setCompany(companyOf(latest));
+    if (merge.values.primaryContactId === (latest.primaryContactId ?? "")) {
+      setContact(contactOf(latest));
+    }
+    setConflict(false);
+    setReview(null);
+    setFormError(undefined);
+    announce?.("Your changes are on top of the latest version. Review them, then save.");
   }
 
   const submitLabel = props.mode === "create" ? "Create deal" : "Save changes";
@@ -368,8 +451,20 @@ export function DealForm(props: DealFormProps) {
         <p className="text-sm text-muted-foreground">Stage changes come from the pipeline board.</p>
       ) : null}
 
-      <FormError message={formError} />
-      {conflict ? <ConflictNotice pending={pending} onLoadLatest={loadLatest} /> : null}
+      <FormError message={review === null ? formError : undefined} />
+      {conflict && review !== null ? (
+        <ConflictReview
+          entity="deal"
+          items={reviewItems}
+          pending={pending}
+          sequence={conflictCount}
+          onApply={applyMine}
+          onDiscard={loadLatest}
+        />
+      ) : null}
+      {conflict && review === null ? (
+        <ConflictNotice pending={pending} onLoadLatest={loadLatest} />
+      ) : null}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel !== undefined ? (

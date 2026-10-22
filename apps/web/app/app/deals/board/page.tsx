@@ -133,7 +133,13 @@ export default async function PipelineBoardPage({
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Deals</h1>
+        <h1
+          id="board-heading"
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight outline-none"
+        >
+          Deals
+        </h1>
         <div className="flex flex-wrap items-center gap-3">
           <ViewSwitch active="board" {...switchProps} />
           {canCreate && cards.length > 0 ? (

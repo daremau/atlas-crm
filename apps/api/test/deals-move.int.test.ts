@@ -266,4 +266,76 @@ describe("POST /deals/:dealId/move", () => {
       .send({ expectedVersion: deal.version, stageId: wonId });
     expect(res.status).toBe(400);
   });
+  it("a move invalidates an open edit form: PATCH with the pre-move version is 409, data unchanged", async () => {
+    const deal = await createDeal(rep, { name: "Before" });
+    const moved = await move(rep, deal, qualifiedId, deal.version);
+    expect(moved.status).toBe(200);
+    const stale = await api()
+      .patch(`${url()}/${deal.id}`)
+      .set(bearer(rep))
+      .send({ expectedVersion: deal.version, name: "After" });
+    expect(stale.status).toBe(409);
+    expect(problemCode(stale)).toBe("VERSION_CONFLICT");
+    const reread = await api().get(`${url()}/${deal.id}`).set(bearer(owner));
+    expect(dealSchema.parse(reread.body)).toMatchObject({
+      name: "Before",
+      stageId: qualifiedId,
+      version: deal.version + 1,
+    });
+  });
+
+  it("a no-op move does not bump the version, so a PATCH with the same version succeeds", async () => {
+    const deal = await createDeal(rep, { name: "Same" });
+    const noop = await move(rep, deal, deal.stageId, deal.version);
+    expect(noop.status).toBe(200);
+    expect(dealSchema.parse(noop.body).version).toBe(deal.version);
+    const patched = await api()
+      .patch(`${url()}/${deal.id}`)
+      .set(bearer(rep))
+      .send({ expectedVersion: deal.version, name: "Renamed" });
+    expect(patched.status).toBe(200);
+    expect(dealSchema.parse(patched.body)).toMatchObject({
+      name: "Renamed",
+      version: deal.version + 1,
+    });
+  });
+
+  it("a stale archive and a stale unarchive are 409 and change nothing", async () => {
+    const deal = await createDeal(rep);
+    const renamed = await api()
+      .patch(`${url()}/${deal.id}`)
+      .set(bearer(rep))
+      .send({ expectedVersion: deal.version, name: "Edited elsewhere" });
+    expect(renamed.status).toBe(200);
+
+    const staleArchive = await api()
+      .post(`${url()}/${deal.id}/archive`)
+      .set(bearer(rep))
+      .send({ expectedVersion: deal.version });
+    expect(staleArchive.status).toBe(409);
+    expect(problemCode(staleArchive)).toBe("VERSION_CONFLICT");
+    const afterArchive = await api().get(`${url()}/${deal.id}`).set(bearer(owner));
+    expect(dealSchema.parse(afterArchive.body)).toMatchObject({
+      archivedAt: null,
+      version: deal.version + 1,
+    });
+
+    const archived = await api()
+      .post(`${url()}/${deal.id}/archive`)
+      .set(bearer(rep))
+      .send({ expectedVersion: deal.version + 1 });
+    expect(archived.status).toBe(200);
+    const archivedVersion = dealSchema.parse(archived.body).version;
+
+    const staleUnarchive = await api()
+      .post(`${url()}/${deal.id}/unarchive`)
+      .set(bearer(rep))
+      .send({ expectedVersion: deal.version + 1 });
+    expect(staleUnarchive.status).toBe(409);
+    expect(problemCode(staleUnarchive)).toBe("VERSION_CONFLICT");
+    const afterUnarchive = await api().get(`${url()}/${deal.id}`).set(bearer(owner));
+    const still = dealSchema.parse(afterUnarchive.body);
+    expect(still.archivedAt).not.toBeNull();
+    expect(still.version).toBe(archivedVersion);
+  });
 });
