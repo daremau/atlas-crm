@@ -147,6 +147,16 @@ describe("DB mirror tripwire", () => {
     expect(rolesWith("deals.read.all")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
   });
 
+  // CRM-028 (D-069): the tasks INSERT/UPDATE policies (`tasks_insert_own_or_all`,
+  // `tasks_update_own_or_all`) and `private.lock_task_for_status_change` (used by complete_task and
+  // reopen_task) hard-code the write-all roles as array['OWNER', 'ADMIN', 'MANAGER']; anyone else
+  // may write only tasks assigned to them. If these lists change, ship a migration replacing them.
+  it("tasks.write.all matches the roles hard-coded in the tasks RLS policies and RPCs", () => {
+    expect(rolesWith("tasks.write.all")).toEqual(["OWNER", "ADMIN", "MANAGER"]);
+    expect(rolesWith("tasks.write.own")).toEqual(["OWNER", "ADMIN", "SALES_REP"]);
+    expect(rolesWith("tasks.read.all")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+  });
+
   // CRM-024 (D-004): the audit_events SELECT policy `audit_events_select_audit_readers` hard-codes
   // array['OWNER', 'ADMIN', 'MANAGER']. IF THE CAPABILITY MAP CHANGES who holds audit.read, ship a
   // new migration that replaces that policy, then update this test.

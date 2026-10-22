@@ -86,10 +86,13 @@ const sortedCursorSchema = z
   })
   // A timestamp sort must carry a parseable timestamp and a value sort an exact money string
   // (deals): the value is cast in SQL, and a bad one would otherwise surface as a database error
-  // instead of a 400.
+  // instead of a 400. The tasks due-date key is +/-infinity for an undated task (CRM-028).
   .refine((cursor) => {
     if (cursor.sort === "name") return true;
     if (cursor.sort === "value") return moneyAmountResponseSchema.safeParse(cursor.value).success;
+    if (cursor.sort === "dueAt" && (cursor.value === "infinity" || cursor.value === "-infinity")) {
+      return true;
+    }
     return z.iso.datetime({ offset: true }).safeParse(cursor.value).success;
   }, "Invalid cursor value");
 

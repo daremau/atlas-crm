@@ -11,6 +11,7 @@ import {
   ROLES,
   capabilitiesFor,
   dealSchema,
+  taskSchema,
   hasCapability,
   organizationMembershipSchema,
   organizationSchema,
@@ -385,6 +386,94 @@ const PROBES: Probe[] = [
         .set(bearer(user))
         .send({ expectedVersion: 1 }),
   },
+  {
+    name: "GET /organizations/:orgId/tasks",
+    capability: "tasks.read.all",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/tasks`)
+        .set(bearer(user)),
+  },
+  {
+    // Any-of (D-069): MANAGER holds only .all, SALES_REP only .own, and both are admitted.
+    name: "POST /organizations/:orgId/tasks",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 201,
+    send: (id, user, seq) =>
+      api()
+        .post(`${base(id)}/tasks`)
+        .set(bearer(user))
+        .send({ title: `Matrix Task ${String(seq)}` }),
+  },
+  {
+    name: "GET /organizations/:orgId/tasks/:taskId",
+    capability: "tasks.read.all",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/tasks/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    name: "PATCH /organizations/:orgId/tasks/:taskId",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .patch(`${base(id)}/tasks/${randomUUID()}`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1, title: "Renamed" }),
+  },
+  {
+    // Admitted callers reach the RPC, which answers NOT_FOUND for an unknown task (404).
+    name: "POST /organizations/:orgId/tasks/:taskId/complete",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/tasks/${randomUUID()}/complete`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/tasks/:taskId/reopen",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/tasks/${randomUUID()}/reopen`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/tasks/:taskId/archive",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/tasks/${randomUUID()}/archive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/tasks/:taskId/unarchive",
+    capability: ["tasks.write.all", "tasks.write.own"],
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/tasks/${randomUUID()}/unarchive`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
 ];
 
 beforeAll(async () => {
@@ -564,5 +653,76 @@ describe("deals: own vs all, rep-specific rows (D-054)", () => {
       .send({ stageId: lead, expectedVersion: 2 });
     expect(byManager.status).toBe(200);
     expect(dealSchema.parse(byManager.body)).toMatchObject({ stageId: lead, version: 3 });
+  });
+});
+
+describe("tasks: own vs all, rep-specific rows (D-069)", () => {
+  const tasksUrl = () => `${base(orgId)}/tasks`;
+
+  async function createTask(user: TestUser, body: Record<string, unknown>) {
+    const res = await api()
+      .post(tasksUrl())
+      .set(bearer(user))
+      .send({ title: "Matrix task", ...body });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return taskSchema.parse(res.body);
+  }
+
+  it("a SALES_REP creates a task for themselves but not for someone else or nobody", async () => {
+    const mine = await createTask(users.SALES_REP, {});
+    expect(mine.assignedTo).toBe(users.SALES_REP.id);
+    for (const assignedTo of [users.MANAGER.id, null]) {
+      const res = await api()
+        .post(tasksUrl())
+        .set(bearer(users.SALES_REP))
+        .send({ title: "Not mine", assignedTo });
+      expect(res.status).toBe(403);
+      expect(problemDetailsSchema.parse(res.body).code).toBe("FORBIDDEN");
+    }
+  });
+
+  it("a SALES_REP changes, completes and archives their own task, never a manager's", async () => {
+    const mine = await createTask(users.SALES_REP, {});
+    const theirs = await createTask(users.MANAGER, {});
+    const own = await api()
+      .patch(`${tasksUrl()}/${mine.id}`)
+      .set(bearer(users.SALES_REP))
+      .send({ expectedVersion: 1, title: "Renamed by rep" });
+    expect(own.status).toBe(200);
+    const completed = await api()
+      .post(`${tasksUrl()}/${mine.id}/complete`)
+      .set(bearer(users.SALES_REP))
+      .send({ expectedVersion: 2 });
+    expect(completed.status).toBe(200);
+    for (const [method, path, body] of [
+      ["patch", theirs.id, { expectedVersion: 1, title: "Hijack" }],
+      ["post", `${theirs.id}/complete`, { expectedVersion: 1 }],
+      ["post", `${theirs.id}/reopen`, { expectedVersion: 1 }],
+      ["post", `${theirs.id}/archive`, { expectedVersion: 1 }],
+    ] as const) {
+      const res = await api()
+        [method](`${tasksUrl()}/${path}`)
+        .set(bearer(users.SALES_REP))
+        .send(body);
+      expect(res.status, path).toBe(403);
+      expect(problemDetailsSchema.parse(res.body).code).toBe("FORBIDDEN");
+    }
+    const reread = await api().get(`${tasksUrl()}/${theirs.id}`).set(bearer(users.SALES_REP));
+    expect(taskSchema.parse(reread.body)).toMatchObject({ title: "Matrix task", version: 1 });
+  });
+
+  it("a MANAGER changes and completes a rep's task", async () => {
+    const mine = await createTask(users.SALES_REP, {});
+    const res = await api()
+      .patch(`${tasksUrl()}/${mine.id}`)
+      .set(bearer(users.MANAGER))
+      .send({ expectedVersion: 1, assignedTo: users.MANAGER.id });
+    expect(res.status).toBe(200);
+    expect(taskSchema.parse(res.body).assignedTo).toBe(users.MANAGER.id);
+    const completed = await api()
+      .post(`${tasksUrl()}/${mine.id}/complete`)
+      .set(bearer(users.MANAGER))
+      .send({ expectedVersion: 2 });
+    expect(completed.status).toBe(200);
   });
 });

@@ -17,6 +17,7 @@ import { InvitationsRepository } from "../../src/invitations/invitations.reposit
 import { MembersRepository } from "../../src/members/members.repository.js";
 import { MembershipRepository } from "../../src/organizations/membership/membership.repository.js";
 import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
+import { TasksRepository } from "../../src/tasks/tasks.repository.js";
 
 export const TEST_SUPABASE_URL = "http://127.0.0.1:54321";
 export const TEST_ISSUER = `${TEST_SUPABASE_URL}/auth/v1`;
@@ -131,6 +132,14 @@ export interface TestApp {
     update: Mock<DealsRepository["update"]>;
     moveToStage: Mock<DealsRepository["moveToStage"]>;
   };
+  /** Stubbed tasks repository (default: empty results). */
+  tasks: {
+    list: Mock<TasksRepository["list"]>;
+    findById: Mock<TasksRepository["findById"]>;
+    create: Mock<TasksRepository["create"]>;
+    update: Mock<TasksRepository["update"]>;
+    changeStatus: Mock<TasksRepository["changeStatus"]>;
+  };
   /** Stubbed invitations repository (default: empty results). */
   invitations: {
     create: Mock<InvitationsRepository["create"]>;
@@ -205,6 +214,15 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("moveToStage not stubbed")),
     ),
   };
+  const tasks = {
+    list: vi.fn<TasksRepository["list"]>(() => Promise.resolve([])),
+    findById: vi.fn<TasksRepository["findById"]>(() => Promise.resolve(null)),
+    create: vi.fn<TasksRepository["create"]>(() => Promise.reject(new Error("create not stubbed"))),
+    update: vi.fn<TasksRepository["update"]>(() => Promise.reject(new Error("update not stubbed"))),
+    changeStatus: vi.fn<TasksRepository["changeStatus"]>(() =>
+      Promise.reject(new Error("changeStatus not stubbed")),
+    ),
+  };
   const companies = {
     list: vi.fn<CompaniesRepository["list"]>(() => Promise.resolve([])),
     findById: vi.fn<CompaniesRepository["findById"]>(() => Promise.resolve(null)),
@@ -238,6 +256,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(contacts)
     .overrideProvider(DealsRepository)
     .useValue(deals)
+    .overrideProvider(TasksRepository)
+    .useValue(tasks)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -253,6 +273,7 @@ export async function createTestApp(): Promise<TestApp> {
     companies,
     contacts,
     deals,
+    tasks,
     invitations,
     setJwks: (getKey) => {
       current = getKey;

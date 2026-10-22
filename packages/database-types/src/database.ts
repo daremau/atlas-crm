@@ -704,6 +704,102 @@ export type Database = {
         };
         Relationships: [];
       };
+      tasks: {
+        Row: {
+          archived_at: string | null;
+          assigned_to: string | null;
+          company_id: string | null;
+          completed_at: string | null;
+          contact_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          deal_id: string | null;
+          description: string | null;
+          due_at: string | null;
+          id: string;
+          organization_id: string;
+          priority: string;
+          status: string;
+          title: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          archived_at?: string | null;
+          assigned_to?: string | null;
+          company_id?: string | null;
+          completed_at?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deal_id?: string | null;
+          description?: string | null;
+          due_at?: string | null;
+          id?: string;
+          organization_id: string;
+          priority?: string;
+          status?: string;
+          title: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          archived_at?: string | null;
+          assigned_to?: string | null;
+          company_id?: string | null;
+          completed_at?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deal_id?: string | null;
+          description?: string | null;
+          due_at?: string | null;
+          id?: string;
+          organization_id?: string;
+          priority?: string;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assignee_fkey";
+            columns: ["organization_id", "assigned_to"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "user_id"];
+          },
+          {
+            foreignKeyName: "tasks_company_fkey";
+            columns: ["organization_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "tasks_contact_fkey";
+            columns: ["organization_id", "contact_id"];
+            isOneToOne: false;
+            referencedRelation: "contacts";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "tasks_deal_fkey";
+            columns: ["organization_id", "deal_id"];
+            isOneToOne: false;
+            referencedRelation: "deals";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "tasks_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -730,6 +826,14 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      complete_task: {
+        Args: { p_expected_version: number; p_org_id: string; p_task_id: string };
+        Returns: {
+          out_changed: boolean;
+          out_task_id: string;
+          out_version: number;
+        }[];
       };
       create_invitation: {
         Args: { p_email: string; p_org_id: string; p_role: string; p_token_hash: string };
@@ -920,6 +1024,52 @@ export type Database = {
           user_id: string;
         }[];
       };
+      list_tasks: {
+        Args: {
+          p_after_id?: string;
+          p_after_value?: string;
+          p_archived?: string;
+          p_assigned_to?: string;
+          p_company_id?: string;
+          p_contact_id?: string;
+          p_deal_id?: string;
+          p_dir?: string;
+          p_due_after?: string;
+          p_due_before?: string;
+          p_limit: number;
+          p_org_id: string;
+          p_overdue?: boolean;
+          p_q?: string;
+          p_sort?: string;
+          p_status?: string;
+          p_unassigned?: boolean;
+        };
+        Returns: {
+          archived_at: string;
+          assigned_to: string;
+          company_archived_at: string;
+          company_id: string;
+          company_name: string;
+          completed_at: string;
+          contact_archived_at: string;
+          contact_full_name: string;
+          contact_id: string;
+          created_at: string;
+          created_by: string;
+          deal_archived_at: string;
+          deal_id: string;
+          deal_name: string;
+          description: string;
+          due_at: string;
+          id: string;
+          organization_id: string;
+          priority: string;
+          status: string;
+          title: string;
+          updated_at: string;
+          version: number;
+        }[];
+      };
       move_deal_to_stage: {
         Args: {
           p_deal_id: string;
@@ -935,6 +1085,14 @@ export type Database = {
         }[];
       };
       remove_member: { Args: { p_org_id: string; p_user_id: string }; Returns: undefined };
+      reopen_task: {
+        Args: { p_expected_version: number; p_org_id: string; p_task_id: string };
+        Returns: {
+          out_changed: boolean;
+          out_task_id: string;
+          out_version: number;
+        }[];
+      };
       revoke_invitation: {
         Args: { p_invitation_id: string; p_org_id: string };
         Returns: undefined;
