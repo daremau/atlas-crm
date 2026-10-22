@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import type { PipelineStage } from "@atlas/contracts";
+import { ActivityTimelineSection } from "@/features/activities/activity-timeline-section";
+import { parseActivityCursor } from "@/features/activities/links";
+import { Suspense } from "react";
+import { can } from "@atlas/contracts";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getDeal } from "@/features/deals/api";
 import { DealDetail } from "@/features/deals/deal-detail";
 import { canChooseDealOwner, canEditDeal } from "@/features/deals/permissions";
@@ -22,7 +27,7 @@ export default async function DealPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { dealId } = await params;
-  const { notice } = await searchParams;
+  const { notice, activityCursor } = await searchParams;
   // Anything that is not a uuid cannot be a deal of ours.
   if (!z.uuid().safeParse(dealId).success) notFound();
 
@@ -79,6 +84,27 @@ export default async function DealPage({
       canChooseOwner={canChooseDealOwner(capabilities)}
       initialNotice={notice === "created" ? "Deal created" : ""}
       stages={stages}
+      timelineSection={
+        can(capabilities, "activities.read") ? (
+          <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+            <ActivityTimelineSection
+              orgId={current.id}
+              source={{
+                kind: "deal",
+                id: deal.id,
+                companyId: deal.company?.id ?? null,
+                primaryContactId: deal.primaryContact?.id ?? null,
+              }}
+              basePath={`/app/deals/${deal.id}`}
+              cursor={parseActivityCursor(activityCursor)}
+              canWrite={can(capabilities, "activities.write")}
+              alsoOn={[deal.company?.name, deal.primaryContact?.fullName].filter(
+                (name): name is string => name !== undefined,
+              )}
+            />
+          </Suspense>
+        ) : null
+      }
     />
   );
 }

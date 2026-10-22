@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { can } from "@atlas/contracts";
+import { ActivityTimelineSection } from "@/features/activities/activity-timeline-section";
+import { parseActivityCursor } from "@/features/activities/links";
 import { getContact } from "@/features/contacts/api";
 import { canCreateDeal } from "@/features/deals/permissions";
 import { RelatedDealsSection } from "@/features/deals/related-deals-section";
@@ -24,7 +26,7 @@ export default async function ContactPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { contactId } = await params;
-  const { notice } = await searchParams;
+  const { notice, activityCursor } = await searchParams;
   // Anything that is not a uuid cannot be a contact of ours.
   if (!z.uuid().safeParse(contactId).success) notFound();
 
@@ -65,6 +67,24 @@ export default async function ContactPage({
       currentUserId={userId}
       canWrite={membership !== null && can(membership.capabilities, "contacts.write")}
       initialNotice={notice === "created" ? "Contact created" : ""}
+      timelineSection={
+        membership !== null && can(membership.capabilities, "activities.read") ? (
+          <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+            <ActivityTimelineSection
+              orgId={current.id}
+              source={{
+                kind: "contact",
+                id: contact.id,
+                companyId: contact.company?.id ?? null,
+              }}
+              basePath={`/app/contacts/${contact.id}`}
+              cursor={parseActivityCursor(activityCursor)}
+              canWrite={can(membership.capabilities, "activities.write")}
+              alsoOn={contact.company === null ? [] : [contact.company.name]}
+            />
+          </Suspense>
+        ) : null
+      }
       dealsSection={
         membership !== null ? (
           <Suspense fallback={<Skeleton className="h-32 w-full" />}>

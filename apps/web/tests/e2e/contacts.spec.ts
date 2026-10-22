@@ -441,7 +441,7 @@ test("archiving goes through a dialog; unarchiving into an email clash explains 
 
   // Fix the email, then restore.
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Email").fill("different@example.com");
+  await page.getByRole("textbox", { name: "Email" }).fill("different@example.com");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Changes saved" })).toBeVisible();
   await page.getByRole("button", { name: "Unarchive" }).click();

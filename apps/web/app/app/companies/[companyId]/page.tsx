@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { can } from "@atlas/contracts";
 import { getCompany } from "@/features/companies/api";
+import { ActivityTimelineSection } from "@/features/activities/activity-timeline-section";
+import { parseActivityCursor } from "@/features/activities/links";
 import { CompanyDetail } from "@/features/companies/company-detail";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
@@ -25,7 +27,7 @@ export default async function CompanyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { companyId } = await params;
-  const { notice } = await searchParams;
+  const { notice, activityCursor } = await searchParams;
   // Anything that is not a uuid cannot be a company of ours.
   if (!z.uuid().safeParse(companyId).success) notFound();
 
@@ -75,6 +77,20 @@ export default async function CompanyPage({
               orgId={current.id}
               companyId={company.id}
               canWrite={canWriteContacts}
+            />
+          </Suspense>
+        ) : null
+      }
+      timelineSection={
+        membership !== null && can(membership.capabilities, "activities.read") ? (
+          <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+            <ActivityTimelineSection
+              orgId={current.id}
+              source={{ kind: "company", id: company.id }}
+              basePath={`/app/companies/${company.id}`}
+              cursor={parseActivityCursor(activityCursor)}
+              canWrite={can(membership.capabilities, "activities.write")}
+              alsoOn={[]}
             />
           </Suspense>
         ) : null
