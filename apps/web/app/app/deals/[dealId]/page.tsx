@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import type { PipelineStage } from "@atlas/contracts";
 import { getDeal } from "@/features/deals/api";
 import { DealDetail } from "@/features/deals/deal-detail";
 import { canChooseDealOwner, canEditDeal } from "@/features/deals/permissions";
+import { listPipelines } from "@/features/pipelines/api";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
@@ -52,6 +54,19 @@ export default async function DealPage({
   }
 
   const capabilities = membership?.capabilities ?? [];
+  const canEdit = canEditDeal(capabilities, deal.ownerId, userId);
+  // The stages for the move menu. A failure only hides the menu; the page still works.
+  let stages: PipelineStage[] = [];
+  if (canEdit && deal.archivedAt === null) {
+    try {
+      const pipelines = await listPipelines(current.id);
+      stages = [...(pipelines.find((item) => item.id === deal.pipelineId)?.stages ?? [])].sort(
+        (a, b) => a.position - b.position,
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+    }
+  }
   const names = new Map(members.map((member) => [member.userId, member.displayName]));
   return (
     <DealDetail
@@ -60,9 +75,10 @@ export default async function DealPage({
       ownerName={ownerName(deal.ownerId, names)}
       members={members}
       currentUserId={userId}
-      canEdit={canEditDeal(capabilities, deal.ownerId, userId)}
+      canEdit={canEdit}
       canChooseOwner={canChooseDealOwner(capabilities)}
       initialNotice={notice === "created" ? "Deal created" : ""}
+      stages={stages}
     />
   );
 }

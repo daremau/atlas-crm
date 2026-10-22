@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import type { Deal, Member } from "@atlas/contracts";
+import type { Deal, Member, PipelineStage } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailField as Field, DetailTime as When } from "@/components/detail-parts";
 import { EntityActions } from "@/components/entity-actions";
 import { Badge } from "@/components/ui/badge";
-import { setDealArchived } from "./actions";
+import { moveDeal, setDealArchived } from "./actions";
 import { DealForm } from "./deal-form";
 import { formatCloseDate } from "./deal-row";
+import { MoveMenu } from "./move-menu";
 import { formatMoney } from "./money";
 import { StageBadge } from "./stage-badge";
 
@@ -25,7 +26,13 @@ interface DealDetailProps {
   canChooseOwner: boolean;
   /** Set by the redirect after creating, e.g. "Deal created". */
   initialNotice: string;
+  /** The deal's pipeline stages in order. Empty hides the move menu (not loaded). */
+  stages: readonly PipelineStage[];
 }
+
+/** Shown when a stage move from this page loses a race (409): the page has been refreshed. */
+export const MOVE_CONFLICT_MESSAGE =
+  "This deal changed since you opened it. The page now shows the latest version.";
 
 const LINK = "underline underline-offset-4";
 
@@ -39,12 +46,14 @@ export function DealDetail({
   canEdit,
   canChooseOwner,
   initialNotice,
+  stages,
 }: DealDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
   const [confirming, setConfirming] = useState(false);
   const [actionError, setActionError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const [moving, startMove] = useTransition();
   const archived = deal.archivedAt !== null;
 
   // The notice comes from the URL after a redirect; drop it from the address bar so a reload
@@ -63,6 +72,19 @@ export function DealDetail({
       } else {
         setNotice("");
         setActionError(result.formError ?? "Something went wrong. Please try again.");
+      }
+    });
+  }
+
+  function moveTo(stage: PipelineStage) {
+    setActionError(undefined);
+    setNotice("");
+    startMove(async () => {
+      const result = await moveDeal(orgId, deal.id, stage.id, deal.version);
+      if (result.ok) {
+        setNotice(`Moved to ${stage.name}`);
+      } else {
+        setActionError(result.conflict === true ? MOVE_CONFLICT_MESSAGE : result.message);
       }
     });
   }
@@ -105,18 +127,30 @@ export function DealDetail({
           </p>
         </div>
         {canEdit && !editing ? (
-          <EntityActions
-            archived={archived}
-            onEdit={() => {
-              setNotice("");
-              setActionError(undefined);
-              setEditing(true);
-            }}
-            onArchive={() => {
-              setActionError(undefined);
-              setConfirming(true);
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {!archived && stages.length > 1 ? (
+              <MoveMenu
+                dealName={deal.name}
+                currentStageId={deal.stageId}
+                stages={stages}
+                pending={moving}
+                label="Move stage"
+                onMove={moveTo}
+              />
+            ) : null}
+            <EntityActions
+              archived={archived}
+              onEdit={() => {
+                setNotice("");
+                setActionError(undefined);
+                setEditing(true);
+              }}
+              onArchive={() => {
+                setActionError(undefined);
+                setConfirming(true);
+              }}
+            />
+          </div>
         ) : null}
       </div>
 

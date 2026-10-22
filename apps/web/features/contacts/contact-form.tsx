@@ -2,18 +2,28 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import type { Contact, Member } from "@atlas/contracts";
 import { ConflictNotice } from "@/components/conflict-notice";
+import { ConflictReview } from "@/components/conflict-review";
 import { FormError, TextAreaField, TextField } from "@/components/form-parts";
 import { OwnerSelect } from "@/components/owner-select";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { CompanyCombobox } from "@/features/companies/company-combobox";
 import type { CompanyOption } from "@/features/companies/search";
+import { conflictItems, mergeOnConflict } from "@/features/shared/conflict";
 import { createContact, loadLatestContact, updateContact } from "./actions";
 import type { ContactResult } from "./actions";
+import {
+  CONTACT_EDIT_FIELDS,
+  CONTACT_FIELD_LABELS,
+  contactEditValues,
+  formatContactField,
+  outputEditValues,
+} from "./conflict";
+import type { ContactEditValues } from "./conflict";
 import { changedFields, contactFormSchema, contactToFormValues, isFormField } from "./schema";
 import type { ContactFormInput, ContactFormOutput } from "./schema";
 
@@ -46,6 +56,13 @@ function optionOf(contact: Contact | undefined): CompanyOption | null {
   return contact?.company ?? null;
 }
 
+/** What the conflict review compares: the version the user opened, the latest, and their edits. */
+interface Review {
+  base: Contact;
+  latest: Contact;
+  mine: ContactEditValues;
+}
+
 /**
  * Create / edit form. Edits send only the changed fields plus `expectedVersion`. On a version
  * conflict the user's input stays on screen and nothing is overwritten (D-044); "Load latest
@@ -56,6 +73,9 @@ export function ContactForm(props: ContactFormProps) {
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
   const [conflict, setConflict] = useState(false);
+  // Set when the latest record could be re-read: the field-level review (D-060).
+  const [review, setReview] = useState<Review | null>(null);
+  const [conflictCount, setConflictCount] = useState(0);
   // The version the user is editing: the loaded record, or the one fetched by "Load latest".
   const [base, setBase] = useState<Contact | undefined>(props.contact);
   // What the company picker shows; the form value is just its id.
@@ -78,9 +98,17 @@ export function ContactForm(props: ContactFormProps) {
     }),
   });
 
-  function apply(result: ContactResult) {
+  function apply(result: ContactResult, mine?: ContactEditValues) {
     if (result.ok) return;
     setConflict(result.conflict === true);
+    if (result.conflict === true) {
+      setConflictCount((count) => count + 1);
+      setReview(
+        base !== undefined && result.latest !== undefined && mine !== undefined
+          ? { base, latest: result.latest, mine }
+          : null,
+      );
+    }
     setFormError(result.formError);
     let focused = false;
     for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
@@ -95,6 +123,7 @@ export function ContactForm(props: ContactFormProps) {
   const onSubmit = handleSubmit((values) => {
     setFormError(undefined);
     setConflict(false);
+    setReview(null);
     if (base === undefined) {
       startTransition(async () => {
         // On success the action redirects to the new contact and never returns.
@@ -117,7 +146,7 @@ export function ContactForm(props: ContactFormProps) {
         props.onDone?.(result.contact);
         return;
       }
-      apply(result);
+      apply(result, outputEditValues(values));
     });
   });
 
@@ -131,12 +160,57 @@ export function ContactForm(props: ContactFormProps) {
         setCompany(optionOf(result.contact));
         reset(contactToFormValues(result.contact));
         setConflict(false);
+        setReview(null);
         setFormError(undefined);
         announce?.("Loaded the latest version. Your edits were replaced.");
       } else {
         apply(result);
       }
     });
+  }
+
+  const reviewItems = useMemo(() => {
+    if (review === null) return [];
+    const owners = new Map(members.map((member) => [member.userId, member.displayName]));
+    const companies = new Map<string, string>();
+    for (const option of [review.base.company, review.latest.company, company]) {
+      if (option !== null) companies.set(option.id, option.name);
+    }
+    const latestValues = contactEditValues(review.latest);
+    const merge = mergeOnConflict(
+      CONTACT_EDIT_FIELDS,
+      contactEditValues(review.base),
+      latestValues,
+      review.mine,
+    );
+    return conflictItems(
+      CONTACT_EDIT_FIELDS,
+      merge,
+      latestValues,
+      review.mine,
+      CONTACT_FIELD_LABELS,
+      (field, values) => formatContactField(field, values, { owners, companies }),
+    );
+  }, [review, members, company]);
+
+  /** Puts the user's edits on top of the latest version in the form. Does not save. */
+  function applyMine() {
+    if (review === null) return;
+    const { base: opened, latest, mine } = review;
+    const merge = mergeOnConflict(
+      CONTACT_EDIT_FIELDS,
+      contactEditValues(opened),
+      contactEditValues(latest),
+      mine,
+    );
+    setBase(latest);
+    reset({ ...contactToFormValues(latest), ...merge.values });
+    // The picker shows the latest company where the merge took theirs; otherwise it stays mine.
+    if (merge.values.companyId === (latest.companyId ?? "")) setCompany(optionOf(latest));
+    setConflict(false);
+    setReview(null);
+    setFormError(undefined);
+    announce?.("Your changes are on top of the latest version. Review them, then save.");
   }
 
   const submitLabel = props.mode === "create" ? "Create contact" : "Save changes";
@@ -225,8 +299,20 @@ export function ContactForm(props: ContactFormProps) {
         {...register("notes")}
       />
 
-      <FormError message={formError} />
-      {conflict ? <ConflictNotice pending={pending} onLoadLatest={loadLatest} /> : null}
+      <FormError message={review === null ? formError : undefined} />
+      {conflict && review !== null ? (
+        <ConflictReview
+          entity="contact"
+          items={reviewItems}
+          pending={pending}
+          sequence={conflictCount}
+          onApply={applyMine}
+          onDiscard={loadLatest}
+        />
+      ) : null}
+      {conflict && review === null ? (
+        <ConflictNotice pending={pending} onLoadLatest={loadLatest} />
+      ) : null}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel !== undefined ? (

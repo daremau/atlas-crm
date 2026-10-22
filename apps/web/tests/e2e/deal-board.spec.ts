@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
+  apiArchiveDeal,
   apiCreateDeal,
   apiDefaultPipeline,
   apiMoveDeal,
@@ -182,6 +183,9 @@ test("a stale card reverts with a conflict message and then shows the latest sta
   await menuButton(page, "Contested").click();
   await page.getByRole("menuitem", { name: "Qualified" }).click();
   await expect(alert(page)).toContainText("changed by someone else");
+  await expect(alert(page)).toContainText("Contested");
+  // Focus moves to the banner (not <body>) so keyboard and screen-reader users land on it.
+  await expect(alert(page)).toBeFocused();
   await expect(column(page, "Proposal").getByRole("link", { name: "Contested" })).toBeVisible();
   await expect(column(page, "Qualified").getByRole("link", { name: "Contested" })).toHaveCount(0);
   await expect(column(page, "Lead").getByRole("link", { name: "Contested" })).toHaveCount(0);
@@ -316,4 +320,44 @@ test("the board and its open Move to menu have no serious accessibility violatio
   await menuButton(page, "Axe deal").click();
   await expect(page.getByRole("menu")).toBeVisible();
   await expectNoSeriousAxeViolations(page);
+});
+
+test("the error banner is dismissed by keyboard and focus returns to the card's Move button", async ({
+  page,
+}) => {
+  const { email, slug, stage } = await ownerWithOrg(page);
+  const deal = await apiCreateDeal(email, slug, { name: "Dismissible" });
+  await page.goto("/app/deals/board");
+  await expect(column(page, "Lead").getByRole("link", { name: "Dismissible" })).toBeVisible();
+  await apiMoveDeal(email, slug, deal, stage("Proposal"));
+
+  await menuButton(page, "Dismissible").click();
+  await page.getByRole("menuitem", { name: "Qualified" }).click();
+  await expect(alert(page)).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Dismiss", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(alert(page)).toHaveCount(0);
+  await expect(menuButton(page, "Dismissible")).toBeFocused();
+});
+
+test("when the failed card is gone from the board, dismissing returns focus to the heading", async ({
+  page,
+}) => {
+  const { email, slug } = await ownerWithOrg(page);
+  const deal = await apiCreateDeal(email, slug, { name: "Vanishing" });
+  await apiCreateDeal(email, slug, { name: "Stays" });
+  await page.goto("/app/deals/board");
+  await expect(column(page, "Lead").getByRole("link", { name: "Vanishing" })).toBeVisible();
+  await apiArchiveDeal(email, slug, deal);
+
+  await menuButton(page, "Vanishing").click();
+  await page.getByRole("menuitem", { name: "Qualified" }).click();
+  await expect(alert(page)).toContainText("archived");
+  await expect(alert(page)).toBeFocused();
+  await expect(page.getByRole("link", { name: "Vanishing" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Deals", level: 1 })).toBeFocused();
 });

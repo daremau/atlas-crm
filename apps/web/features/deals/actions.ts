@@ -23,7 +23,11 @@ import { dealFailure, moveFailure } from "./messages";
 import type { DealActionState } from "./messages";
 import { isFormField } from "./schema";
 
-export type DealResult = DealActionState & { deal?: Deal };
+/**
+ * `latest` is set on a save conflict when the current record could be re-read, so the form can
+ * offer the field-level review (D-060). Without it the form falls back to "Load latest version".
+ */
+export type DealResult = DealActionState & { deal?: Deal; latest?: Deal };
 
 const idSchema = z.uuid();
 const ID_ERROR: DealResult = { ok: false, formError: "That deal could not be found." };
@@ -41,6 +45,19 @@ function failure(error: unknown, action: Parameters<typeof dealFailure>[1]): Dea
   // The record moved on: refresh so the page behind the message shows what is current.
   if (result.conflict === true) refresh();
   return result;
+}
+
+/** A failed save: on a version conflict also re-read the record for the conflict review. */
+async function saveFailure(error: unknown, orgId: string, dealId: string): Promise<DealResult> {
+  const result = failure(error, "save");
+  if (result.conflict !== true) return result;
+  try {
+    return { ...result, latest: await getDeal(orgId, dealId) };
+  } catch (reread) {
+    if (!(reread instanceof ApiError)) throw reread;
+    // Archived and gone, or the API is unreachable: the form offers "Load latest version".
+    return result;
+  }
 }
 
 /** Server Action: validates again (never trust the client), calls the API, then redirects. */
@@ -72,7 +89,7 @@ export async function updateDeal(
   try {
     deal = await updateDealRequest(ids.data[0], ids.data[1], body.data);
   } catch (error) {
-    return failure(error, "save");
+    return saveFailure(error, ids.data[0], ids.data[1]);
   }
   refresh();
   return { ok: true, deal };
@@ -111,7 +128,8 @@ export async function loadLatestDeal(orgId: string, dealId: string): Promise<Dea
   }
 }
 
-export type MoveDealResult = { ok: true; deal: Deal } | { ok: false; message: string };
+export type MoveDealResult =
+  { ok: true; deal: Deal } | { ok: false; message: string; conflict?: boolean };
 
 /**
  * Moves a deal to another stage of its pipeline (CRM-024's endpoint). Validates again, then maps
@@ -139,7 +157,9 @@ export async function moveDeal(
     }
     const failed = moveFailure(error);
     if (failed.refresh) refresh();
-    return { ok: false, message: failed.message };
+    return failed.conflict
+      ? { ok: false, message: failed.message, conflict: true }
+      : { ok: false, message: failed.message };
   }
   refresh();
   return { ok: true, deal };

@@ -52,7 +52,14 @@ export function dealFailure(
         },
       };
     case "VERSION_CONFLICT":
-      return { ok: false, conflict: true, formError: CONFLICT_MESSAGE };
+      return {
+        ok: false,
+        conflict: true,
+        formError:
+          action === "save"
+            ? CONFLICT_MESSAGE
+            : `This deal was changed by someone else since you opened it. The page now shows the latest version; try again.`,
+      };
     case "FORBIDDEN":
       return {
         ok: false,
@@ -80,6 +87,8 @@ export interface MoveFailure {
   message: string;
   /** The deal changed or vanished behind the board: refresh so it shows what is current. */
   refresh: boolean;
+  /** A version conflict (409): the deal changed since it was loaded. */
+  conflict?: boolean;
 }
 
 /** Human result for a failed stage move (CRM-023). Never exposes raw API text. */
@@ -90,6 +99,7 @@ export function moveFailure(error: ApiError): MoveFailure {
         message:
           "This deal was changed by someone else. The board now shows the latest version; try again.",
         refresh: true,
+        conflict: true,
       };
     case "DEAL_ARCHIVED":
       return { message: "This deal was archived, so it can't be moved.", refresh: true };

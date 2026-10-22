@@ -2,15 +2,25 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import type { Company, Member } from "@atlas/contracts";
 import { FormError, TextAreaField, TextField } from "@/components/form-parts";
 import { ConflictNotice } from "@/components/conflict-notice";
+import { ConflictReview } from "@/components/conflict-review";
 import { OwnerSelect } from "@/components/owner-select";
 import { Button } from "@/components/ui/button";
+import { conflictItems, mergeOnConflict } from "@/features/shared/conflict";
 import { createCompany, loadLatestCompany, updateCompany } from "./actions";
 import type { CompanyResult } from "./actions";
+import {
+  COMPANY_EDIT_FIELDS,
+  COMPANY_FIELD_LABELS,
+  companyEditValues,
+  formatCompanyField,
+  outputEditValues,
+} from "./conflict";
+import type { CompanyEditValues } from "./conflict";
 import { changedFields, companyFormSchema, companyToFormValues, isFormField } from "./schema";
 import type { CompanyFormInput, CompanyFormOutput } from "./schema";
 
@@ -36,6 +46,13 @@ type CompanyFormProps = (CreateProps | EditProps) & {
   announce?: (message: string) => void;
 };
 
+/** What the conflict review compares: the version the user opened, the latest, and their edits. */
+interface Review {
+  base: Company;
+  latest: Company;
+  mine: CompanyEditValues;
+}
+
 /**
  * Create / edit form. Edits send only the changed fields plus `expectedVersion`. On a version
  * conflict the user's input stays on screen and nothing is overwritten (D-044); "Load latest
@@ -46,6 +63,9 @@ export function CompanyForm(props: CompanyFormProps) {
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
   const [conflict, setConflict] = useState(false);
+  // Set when the latest record could be re-read: the field-level review (D-060).
+  const [review, setReview] = useState<Review | null>(null);
+  const [conflictCount, setConflictCount] = useState(0);
   // The version the user is editing: the loaded record, or the one fetched by "Load latest".
   const [base, setBase] = useState<Company | undefined>(props.company);
 
@@ -60,9 +80,17 @@ export function CompanyForm(props: CompanyFormProps) {
     defaultValues: companyToFormValues(props.company, currentUserId),
   });
 
-  function apply(result: CompanyResult) {
+  function apply(result: CompanyResult, mine?: CompanyEditValues) {
     if (result.ok) return;
     setConflict(result.conflict === true);
+    if (result.conflict === true) {
+      setConflictCount((count) => count + 1);
+      setReview(
+        base !== undefined && result.latest !== undefined && mine !== undefined
+          ? { base, latest: result.latest, mine }
+          : null,
+      );
+    }
     setFormError(result.formError);
     let focused = false;
     for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
@@ -76,6 +104,7 @@ export function CompanyForm(props: CompanyFormProps) {
   const onSubmit = handleSubmit((values) => {
     setFormError(undefined);
     setConflict(false);
+    setReview(null);
     if (base === undefined) {
       startTransition(async () => {
         // On success the action redirects to the new company and never returns.
@@ -98,7 +127,7 @@ export function CompanyForm(props: CompanyFormProps) {
         props.onDone?.(result.company);
         return;
       }
-      apply(result);
+      apply(result, outputEditValues(values));
     });
   });
 
@@ -111,12 +140,51 @@ export function CompanyForm(props: CompanyFormProps) {
         setBase(result.company);
         reset(companyToFormValues(result.company));
         setConflict(false);
+        setReview(null);
         setFormError(undefined);
         announce?.("Loaded the latest version. Your edits were replaced.");
       } else {
         apply(result);
       }
     });
+  }
+
+  const reviewItems = useMemo(() => {
+    if (review === null) return [];
+    const owners = new Map(members.map((member) => [member.userId, member.displayName]));
+    const latestValues = companyEditValues(review.latest);
+    const merge = mergeOnConflict(
+      COMPANY_EDIT_FIELDS,
+      companyEditValues(review.base),
+      latestValues,
+      review.mine,
+    );
+    return conflictItems(
+      COMPANY_EDIT_FIELDS,
+      merge,
+      latestValues,
+      review.mine,
+      COMPANY_FIELD_LABELS,
+      (field, values) => formatCompanyField(field, values, owners),
+    );
+  }, [review, members]);
+
+  /** Puts the user's edits on top of the latest version in the form. Does not save. */
+  function applyMine() {
+    if (review === null) return;
+    const { base: opened, latest, mine } = review;
+    const merge = mergeOnConflict(
+      COMPANY_EDIT_FIELDS,
+      companyEditValues(opened),
+      companyEditValues(latest),
+      mine,
+    );
+    setBase(latest);
+    reset({ ...companyToFormValues(latest), ...merge.values });
+    setConflict(false);
+    setReview(null);
+    setFormError(undefined);
+    announce?.("Your changes are on top of the latest version. Review them, then save.");
   }
 
   const submitLabel = props.mode === "create" ? "Create company" : "Save changes";
@@ -190,8 +258,20 @@ export function CompanyForm(props: CompanyFormProps) {
         {...register("description")}
       />
 
-      <FormError message={formError} />
-      {conflict ? <ConflictNotice pending={pending} onLoadLatest={loadLatest} /> : null}
+      <FormError message={review === null ? formError : undefined} />
+      {conflict && review !== null ? (
+        <ConflictReview
+          entity="company"
+          items={reviewItems}
+          pending={pending}
+          sequence={conflictCount}
+          onApply={applyMine}
+          onDiscard={loadLatest}
+        />
+      ) : null}
+      {conflict && review === null ? (
+        <ConflictNotice pending={pending} onLoadLatest={loadLatest} />
+      ) : null}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel !== undefined ? (

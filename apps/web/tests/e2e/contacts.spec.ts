@@ -382,13 +382,13 @@ test("a stale edit shows the conflict, keeps the input and offers the latest ver
     await pageB.getByLabel("First name").fill("Shared (B)");
     await pageB.getByRole("button", { name: "Save changes" }).click();
     await expect(
-      pageB.getByText(
-        "This contact was changed by someone else since you opened it. Your edits weren't saved.",
-      ),
-    ).toBeVisible();
+      pageB.getByRole("heading", { name: "This contact changed since you opened it" }),
+    ).toBeFocused();
     await expect(pageB.getByLabel("First name")).toHaveValue("Shared (B)");
 
-    await pageB.getByRole("button", { name: "Load latest version" }).click();
+    await pageB
+      .getByRole("button", { name: "Discard my changes and load the latest version" })
+      .click();
     await expect(pageB.getByLabel("First name")).toHaveValue("Shared (A)");
     await expect(pageB.getByText("Your edits weren't saved.")).toHaveCount(0);
 

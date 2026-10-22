@@ -21,6 +21,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { PipelineStage } from "@atlas/contracts";
+import { Button } from "@/components/ui/button";
 import { moveDeal } from "../actions";
 import { applyMove, cardsInStage } from "./board-model";
 import type { BoardCard } from "./board-model";
@@ -42,6 +43,12 @@ function subscribeReducedMotion(notify: () => void): () => void {
   };
 }
 const prefersReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
+
+interface Problem {
+  dealId: string;
+  dealName: string;
+  message: string;
+}
 
 type FocusTarget = { dealId: string; via: "menu" | "handle" } | null;
 
@@ -70,7 +77,8 @@ export function DealBoard({
   const [optimistic, applyOptimistic] = useOptimistic(cards, applyMove);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [status, setStatus] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const banner = useRef<HTMLDivElement>(null);
   const [lifted, setLifted] = useState<BoardCard | null>(null);
   const focusAfter = useRef<FocusTarget>(null);
   const reducedMotion = useSyncExternalStore(
@@ -117,6 +125,22 @@ export function DealBoard({
     document.querySelector<HTMLElement>(`[${attribute}="${target.dealId}"]`)?.focus();
   });
 
+  // A failed move: put focus on the banner that names the deal, not on <body> (CRM-023 QA F1).
+  useEffect(() => {
+    if (problem !== null) banner.current?.focus();
+  }, [problem]);
+
+  function dismissProblem() {
+    const dealId = problem?.dealId;
+    setProblem(null);
+    // Back to the card's Move button while the card is still on the board, else the heading.
+    const button =
+      dealId !== undefined && optimistic.some((card) => card.id === dealId)
+        ? document.querySelector<HTMLElement>(`[data-card-menu="${dealId}"]`)
+        : null;
+    (button ?? document.getElementById("board-heading"))?.focus();
+  }
+
   function move(card: BoardCard, stage: PipelineStage, via: "menu" | "handle" | "pointer") {
     const current = optimistic.find((candidate) => candidate.id === card.id) ?? card;
     if (current.stageId === stage.id || pendingIds.has(card.id)) return;
@@ -129,6 +153,8 @@ export function DealBoard({
       let outcome: Awaited<ReturnType<typeof moveDeal>>;
       try {
         outcome = await moveDeal(orgId, card.id, stage.id, card.version);
+        // A failure keeps focus on the banner, so the success-path focus return must not run.
+        if (!outcome.ok) focusAfter.current = null;
       } finally {
         setPendingIds((previous) => {
           const next = new Set(previous);
@@ -137,7 +163,7 @@ export function DealBoard({
         });
       }
       if (outcome.ok) setStatus(`Moved ${card.name} to ${stage.name}`);
-      else setProblem(outcome.message);
+      else setProblem({ dealId: card.id, dealName: card.name, message: outcome.message });
     });
   }
 
@@ -159,12 +185,20 @@ export function DealBoard({
         {status}
       </p>
       {problem === null ? null : (
-        <p
+        <div
+          ref={banner}
           role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          tabIndex={-1}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {problem}
-        </p>
+          <p className="min-w-0 [overflow-wrap:anywhere]">
+            <strong className="font-semibold">{problem.dealName}</strong> was not moved.{" "}
+            {problem.message}
+          </p>
+          <Button type="button" variant="outline" className="min-h-11" onClick={dismissProblem}>
+            Dismiss
+          </Button>
+        </div>
       )}
       <DndContext
         id={dndId}

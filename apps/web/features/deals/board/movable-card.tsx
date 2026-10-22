@@ -1,18 +1,10 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowRightLeft, GripVertical } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import type { PipelineStage } from "@atlas/contracts";
 import { cn } from "cn";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { MoveMenu } from "../move-menu";
 import type { BoardCard } from "./board-model";
 import { DealCardView } from "./deal-card";
 
@@ -36,7 +28,6 @@ export function MovableCard({
     id: card.id,
     disabled: pending,
   });
-  const others = stages.filter((stage) => stage.id !== card.stageId);
 
   const handle = (
     <button
@@ -53,36 +44,16 @@ export function MovableCard({
   );
 
   const menu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={pending}
-        render={
-          <Button
-            variant="ghost"
-            className="size-11 shrink-0"
-            aria-label={`Move ${card.name}`}
-            data-card-menu={card.id}
-          />
-        }
-      >
-        <ArrowRightLeft aria-hidden className="size-5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Move to</DropdownMenuLabel>
-          {others.map((stage) => (
-            <DropdownMenuItem
-              key={stage.id}
-              onClick={() => {
-                onMove(card, stage);
-              }}
-            >
-              {stage.name}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <MoveMenu
+      dealName={card.name}
+      currentStageId={card.stageId}
+      stages={stages}
+      pending={pending}
+      triggerProps={{ "data-card-menu": card.id }}
+      onMove={(stage) => {
+        onMove(card, stage);
+      }}
+    />
   );
 
   return (

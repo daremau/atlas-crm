@@ -356,13 +356,13 @@ test("editing sends only what changed with the version; a stale save shows the c
     await pageB.getByLabel("Name").fill("Shared (B)");
     await pageB.getByRole("button", { name: "Save changes" }).click();
     await expect(
-      pageB.getByText(
-        "This deal was changed by someone else since you opened it. Your edits weren't saved.",
-      ),
-    ).toBeVisible();
+      pageB.getByRole("heading", { name: "This deal changed since you opened it" }),
+    ).toBeFocused();
     await expect(pageB.getByLabel("Name")).toHaveValue("Shared (B)");
 
-    await pageB.getByRole("button", { name: "Load latest version" }).click();
+    await pageB
+      .getByRole("button", { name: "Discard my changes and load the latest version" })
+      .click();
     await expect(pageB.getByLabel("Name")).toHaveValue("Shared (A)");
     await pageB.getByLabel("Name").fill("Shared (merged)");
     await pageB.getByLabel("Value").fill("2500");

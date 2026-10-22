@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const moveDealRequest = vi.fn();
+const updateDealRequest = vi.fn();
+const getDeal = vi.fn();
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -11,13 +13,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("./api", () => ({
   moveDealRequest: (...args: unknown[]): unknown => moveDealRequest(...args),
   createDealRequest: vi.fn(),
-  getDeal: vi.fn(),
+  getDeal: (...args: unknown[]): unknown => getDeal(...args),
   setDealArchivedRequest: vi.fn(),
-  updateDealRequest: vi.fn(),
+  updateDealRequest: (...args: unknown[]): unknown => updateDealRequest(...args),
 }));
 
 import { ApiError } from "../../lib/api/errors";
-import { moveDeal } from "./actions";
+import { moveDeal, updateDeal } from "./actions";
 
 const ORG = "7b1e8f3a-2d54-4c1e-9a3b-0f6d5e4c3b2a";
 const DEAL = "0b8a6f2e-6a53-4f0a-8c5d-1d2e3f4a5b6c";
@@ -62,5 +64,49 @@ describe("moveDeal", () => {
   it("rethrows errors that are not API errors", async () => {
     moveDealRequest.mockRejectedValue(new TypeError("boom"));
     await expect(moveDeal(ORG, DEAL, STAGE, 3)).rejects.toThrow("boom");
+  });
+});
+
+describe("updateDeal conflict", () => {
+  beforeEach(() => {
+    updateDealRequest.mockReset();
+    getDeal.mockReset();
+  });
+
+  it("rejects bad input without calling the API", async () => {
+    expect((await updateDeal("nope", DEAL, { expectedVersion: 1, name: "x" })).ok).toBe(false);
+    expect((await updateDeal(ORG, DEAL, { name: "x" })).ok).toBe(false);
+    expect(updateDealRequest).not.toHaveBeenCalled();
+    expect(getDeal).not.toHaveBeenCalled();
+  });
+
+  it("returns the latest deal with a conflict when the re-read succeeds", async () => {
+    updateDealRequest.mockRejectedValue(new ApiError({ status: 409, code: "VERSION_CONFLICT" }));
+    getDeal.mockResolvedValue({ id: DEAL, version: 5 });
+    const result = await updateDeal(ORG, DEAL, { expectedVersion: 3, name: "x" });
+    expect(result).toMatchObject({ ok: false, conflict: true, latest: { id: DEAL, version: 5 } });
+    expect(getDeal).toHaveBeenCalledWith(ORG, DEAL);
+  });
+
+  it("omits latest when the re-read fails with an API error", async () => {
+    updateDealRequest.mockRejectedValue(new ApiError({ status: 409, code: "VERSION_CONFLICT" }));
+    getDeal.mockRejectedValue(new ApiError({ status: 404, code: "NOT_FOUND" }));
+    const result = await updateDeal(ORG, DEAL, { expectedVersion: 3, name: "x" });
+    expect(result.ok).toBe(false);
+    expect(result.conflict).toBe(true);
+    expect(result).not.toHaveProperty("latest");
+  });
+
+  it("does not re-read for other failures", async () => {
+    updateDealRequest.mockRejectedValue(new ApiError({ status: 403, code: "FORBIDDEN" }));
+    const result = await updateDeal(ORG, DEAL, { expectedVersion: 3, name: "x" });
+    expect(result.conflict).toBeUndefined();
+    expect(getDeal).not.toHaveBeenCalled();
+  });
+
+  it("flags a move conflict so the page can word it", async () => {
+    moveDealRequest.mockRejectedValue(new ApiError({ status: 409, code: "VERSION_CONFLICT" }));
+    const result = await moveDeal(ORG, DEAL, STAGE, 3);
+    expect(result).toMatchObject({ ok: false, conflict: true });
   });
 });

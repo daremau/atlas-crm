@@ -33,7 +33,14 @@ export function companyFailure(
         },
       };
     case "VERSION_CONFLICT":
-      return { ok: false, conflict: true, formError: CONFLICT_MESSAGE };
+      return {
+        ok: false,
+        conflict: true,
+        formError:
+          action === "save"
+            ? CONFLICT_MESSAGE
+            : `This company was changed by someone else since you opened it. The page now shows the latest version; try again.`,
+      };
     case "FORBIDDEN":
       return { ok: false, formError: "You do not have permission to change companies." };
     case "NOT_FOUND":
