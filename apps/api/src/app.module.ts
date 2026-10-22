@@ -8,6 +8,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { ProblemDetailsFilter } from "./common/errors/problem-details.filter.js";
 import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { CompaniesModule } from "./companies/companies.module.js";
+import { ActivitiesModule } from "./activities/activities.module.js";
 import { ContactsModule } from "./contacts/contacts.module.js";
 import { DealsModule } from "./deals/deals.module.js";
 import { PipelinesModule } from "./pipelines/pipelines.module.js";
@@ -41,6 +42,7 @@ export class AppModule {
         }),
         SupabaseModule,
         AuthModule,
+        ActivitiesModule,
         CompaniesModule,
         ContactsModule,
         DealsModule,

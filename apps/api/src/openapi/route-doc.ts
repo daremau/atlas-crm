@@ -55,6 +55,8 @@ export type ComponentName =
   | "AcceptInvitationResponse"
   | "Company"
   | "CompanyPage"
+  | "Activity"
+  | "ActivityPage"
   | "Contact"
   | "ContactPage"
   | "Deal"

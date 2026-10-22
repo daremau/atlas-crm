@@ -1,6 +1,6 @@
 -- CRM-024: move_deal_to_stage, deal_stage_history, audit_events, outbox_events (D-055 to D-058).
 begin;
-select plan(61);
+select plan(67);
 
 -- Fixtures: org X (A owner, B manager, D rep, E rep), org Y (C owner; outsider to X).
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
@@ -78,6 +78,11 @@ select results_eq(
   'the audit row records the stage change');
 select is((select (before_data ?| array['value', 'description', 'name']) or (after_data ?| array['value', 'description', 'name']) from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), false, 'the audit row never contains the amount, description or name (D-053)');
 select is((select count(*)::int from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'), 1, 'exactly one outbox row');
+select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea1'), 1, 'exactly one SYSTEM activity (CRM-026)');
+select results_eq(
+  $$select type, body is null, actor_id, company_id is null and contact_id is null, metadata->>'kind', metadata->>'fromStageId' = current_setting('test.lead_x'), metadata->>'toStageId' = current_setting('test.won_x'), metadata->>'fromStageName', metadata->>'toStageName' from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea1'$$,
+  $$values ('SYSTEM', true, '00000000-0000-0000-0000-0000000000d4'::uuid, true, 'deal.stage_changed', true, true, 'Lead', 'Won')$$,
+  'the SYSTEM activity carries the actor, the ids and the snapshotted stage names');
 select results_eq(
   $$select event_type, aggregate_type, published_at is null, attempts, payload->>'schemaVersion', payload->>'organizationId' = current_setting('test.org_x'), payload->>'dealId', payload->>'fromStageType', payload->>'toStageType', payload->>'actorId', payload->>'dealVersion' from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'$$,
   $$values ('deal.stage_changed', 'deal', true, 0, '1', true, '00000000-0000-0000-0000-00000000dea1', 'OPEN', 'WON', '00000000-0000-0000-0000-0000000000d4', '2')$$,
@@ -96,6 +101,7 @@ select lives_ok($$select * from public.move_deal_to_stage(current_setting('test.
 reset role;
 select isnt((select closed_at from public.deals where id = '00000000-0000-0000-0000-00000000dea1'), null, 'a LOST stage sets closed_at');
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'each move added one history row');
+select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea1' and type = 'SYSTEM'), 3, 'each move added exactly one SYSTEM activity');
 
 -- Same stage: version checked, then a no-op with no rows.
 set local role authenticated;
@@ -110,6 +116,7 @@ reset role;
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no history row');
 select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no audit row');
 select is((select count(*)::int from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no outbox row');
+select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no activity');
 select is((select version from public.deals where id = '00000000-0000-0000-0000-00000000dea1'), 4, 'the no-op did not bump the version');
 
 -- Refusals write nothing at all.
@@ -130,6 +137,7 @@ select throws_ok($$select * from public.move_deal_to_stage(current_setting('test
 reset role;
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea2'), 0, 'refused moves wrote no history');
 select is((select count(*)::int from public.audit_events where entity_id in ('00000000-0000-0000-0000-00000000dea2', '00000000-0000-0000-0000-00000000dea3')), 0, 'refused moves wrote no audit rows');
+select is((select count(*)::int from public.activities where deal_id in ('00000000-0000-0000-0000-00000000dea2', '00000000-0000-0000-0000-00000000dea3')), 0, 'refused moves wrote no activities');
 select is((select version from public.deals where id = '00000000-0000-0000-0000-00000000dea2'), 1, 'refused moves did not touch the deal');
 
 -- Atomicity under failure: a failure after the deal update (the outbox insert) undoes everything.
@@ -145,6 +153,7 @@ select results_eq(
   $$values (true, 1, true)$$,
   'the deal stage, version and closed_at are unchanged after the failure');
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea4') + (select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea4'), 0, 'history and audit rows are absent after the failure');
+select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea4'), 0, 'no activity is left behind by the failed move (atomic)');
 
 -- Clients cannot write the new tables or the stage directly.
 set local role authenticated;

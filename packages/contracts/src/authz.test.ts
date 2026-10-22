@@ -25,6 +25,8 @@ const ALLOWED: Record<Capability, Role[]> = {
   "companies.write": ALL4,
   "contacts.read": ALL4,
   "contacts.write": ALL4,
+  "activities.read": ALL4,
+  "activities.write": ALL4,
   "deals.read.all": ALL4,
   "deals.write.all": ["OWNER", "ADMIN", "MANAGER"],
   "deals.write.own": ["OWNER", "ADMIN", "SALES_REP"],
@@ -125,6 +127,14 @@ describe("DB mirror tripwire", () => {
   it("every role may read and write contacts, as the contacts RLS policies assume", () => {
     expect(rolesWith("contacts.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
     expect(rolesWith("contacts.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+  });
+
+  // CRM-026 (D-062): the activities SELECT/INSERT policies use plain membership
+  // (`activities_select_member`, `activities_insert_member`). If activities.write is ever
+  // restricted, ship a migration switching the insert policy to private.has_org_role.
+  it("every role may read and write activities, as the activities RLS policies assume", () => {
+    expect(rolesWith("activities.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
+    expect(rolesWith("activities.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
   });
 
   // CRM-021 (D-054): the deals INSERT/UPDATE policies hard-code the write-all roles as

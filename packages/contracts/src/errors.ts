@@ -15,6 +15,7 @@ export const ERROR_CODES = {
   CONTACT_EMAIL_TAKEN: { status: 409, title: "Another contact already uses this email address" },
   COMPANY_NOT_FOUND: { status: 422, title: "That company does not exist in this organization" },
   CONTACT_NOT_FOUND: { status: 422, title: "That contact does not exist in this organization" },
+  DEAL_NOT_FOUND: { status: 422, title: "That deal does not exist in this organization" },
   PIPELINE_NOT_FOUND: { status: 422, title: "That pipeline does not exist in this organization" },
   STAGE_NOT_IN_PIPELINE: { status: 422, title: "That stage does not belong to the pipeline" },
   OWNER_NOT_MEMBER: { status: 422, title: "The owner must be a member of this organization" },

@@ -17,6 +17,7 @@ const TABLES = [
   "profiles",
   "companies",
   "contacts",
+  "activities",
   "deals",
   "pipelines",
   "pipeline_stages",
@@ -42,6 +43,10 @@ const INSERTS = {
   profiles: () => anon.from("profiles").insert({ id: ZERO, display_name: "x" }),
   companies: () => anon.from("companies").insert({ organization_id: ZERO, name: "x" }),
   contacts: () => anon.from("contacts").insert({ organization_id: ZERO, first_name: "x" }),
+  activities: () =>
+    anon
+      .from("activities")
+      .insert({ organization_id: ZERO, deal_id: ZERO, actor_id: ZERO, type: "NOTE", body: "x" }),
   deals: () =>
     anon.from("deals").insert({
       organization_id: ZERO,

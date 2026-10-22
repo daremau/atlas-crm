@@ -133,3 +133,24 @@ export {
 } from "./money.js";
 export { DOMAIN_EVENT_TYPES, dealStageChangedEventSchema } from "./events.js";
 export type { DealStageChangedEvent, DomainEventType } from "./events.js";
+export {
+  ACTIVITY_TYPES,
+  OCCURRED_AT_FUTURE_TOLERANCE_MS,
+  USER_ACTIVITY_TYPES,
+  activityListQuerySchema,
+  activityMetadataSchema,
+  activityPageSchema,
+  activitySchema,
+  activityTypeSchema,
+  createActivityRequestSchema,
+  stageChangedMetadataSchema,
+  userActivityTypeSchema,
+} from "./activity.js";
+export type {
+  Activity,
+  ActivityListQuery,
+  ActivityMetadata,
+  ActivityType,
+  CreateActivityRequest,
+  UserActivityType,
+} from "./activity.js";
