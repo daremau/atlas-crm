@@ -217,6 +217,15 @@ export async function apiArchiveDeal(email: string, orgSlug: string, deal: ApiDe
   await apiRequest(email, orgSlug, `deals/${deal.id}/archive`, { expectedVersion: deal.version });
 }
 
+/** Logs an activity through the API as `email` (a member of `orgSlug`). */
+export async function apiCreateActivity(
+  email: string,
+  orgSlug: string,
+  body: { type: "NOTE" | "CALL" | "MEETING" | "EMAIL"; body: string } & Record<string, unknown>,
+): Promise<void> {
+  await apiRequest(email, orgSlug, "activities", body);
+}
+
 export async function apiUserId(email: string): Promise<string> {
   return (await apiSession(email)).userId;
 }

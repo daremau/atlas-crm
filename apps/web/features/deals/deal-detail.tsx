@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import type { ReactNode } from "react";
 import type { Deal, Member, PipelineStage } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailField as Field, DetailTime as When } from "@/components/detail-parts";
@@ -28,6 +29,8 @@ interface DealDetailProps {
   initialNotice: string;
   /** The deal's pipeline stages in order. Empty hides the move menu (not loaded). */
   stages: readonly PipelineStage[];
+  /** The activity timeline (server-rendered, behind Suspense), below the details. */
+  timelineSection?: ReactNode;
 }
 
 /** Shown when a stage move from this page loses a race (409): the page has been refreshed. */
@@ -47,6 +50,7 @@ export function DealDetail({
   canChooseOwner,
   initialNotice,
   stages,
+  timelineSection,
 }: DealDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
@@ -227,6 +231,8 @@ export function DealDetail({
           </Field>
         </dl>
       )}
+
+      {timelineSection}
 
       <ConfirmDialog
         open={confirming}

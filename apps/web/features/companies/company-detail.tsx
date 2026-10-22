@@ -26,6 +26,8 @@ interface CompanyDetailProps {
   contactsSection?: ReactNode;
   /** Server-rendered section below the contacts (the company's deals). */
   dealsSection?: ReactNode;
+  /** The activity timeline (server-rendered, behind Suspense), below the deals. */
+  timelineSection?: ReactNode;
 }
 
 /** The company header and fields, with inline edit and archive/unarchive. */
@@ -39,6 +41,7 @@ export function CompanyDetail({
   initialNotice,
   contactsSection,
   dealsSection,
+  timelineSection,
 }: CompanyDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
@@ -171,6 +174,8 @@ export function CompanyDetail({
       {contactsSection}
 
       {dealsSection}
+
+      {timelineSection}
 
       <ConfirmDialog
         open={confirming}

@@ -23,6 +23,8 @@ interface ContactDetailProps {
   initialNotice: string;
   /** Server-rendered section below the fields (the contact's deals). */
   dealsSection?: ReactNode;
+  /** The activity timeline (server-rendered, behind Suspense), below the deals. */
+  timelineSection?: ReactNode;
 }
 
 const LINK = "underline underline-offset-4";
@@ -37,6 +39,7 @@ export function ContactDetail({
   canWrite,
   initialNotice,
   dealsSection,
+  timelineSection,
 }: ContactDetailProps) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
@@ -182,6 +185,8 @@ export function ContactDetail({
       )}
 
       {dealsSection}
+
+      {timelineSection}
 
       <ConfirmDialog
         open={confirming}
