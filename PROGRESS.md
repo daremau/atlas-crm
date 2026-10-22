@@ -280,6 +280,10 @@ None open.
   - Supervisor nit: "Create deal" on the board does not preselect the pipeline being viewed. Fix in CRM-031 (filtering).
   - Not tested: real touch drag (200ms hold) and screen-reader speech.
 
+- QA follow-ups from CRM-025 (tester, PR #140; PASS):
+  - **F2 (nit):** a stale "Move stage" on the deal page shows plain alert text and focus stays on the Move stage button (announced via `role="alert"`). Consider moving focus to the message in CRM-085 (keyboard pass).
+  - F1 (archive/unarchive with a stale version succeeds when the record is already in the requested state) is the documented idempotent behaviour of D-044. No action.
+
 - E2E tests that sign users up through the UI do not clean them up (only users created through `@atlas/testing` are removed). Local-only noise until CRM-073.
 - `supabase start` publishes local ports 54321–54324 on `0.0.0.0` (CLI behaviour, not configurable). Acceptable on a trusted dev network; Redis is bound to localhost.
 
