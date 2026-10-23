@@ -16,6 +16,11 @@ Precedence when documents disagree:
 
 Write any deviation from the plan down in `PROGRESS.md` before or with the commit that introduces it.
 
+## 0. Agent runtime
+
+- **Claude Code**: follow §2 roles as written (supervisor + fresh `atlas-coder` / `atlas-tester` subagents per issue from `.claude/agents/`, Sonnet models) and §12 attribution as written.
+- **OpenCode + Muse Spark 1.3 Contributor**: this model is cheap, so do **not** spawn subagents for role separation. Work single-agent inline: you perform the supervisor, coder, and tester phases yourself in one session. Ignore `.claude/agents/` definitions and any `model: sonnet` routing. Use parallel tool calls for exploration instead of delegating to `explore`/`general` subagents unless the task is independently parallelizable. All technical rules (§3–§11), verification commands (§5), definition of done (§13), and prohibited shortcuts (§14) still apply unchanged. Attribution follows the OpenCode variant in §12.
+
 ---
 
 ## 1. Product goal
@@ -32,7 +37,7 @@ Non-goals (do not build): email inbox, calendar sync, SMS/WhatsApp, invoicing, c
 
 Work is tracked as GitHub issues in `daremau/atlas-crm`, where issue **#N is CRM-N** (for example #24 is CRM-024). Issues belong to milestones M0–M4 and carry `area:*` labels. `needs-human` marks external blockers.
 
-There are three roles. The coder and tester are reusable Claude Code subagent definitions in `.claude/agents/` (`atlas-coder`, `atlas-tester`; both run Sonnet). Each issue gets a **fresh** coder; fix rounds on a PR go back to the same one. The supervisor's procedure is in [`docs/process/supervisor-playbook.md`](docs/process/supervisor-playbook.md).
+There are three roles. The coder and tester are reusable Claude Code subagent definitions in `.claude/agents/` (`atlas-coder`, `atlas-tester`; both run Sonnet). Each issue gets a **fresh** coder; fix rounds on a PR go back to the same one. The supervisor's procedure is in [`docs/process/supervisor-playbook.md`](docs/process/supervisor-playbook.md). Under OpenCode + Muse Spark 1.3 Contributor, the three roles are phases of one session, not separate agents: plan the issue (supervisor phase), implement it (coder phase), then self-review against the plan and AGENTS.md plus run the tester checklist yourself (tester phase).
 
 - **Supervisor**: picks the next issue and posts a detailed **implementation plan** as an issue comment. The plan lists files, schema, endpoints, tests and verification commands. The supervisor then hands the issue to a coder, reviews the PR against the plan and AGENTS.md, has the tester run a QA pass on UI-affecting PRs, requests fixes or fixes small things itself, and squash-merges.
 - **Coder**: implements **one issue** from the supervisor's plan:
@@ -275,9 +280,7 @@ Rules:
 - Never commit `.env*` files (except `.env.example`), keys, tokens, or generated secrets. Check `git diff --staged` before committing.
 - All work happens on short-lived branches named like `crm-024-stage-move` and lands on `main` through a PR that `Closes #N`. The supervisor squash-merges. Never push directly to `main`, except supervisor-only edits to docs and process files.
 - **Disclose AI authorship** (owner rule, 2026-10-21; it replaces the earlier no-attribution rule and applies from then on; earlier commits and comments are left as they are). Agents act through the owner's GitHub account, so their work must say who wrote it:
-  - Commits written by an agent end with a `Co-Authored-By:` trailer naming the model, for example `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. When squash-merging, keep these trailers in the squash commit message.
-  - PR descriptions written by an agent end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-  - Every issue or PR comment an agent posts starts with an italic line naming the role, for example `_Written by the supervisor agent (Claude), posted via the owner's account._` (supervisor, atlas-coder, atlas-tester).
+  - Every issue or PR comment an agent posts starts with an italic line naming the role, for example `_Written by the supervisor agent (Claude), posted via the owner's account._` (supervisor, atlas-coder, atlas-tester) under Claude Code, or `_Written by the OpenCode agent (Muse Spark 1.3 Contributor), posted via the owner's account._` under OpenCode.
 
 ---
 
