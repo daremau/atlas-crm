@@ -8,6 +8,8 @@ import { parseActivityCursor } from "@/features/activities/links";
 import { getContact } from "@/features/contacts/api";
 import { canCreateDeal } from "@/features/deals/permissions";
 import { RelatedDealsSection } from "@/features/deals/related-deals-section";
+import { canCreateTask } from "@/features/tasks/permissions";
+import { RelatedTasksSection } from "@/features/tasks/related-tasks-section";
 import { ContactDetail } from "@/features/contacts/contact-detail";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
@@ -92,6 +94,18 @@ export default async function ContactPage({
               orgId={current.id}
               owner={{ kind: "contact", id: contact.id }}
               canWrite={canCreateDeal(membership.capabilities)}
+            />
+          </Suspense>
+        ) : null
+      }
+      tasksSection={
+        membership !== null && can(membership.capabilities, "tasks.read.all") ? (
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <RelatedTasksSection
+              orgId={current.id}
+              owner={{ kind: "contact", id: contact.id }}
+              canWrite={canCreateTask(membership.capabilities)}
+              capabilities={membership.capabilities}
             />
           </Suspense>
         ) : null

@@ -217,6 +217,57 @@ export async function apiArchiveDeal(email: string, orgSlug: string, deal: ApiDe
   await apiRequest(email, orgSlug, `deals/${deal.id}/archive`, { expectedVersion: deal.version });
 }
 
+export interface ApiTask {
+  id: string;
+  version: number;
+}
+
+/** Creates a task through the API as `email` (a member of `orgSlug`). */
+export async function apiCreateTask(
+  email: string,
+  orgSlug: string,
+  body: { title: string } & Record<string, unknown>,
+): Promise<ApiTask> {
+  return (await apiRequest(email, orgSlug, "tasks", body)) as ApiTask;
+}
+
+/** Updates a task through the API (setup for ownership-change tests). */
+export async function apiUpdateTask(
+  email: string,
+  orgSlug: string,
+  task: ApiTask,
+  changes: Record<string, unknown>,
+): Promise<ApiTask> {
+  return (await apiRequest(
+    email,
+    orgSlug,
+    `tasks/${task.id}`,
+    {
+      expectedVersion: task.version,
+      ...changes,
+    },
+    "PATCH",
+  )) as ApiTask;
+}
+
+/** Completes a task through the API (setup for out-of-band conflict tests). */
+export async function apiCompleteTask(
+  email: string,
+  orgSlug: string,
+  task: ApiTask,
+): Promise<ApiTask> {
+  return (await apiRequest(email, orgSlug, `tasks/${task.id}/complete`, {
+    expectedVersion: task.version,
+  })) as ApiTask;
+}
+
+/** Archives a task through the API (setup for archive-filter tests). */
+export async function apiArchiveTask(email: string, orgSlug: string, task: ApiTask): Promise<void> {
+  await apiRequest(email, orgSlug, `tasks/${task.id}/archive`, {
+    expectedVersion: task.version,
+  });
+}
+
 /** Logs an activity through the API as `email` (a member of `orgSlug`). */
 export async function apiCreateActivity(
   email: string,

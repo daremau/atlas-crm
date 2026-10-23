@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowRightLeft, Mail, Phone, StickyNote, Users } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Activity, ActivityType } from "@atlas/contracts";
 import { Button } from "@/components/ui/button";
+import { useIsBrowser } from "@/hooks/use-is-browser";
 import { actorName, describeActivity } from "./describe";
 import { browserOffset, formatEntryTime, formatEntryTitle, groupByDay, utcOffset } from "./time";
 
@@ -15,20 +16,6 @@ const ICONS: Record<ActivityType, ReactNode> = {
   EMAIL: <Mail className="size-4" aria-hidden />,
   SYSTEM: <ArrowRightLeft className="size-4" aria-hidden />,
 };
-
-const noopSubscribe = () => () => undefined;
-
-/**
- * `false` while rendering on the server and during hydration, `true` afterwards (D-066): the
- * switch from UTC to the browser's time zone is a normal re-render, never a hydration mismatch.
- */
-function useIsBrowser(): boolean {
-  return useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false,
-  );
-}
 
 /** A body longer than six lines is clamped, with a Show more / Show less toggle. */
 function ActivityBody({ text }: { text: string }) {

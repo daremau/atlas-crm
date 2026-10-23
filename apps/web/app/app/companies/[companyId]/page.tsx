@@ -10,6 +10,8 @@ import { CompanyDetail } from "@/features/companies/company-detail";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import { canCreateDeal } from "@/features/deals/permissions";
+import { canCreateTask } from "@/features/tasks/permissions";
+import { RelatedTasksSection } from "@/features/tasks/related-tasks-section";
 import { RelatedDealsSection } from "@/features/deals/related-deals-section";
 import { CompanyContactsSection } from "@/features/contacts/company-contacts-section";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,6 +104,18 @@ export default async function CompanyPage({
               orgId={current.id}
               owner={{ kind: "company", id: company.id }}
               canWrite={canCreateDeal(membership.capabilities)}
+            />
+          </Suspense>
+        ) : null
+      }
+      tasksSection={
+        membership !== null && can(membership.capabilities, "tasks.read.all") ? (
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <RelatedTasksSection
+              orgId={current.id}
+              owner={{ kind: "company", id: company.id }}
+              canWrite={canCreateTask(membership.capabilities)}
+              capabilities={membership.capabilities}
             />
           </Suspense>
         ) : null
