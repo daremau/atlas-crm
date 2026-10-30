@@ -321,7 +321,12 @@ test("no console errors or hydration warnings; axe is clean on all three pages",
     primaryContactId: contact.id,
   });
   const links = { dealId: deal.id, companyId: company.id, contactId: contact.id };
-  const yesterday = new Date(Date.now() - 86_400_000 - 3_600_000).toISOString();
+  // Noon of the previous calendar day in the browser's zone (the test runner's, as no
+  // `timezoneId` is set). "Now minus 25 hours" is two days back between 00:00 and 01:00.
+  const noonYesterday = new Date();
+  noonYesterday.setDate(noonYesterday.getDate() - 1);
+  noonYesterday.setHours(12, 0, 0, 0);
+  const yesterday = noonYesterday.toISOString();
   await apiCreateActivity(email, slug, { type: "NOTE", body: "A note", ...links });
   await apiCreateActivity(email, slug, {
     type: "CALL",
