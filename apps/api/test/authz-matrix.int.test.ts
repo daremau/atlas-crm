@@ -106,6 +106,16 @@ const PROBES: Probe[] = [
         .set(bearer(user)),
   },
   {
+    name: "GET /organizations/:orgId/dashboard",
+    capability: "organization.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/dashboard`)
+        .set(bearer(user)),
+  },
+  {
     name: "GET /organizations/:orgId/members",
     capability: "members.read",
     allowed: EVERYONE,

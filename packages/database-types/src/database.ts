@@ -874,6 +874,19 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      get_dashboard: {
+        Args: { p_org_id: string };
+        Returns: {
+          closing_this_month: number;
+          deals_by_stage: Json;
+          open_value: string;
+          overdue_tasks: number;
+          recent_deals: Json;
+          revenue_by_month: Json;
+          tasks_due_soon: Json;
+          won_revenue: string;
+        }[];
+      };
       get_invitation_preview: {
         Args: { p_token_hash: string };
         Returns: {

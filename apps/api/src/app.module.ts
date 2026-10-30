@@ -10,6 +10,7 @@ import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { CompaniesModule } from "./companies/companies.module.js";
 import { ActivitiesModule } from "./activities/activities.module.js";
 import { ContactsModule } from "./contacts/contacts.module.js";
+import { DashboardModule } from "./dashboard/dashboard.module.js";
 import { DealsModule } from "./deals/deals.module.js";
 import { PipelinesModule } from "./pipelines/pipelines.module.js";
 import { SearchModule } from "./search/search.module.js";
@@ -47,6 +48,7 @@ export class AppModule {
         ActivitiesModule,
         CompaniesModule,
         ContactsModule,
+        DashboardModule,
         DealsModule,
         PipelinesModule,
         SearchModule,

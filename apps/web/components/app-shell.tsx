@@ -1,7 +1,16 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Building2, Handshake, Menu, Search, Settings, Users, X } from "lucide-react";
+import {
+  Building2,
+  Handshake,
+  LayoutDashboard,
+  Menu,
+  Search,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,6 +20,7 @@ import { NAV_ITEMS, isNavActive } from "@/features/shell/nav";
 import { CommandPalette } from "@/features/search/command-palette";
 
 const ICONS: Record<string, typeof Building2> = {
+  Dashboard: LayoutDashboard,
   Companies: Building2,
   Contacts: Users,
   Deals: Handshake,
