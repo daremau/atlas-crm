@@ -57,6 +57,8 @@ export type ComponentName =
   | "CompanyPage"
   | "Activity"
   | "ActivityPage"
+  | "AuditEvent"
+  | "AuditPage"
   | "Contact"
   | "ContactPage"
   | "Deal"

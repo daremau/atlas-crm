@@ -17,6 +17,7 @@ import { InvitationsRepository } from "../../src/invitations/invitations.reposit
 import { MembersRepository } from "../../src/members/members.repository.js";
 import { MembershipRepository } from "../../src/organizations/membership/membership.repository.js";
 import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
+import { AuditRepository } from "../../src/audit/audit.repository.js";
 import { DashboardRepository } from "../../src/dashboard/dashboard.repository.js";
 import { SearchRepository } from "../../src/search/search.repository.js";
 import { TasksRepository } from "../../src/tasks/tasks.repository.js";
@@ -142,6 +143,10 @@ export interface TestApp {
     update: Mock<TasksRepository["update"]>;
     changeStatus: Mock<TasksRepository["changeStatus"]>;
   };
+  /** Stubbed audit repository (default: empty page). */
+  audit: {
+    list: Mock<AuditRepository["list"]>;
+  };
   /** Stubbed dashboard repository (default: rejected, stub per test). */
   dashboard: {
     get: Mock<DashboardRepository["get"]>;
@@ -245,6 +250,9 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("update not stubbed")),
     ),
   };
+  const audit = {
+    list: vi.fn<AuditRepository["list"]>(() => Promise.resolve([])),
+  };
   const dashboard = {
     get: vi.fn<DashboardRepository["get"]>(() => Promise.reject(new Error("get not stubbed"))),
   };
@@ -278,6 +286,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(deals)
     .overrideProvider(TasksRepository)
     .useValue(tasks)
+    .overrideProvider(AuditRepository)
+    .useValue(audit)
     .overrideProvider(DashboardRepository)
     .useValue(dashboard)
     .overrideProvider(SearchRepository)
@@ -298,6 +308,7 @@ export async function createTestApp(): Promise<TestApp> {
     contacts,
     deals,
     tasks,
+    audit,
     dashboard,
     search,
     invitations,

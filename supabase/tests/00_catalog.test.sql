@@ -101,6 +101,10 @@ select is(
     -- Deferred constraint-trigger check (D-051): must see the org and its pipelines regardless of
     -- the committing role's RLS; read-only, not executable by any client role.
     'private.assert_org_has_default_pipeline',
+    -- Audit trigger helper (D-076): must insert into audit_events, on which clients have no write
+    -- grant; records auth.uid() plus OLD/NEW whitelists, and the outer statement's RLS already
+    -- authorized the mutation. Not executable by any client role.
+    'private.audit_write',
     -- Acts on rows the caller cannot read or write directly; authenticates via auth.uid() and checks role.
     'private.authorize_member_change',
     -- Auth trigger: the inserting role (supabase_auth_admin) has no rights on public.profiles.

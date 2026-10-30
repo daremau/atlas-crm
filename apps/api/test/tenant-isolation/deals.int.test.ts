@@ -392,7 +392,10 @@ describe("deals: stage moves across tenants (CRM-024)", () => {
     expect(res.error).toBeNull();
     const history = await t.managerA.client.from("deal_stage_history").select("id, to_stage_id");
     expect(history.data).toEqual([expect.objectContaining({ to_stage_id: wonA })]);
-    const audit = await t.managerA.client.from("audit_events").select("action");
+    const audit = await t.managerA.client
+      .from("audit_events")
+      .select("action")
+      .eq("action", "deal.stage_changed");
     expect(audit.data).toEqual([{ action: "deal.stage_changed" }]);
   });
 
@@ -432,9 +435,19 @@ describe("deals: stage moves across tenants (CRM-024)", () => {
     const history = await t.b.client.from("deal_stage_history").select("id");
     expect(history.error).toBeNull();
     expect(history.data).toEqual([]);
-    const audit = await t.b.client.from("audit_events").select("id");
+    // Org-scoped: B sees none of A's rows (but still reads their own org's creation row).
+    const audit = await t.b.client
+      .from("audit_events")
+      .select("id")
+      .eq("organization_id", t.orgA.id);
     expect(audit.error).toBeNull();
     expect(audit.data).toEqual([]);
+    const ownAudit = await t.b.client
+      .from("audit_events")
+      .select("action")
+      .eq("organization_id", t.orgB.id)
+      .order("created_at", { ascending: true });
+    expect(ownAudit.data).toEqual([{ action: "organization.created" }, { action: "deal.created" }]);
     const repAudit = await repA.client.from("audit_events").select("id");
     expect(repAudit.data).toEqual([]);
     // Positive control: a rep does read A's history.

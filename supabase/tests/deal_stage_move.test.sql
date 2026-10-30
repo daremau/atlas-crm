@@ -1,6 +1,6 @@
 -- CRM-024: move_deal_to_stage, deal_stage_history, audit_events, outbox_events (D-055 to D-058).
 begin;
-select plan(67);
+select plan(70);
 
 -- Fixtures: org X (A owner, B manager, D rep, E rep), org Y (C owner; outsider to X).
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
@@ -71,12 +71,13 @@ select results_eq(
   $$select organization_id = current_setting('test.org_x')::uuid, pipeline_id = current_setting('test.pipe_x')::uuid, from_stage_id = current_setting('test.lead_x')::uuid, to_stage_id = current_setting('test.won_x')::uuid, actor_id from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea1'$$,
   $$values (true, true, true, true, '00000000-0000-0000-0000-0000000000d4'::uuid)$$,
   'the history row has the right org, pipeline, stages and actor');
-select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), 1, 'exactly one audit row');
+select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1' and action = 'deal.stage_changed'), 1, 'exactly one stage-change audit row');
+select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1' and action = 'deal.created'), 1, 'the insert wrote exactly one deal.created row (CRM-033 trigger)');
 select results_eq(
-  $$select entity_type, action, actor_id, before_data->>'stageType', after_data->>'stageType', (before_data->>'version')::int, (after_data->>'version')::int, before_data->>'closedAt' is null, after_data->>'closedAt' is not null from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'$$,
+  $$select entity_type, action, actor_id, before_data->>'stageType', after_data->>'stageType', (before_data->>'version')::int, (after_data->>'version')::int, before_data->>'closedAt' is null, after_data->>'closedAt' is not null from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1' and action = 'deal.stage_changed'$$,
   $$values ('deal', 'deal.stage_changed', '00000000-0000-0000-0000-0000000000d4'::uuid, 'OPEN', 'WON', 1, 2, true, true)$$,
   'the audit row records the stage change');
-select is((select (before_data ?| array['value', 'description', 'name']) or (after_data ?| array['value', 'description', 'name']) from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), false, 'the audit row never contains the amount, description or name (D-053)');
+select is((select (before_data ?| array['value', 'description', 'name']) or (after_data ?| array['value', 'description', 'name']) from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1' and action = 'deal.stage_changed'), false, 'the stage-change audit row never contains the amount, description or name (D-053)');
 select is((select count(*)::int from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'), 1, 'exactly one outbox row');
 select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea1'), 1, 'exactly one SYSTEM activity (CRM-026)');
 select results_eq(
@@ -114,7 +115,8 @@ select throws_ok($$select * from public.move_deal_to_stage(current_setting('test
 select throws_ok($$select * from public.move_deal_to_stage(current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-00000000dea1', current_setting('test.lost_x')::uuid, null)$$, 'P0001', 'VERSION_CONFLICT', 'a null expected version is a conflict, even on the current stage');
 reset role;
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no history row');
-select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no audit row');
+select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1' and action = 'deal.stage_changed'), 3, 'the no-op wrote no stage-change audit row');
+select is((select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea1'), 4, 'the no-op wrote no audit row at all (3 moves plus the created row)');
 select is((select count(*)::int from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no outbox row');
 select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'the no-op wrote no activity');
 select is((select version from public.deals where id = '00000000-0000-0000-0000-00000000dea1'), 4, 'the no-op did not bump the version');
@@ -136,7 +138,7 @@ select throws_ok($$select * from public.move_deal_to_stage(current_setting('test
 select throws_ok($$select * from public.move_deal_to_stage(current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-00000000dea1', current_setting('test.won_x')::uuid, 4)$$, 'P0001', 'FORBIDDEN', 'a rep cannot move a colleague''s deal');
 reset role;
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea2'), 0, 'refused moves wrote no history');
-select is((select count(*)::int from public.audit_events where entity_id in ('00000000-0000-0000-0000-00000000dea2', '00000000-0000-0000-0000-00000000dea3')), 0, 'refused moves wrote no audit rows');
+select is((select count(*)::int from public.audit_events where entity_id in ('00000000-0000-0000-0000-00000000dea2', '00000000-0000-0000-0000-00000000dea3') and action = 'deal.stage_changed'), 0, 'refused moves wrote no stage-change audit rows');
 select is((select count(*)::int from public.activities where deal_id in ('00000000-0000-0000-0000-00000000dea2', '00000000-0000-0000-0000-00000000dea3')), 0, 'refused moves wrote no activities');
 select is((select version from public.deals where id = '00000000-0000-0000-0000-00000000dea2'), 1, 'refused moves did not touch the deal');
 
@@ -152,7 +154,7 @@ select results_eq(
   $$select pipeline_stage_id = current_setting('test.lead_x')::uuid, version, closed_at is null from public.deals where id = '00000000-0000-0000-0000-00000000dea4'$$,
   $$values (true, 1, true)$$,
   'the deal stage, version and closed_at are unchanged after the failure');
-select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea4') + (select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea4'), 0, 'history and audit rows are absent after the failure');
+select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea4') + (select count(*)::int from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea4' and action = 'deal.stage_changed'), 0, 'history and move audit rows are absent after the failure');
 select is((select count(*)::int from public.activities where deal_id = '00000000-0000-0000-0000-00000000dea4'), 0, 'no activity is left behind by the failed move (atomic)');
 
 -- Clients cannot write the new tables or the stage directly.
@@ -175,7 +177,11 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000000d4');
 select is((select count(*)::int from public.deal_stage_history where deal_id = '00000000-0000-0000-0000-00000000dea1'), 3, 'a rep reads the history');
 select is((select count(*)::int from public.audit_events), 0, 'a rep reads no audit events');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c3');
-select is((select count(*)::int from public.deal_stage_history) + (select count(*)::int from public.audit_events), 0, 'another organization''s owner sees neither history nor audit rows');
+select is((select count(*)::int from public.deal_stage_history), 0, 'another organization''s owner sees no history');
+select results_eq(
+  $$select entity_type, action from public.audit_events$$,
+  $$values ('organization'::text, 'organization.created'::text)$$,
+  'another organization''s owner sees only their own org creation, nothing of X');
 reset role;
 
 select * from finish();

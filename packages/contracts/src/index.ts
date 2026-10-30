@@ -163,6 +163,13 @@ export type {
   DashboardStage,
   DashboardTask,
 } from "./dashboard.js";
+export {
+  auditEventSchema,
+  auditListQuerySchema,
+  auditPageSchema,
+  AUDIT_ENTITY_TYPES,
+} from "./audit.js";
+export type { AuditEntityType, AuditEvent, AuditListQuery, AuditPage } from "./audit.js";
 export { DOMAIN_EVENT_TYPES, dealStageChangedEventSchema } from "./events.js";
 export type { DealStageChangedEvent, DomainEventType } from "./events.js";
 export {
