@@ -56,4 +56,11 @@ describe("isNavActive", () => {
     expect(isNavActive("/app/deals/board", item("Dashboard"))).toBe(false);
     expect(isNavActive("/app", item("Companies"))).toBe(false);
   });
+
+  it("marks Audit log active for its page only", () => {
+    expect(isNavActive("/app/audit", item("Audit log"))).toBe(true);
+    expect(isNavActive("/app/audit-archive", item("Audit log"))).toBe(false);
+    expect(isNavActive("/app", item("Audit log"))).toBe(false);
+    expect(isNavActive("/app/deals", item("Audit log"))).toBe(false);
+  });
 });

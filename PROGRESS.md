@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-034 Audit UI
+CRM-035 Transactional outbox dispatcher
 
 ---
 
@@ -64,7 +64,7 @@ CRM-034 Audit UI
 ### M2 — Engineering Depth
 
 - [x] CRM-033 Audit infrastructure
-- [ ] CRM-034 Audit UI
+- [x] CRM-034 Audit UI
 - [ ] CRM-035 Transactional outbox dispatcher
 - [ ] CRM-036 Redis/BullMQ behind `JobQueue` interface
 - [ ] CRM-037 Worker application
@@ -368,3 +368,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-30: CRM-031 implemented on branch `crm-031-filtering`: `list_deals` range bounds (migration + regenerated `database-types`, pgTAP 9 new + signature fix, industry case-insensitivity +2), contracts (`minValue/maxValue/closeFrom/closeTo` with order refines, pure-string `compareMoney`), API pass-through + integration tests, deals URL filters + range inputs + `requestedFirst` pipeline preselect, canonical-URL redirects for dropped filters (N-2, F6), board Create-deal preselect, `filters.spec.ts` (4 tests incl. axe + console/5xx + keyboard-adjacent). See D-074. Debugging note: Playwright `fill` on date inputs is flaky because React's value tracker absorbs plain programmatic sets and then ignores the input event as "unchanged" — the spec sets values through the native setter plus a real `InputEvent` instead. Dates also commit immediately (no debounce) via a new `commitNow` on `useUrlText`, so a pending timer can never be lost to a remount.
 - 2026-10-30: CRM-032 implemented on branch `crm-032-dashboard`: `get_dashboard` SQL function (one row: money sums as text, UTC month buckets, 5 recent deals, 5 due-soon tasks, default-pipeline stage counts), contracts (`dashboard.ts`), `DashboardModule` (`GET /organizations/:orgId/dashboard`, `organization.read`), pgTAP `dashboard.test.sql` (22 tests incl. tenant separation), integration + tenant-isolation suites, authz-matrix probe, `recharts@3.10.1` (exact), dashboard at `/app` (cards, Recharts bar+line with sr-only tables, recent lists, Dashboard nav item), `dashboard.spec.ts`. See D-075. M1 — Functional CRM complete.
 - 2026-10-30: CRM-033 implemented on branch `crm-033-audit-infra`: `private.audit_write` definer trigger helper + insert/update triggers on companies/contacts/deals (created/updated/archived/unarchived, stage-move and no-op skips), 6 RPCs extended in place (member/invitation/organization lifecycle), entity vocabulary widened, `GET /organizations/:orgId/audit-events` (`audit.read`, keyset pages, entity/action/actor/time filters). See D-076. Verified: forced 32/32 gates, `db:test` PASS, integration 29 files / 588 tests, no web changes (UI is CRM-034).
+- 2026-10-30: CRM-034 implemented on branch `crm-034-audit-ui` (web-only; API landed in CRM-033): `/app/audit` URL-driven list (entity/actor/action/UTC-day filters, keyset pages, canonical-URL redirects), TanStack table + mobile cards with expandable before/after diffs, `audit.read` page gate with access panel, Audit log nav item, `audit.spec.ts` (6/6 across repeats: filters, diffs, rep denial, empty/mobile states, axe + console/5xx). Small shared change: `OwnerFilter` takes a `label` prop.
