@@ -95,8 +95,6 @@ describe("handleDealSearch", () => {
 
   it("does not swallow unexpected errors", async () => {
     const fetchDeals = vi.fn<FetchDealNames>().mockRejectedValue(new TypeError("boom"));
-    await expect(handleDealSearch({ orgId: ORG, q: "" }, fetchDeals)).rejects.toThrow(
-      "boom",
-    );
+    await expect(handleDealSearch({ orgId: ORG, q: "" }, fetchDeals)).rejects.toThrow("boom");
   });
 });

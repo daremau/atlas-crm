@@ -21,9 +21,7 @@ describe("dealSearchPath", () => {
 describe("fetchDealSearch", () => {
   it("returns the parsed items", async () => {
     const items = [{ id: DEAL, name: "Acme", archived: false }];
-    await expect(fetchDealSearch(ORG, "ac", undefined, respond({ items }))).resolves.toEqual(
-      items,
-    );
+    await expect(fetchDealSearch(ORG, "ac", undefined, respond({ items }))).resolves.toEqual(items);
   });
 
   it("turns error statuses, bad bodies and network failures into DealSearchError", async () => {
@@ -34,9 +32,7 @@ describe("fetchDealSearch", () => {
       fetchDealSearch(ORG, "", undefined, respond({ items: [{ id: "nope" }] })),
     ).rejects.toBeInstanceOf(DealSearchError);
     const down = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline"));
-    await expect(fetchDealSearch(ORG, "", undefined, down)).rejects.toBeInstanceOf(
-      DealSearchError,
-    );
+    await expect(fetchDealSearch(ORG, "", undefined, down)).rejects.toBeInstanceOf(DealSearchError);
   });
 
   it("lets an aborted request through as an abort", async () => {
