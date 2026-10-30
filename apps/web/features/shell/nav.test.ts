@@ -41,4 +41,12 @@ describe("isNavActive", () => {
     expect(isNavActive("/app/deals-archive", item("Deals"))).toBe(false);
     expect(isNavActive("/app/contacts", item("Deals"))).toBe(false);
   });
+
+  it("marks Tasks active for its pages only", () => {
+    expect(isNavActive("/app/tasks", item("Tasks"))).toBe(true);
+    expect(isNavActive("/app/tasks/new", item("Tasks"))).toBe(true);
+    expect(isNavActive("/app/tasks/0b2f", item("Tasks"))).toBe(true);
+    expect(isNavActive("/app/tasks-archive", item("Tasks"))).toBe(false);
+    expect(isNavActive("/app/deals", item("Tasks"))).toBe(false);
+  });
 });

@@ -9,6 +9,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Companies", href: "/app/companies", match: "/app/companies" },
   { label: "Contacts", href: "/app/contacts", match: "/app/contacts" },
   { label: "Deals", href: "/app/deals", match: "/app/deals" },
+  { label: "Tasks", href: "/app/tasks", match: "/app/tasks" },
   { label: "Settings", href: "/app/settings/members", match: "/app/settings" },
 ];
 

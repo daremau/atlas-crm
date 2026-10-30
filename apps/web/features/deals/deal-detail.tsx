@@ -29,7 +29,9 @@ interface DealDetailProps {
   initialNotice: string;
   /** The deal's pipeline stages in order. Empty hides the move menu (not loaded). */
   stages: readonly PipelineStage[];
-  /** The activity timeline (server-rendered, behind Suspense), below the details. */
+  /** Server-rendered section below the details (the deal's tasks). */
+  tasksSection?: ReactNode;
+  /** The activity timeline (server-rendered, behind Suspense), below the tasks. */
   timelineSection?: ReactNode;
 }
 
@@ -50,6 +52,7 @@ export function DealDetail({
   canChooseOwner,
   initialNotice,
   stages,
+  tasksSection,
   timelineSection,
 }: DealDetailProps) {
   const [editing, setEditing] = useState(false);
@@ -231,6 +234,8 @@ export function DealDetail({
           </Field>
         </dl>
       )}
+
+      {tasksSection}
 
       {timelineSection}
 

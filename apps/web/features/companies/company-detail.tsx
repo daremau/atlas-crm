@@ -26,7 +26,9 @@ interface CompanyDetailProps {
   contactsSection?: ReactNode;
   /** Server-rendered section below the contacts (the company's deals). */
   dealsSection?: ReactNode;
-  /** The activity timeline (server-rendered, behind Suspense), below the deals. */
+  /** Server-rendered section below the deals (the company's tasks). */
+  tasksSection?: ReactNode;
+  /** The activity timeline (server-rendered, behind Suspense), below the tasks. */
   timelineSection?: ReactNode;
 }
 
@@ -41,6 +43,7 @@ export function CompanyDetail({
   initialNotice,
   contactsSection,
   dealsSection,
+  tasksSection,
   timelineSection,
 }: CompanyDetailProps) {
   const [editing, setEditing] = useState(false);
@@ -174,6 +177,8 @@ export function CompanyDetail({
       {contactsSection}
 
       {dealsSection}
+
+      {tasksSection}
 
       {timelineSection}
 

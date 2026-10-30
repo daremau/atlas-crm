@@ -23,7 +23,9 @@ interface ContactDetailProps {
   initialNotice: string;
   /** Server-rendered section below the fields (the contact's deals). */
   dealsSection?: ReactNode;
-  /** The activity timeline (server-rendered, behind Suspense), below the deals. */
+  /** Server-rendered section below the deals (the contact's tasks). */
+  tasksSection?: ReactNode;
+  /** The activity timeline (server-rendered, behind Suspense), below the tasks. */
   timelineSection?: ReactNode;
 }
 
@@ -39,6 +41,7 @@ export function ContactDetail({
   canWrite,
   initialNotice,
   dealsSection,
+  tasksSection,
   timelineSection,
 }: ContactDetailProps) {
   const [editing, setEditing] = useState(false);
@@ -185,6 +188,8 @@ export function ContactDetail({
       )}
 
       {dealsSection}
+
+      {tasksSection}
 
       {timelineSection}
 

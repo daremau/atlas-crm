@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getDeal } from "@/features/deals/api";
 import { DealDetail } from "@/features/deals/deal-detail";
 import { canChooseDealOwner, canEditDeal } from "@/features/deals/permissions";
+import { canCreateTask } from "@/features/tasks/permissions";
+import { RelatedTasksSection } from "@/features/tasks/related-tasks-section";
 import { listPipelines } from "@/features/pipelines/api";
 import { ownerName } from "@/features/shared/owner-name";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
@@ -84,6 +86,18 @@ export default async function DealPage({
       canChooseOwner={canChooseDealOwner(capabilities)}
       initialNotice={notice === "created" ? "Deal created" : ""}
       stages={stages}
+      tasksSection={
+        membership !== null && can(capabilities, "tasks.read.all") ? (
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <RelatedTasksSection
+              orgId={current.id}
+              owner={{ kind: "deal", id: deal.id }}
+              canWrite={canCreateTask(capabilities)}
+              capabilities={capabilities}
+            />
+          </Suspense>
+        ) : null
+      }
       timelineSection={
         can(capabilities, "activities.read") ? (
           <Suspense fallback={<Skeleton className="h-48 w-full" />}>
