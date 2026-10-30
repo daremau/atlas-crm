@@ -85,10 +85,7 @@ export function CommandPalette({ orgId, open, onOpenChange }: CommandPaletteProp
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Popup
-          aria-label="Search results"
-          className="fixed left-1/2 top-[10vh] z-50 max-h-[70vh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto rounded-xl border border-border bg-popover text-popover-foreground shadow-lg outline-none"
-        >
+        <Dialog.Popup className="fixed left-1/2 top-[10vh] z-50 max-h-[70vh] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto rounded-xl border border-border bg-popover text-popover-foreground shadow-lg outline-none">
           <Dialog.Title className="sr-only">Search records</Dialog.Title>
           <div className="sticky top-0 border-b border-border bg-popover p-2">
             <input
