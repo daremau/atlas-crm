@@ -95,6 +95,17 @@ const PROBES: Probe[] = [
         .set(bearer(user)),
   },
   {
+    name: "GET /organizations/:orgId/search",
+    capability: "organization.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/search`)
+        .query({ q: "probe" })
+        .set(bearer(user)),
+  },
+  {
     name: "GET /organizations/:orgId/members",
     capability: "members.read",
     allowed: EVERYONE,

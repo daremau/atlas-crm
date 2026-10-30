@@ -43,6 +43,8 @@ import {
   updateDealRequestSchema,
   updateMemberRoleRequestSchema,
   createTaskRequestSchema,
+  globalSearchQuerySchema,
+  globalSearchResponseSchema,
   taskListQuerySchema,
   taskPageSchema,
   taskSchema,
@@ -78,6 +80,7 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   DealPage: dealPageSchema,
   Task: taskSchema,
   TaskPage: taskPageSchema,
+  GlobalSearchResults: globalSearchResponseSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
 };
 
@@ -563,5 +566,21 @@ export const ROUTES: readonly RouteDoc[] = [
     tag: "Pipelines",
     capability: "organization.read",
     success: { status: 200, description: "The pipeline", schema: "Pipeline" },
+  },
+
+  // Search (D-072)
+  {
+    method: "get",
+    path: "/organizations/{orgId}/search",
+    summary:
+      "Global search over companies (name), contacts (name or email) and deals (name); grouped hits, each group capped at the per-group limit (default 5, max 10); active records only",
+    tag: "Search",
+    capability: "organization.read",
+    query: globalSearchQuerySchema,
+    success: {
+      status: 200,
+      description: "Grouped search hits",
+      schema: "GlobalSearchResults",
+    },
   },
 ];

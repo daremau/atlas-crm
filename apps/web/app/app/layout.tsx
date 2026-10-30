@@ -45,6 +45,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     <Providers>
       <AppShell
         orgSwitcher={<OrgSwitcher orgs={context.orgs} currentId={context.current.id} />}
+        orgId={context.current.id}
         userEmail={email}
         signOut={
           <form action={signOut}>
