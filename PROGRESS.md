@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-033 Audit infrastructure
+CRM-034 Audit UI
 
 ---
 
@@ -58,11 +58,12 @@ CRM-033 Audit infrastructure
 - [x] CRM-028 Tasks (API, `tasks` table, `complete_task` / `reopen_task`; no UI, that is CRM-029)
 - [x] CRM-029 Task UI
 - [x] CRM-030 Global search (Postgres-backed)
-- [x] CRM-031 Filtering- [x] CRM-032 Dashboard
+- [x] CRM-031 Filtering
+- [x] CRM-032 Dashboard
 
 ### M2 — Engineering Depth
 
-- [ ] CRM-033 Audit infrastructure
+- [x] CRM-033 Audit infrastructure
 - [ ] CRM-034 Audit UI
 - [ ] CRM-035 Transactional outbox dispatcher
 - [ ] CRM-036 Redis/BullMQ behind `JobQueue` interface
