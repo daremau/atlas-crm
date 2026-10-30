@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectValid, toggleSort, withChange } from "./list-params";
+import { collectValid, droppedUrlKeys, toggleSort, withChange } from "./list-params";
 import type { BaseListParams } from "./list-params";
 
 const base: BaseListParams = {
@@ -18,6 +18,18 @@ describe("collectValid", () => {
       (_key, value) => value !== "bad",
     );
     expect(accepted).toEqual({ a: "1", b: "2" });
+  });
+});
+
+describe("droppedUrlKeys", () => {
+  it("reports keys that carried a value but parsed out", () => {
+    expect(
+      droppedUrlKeys(
+        { owner: "nope", companyId: "c1", q: "x", empty: "" },
+        { owner: undefined, companyId: "c1", q: "x" },
+        ["owner", "companyId", "q"],
+      ),
+    ).toEqual(["owner"]);
   });
 });
 

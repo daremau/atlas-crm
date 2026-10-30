@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-031 Filtering
+CRM-032 Dashboard
 
 ---
 
@@ -58,7 +58,7 @@ CRM-031 Filtering
 - [x] CRM-028 Tasks (API, `tasks` table, `complete_task` / `reopen_task`; no UI, that is CRM-029)
 - [x] CRM-029 Task UI
 - [x] CRM-030 Global search (Postgres-backed)
-- [ ] CRM-031 Filtering
+- [x] CRM-031 Filtering
 - [ ] CRM-032 Dashboard
 
 ### M2 — Engineering Depth
@@ -244,6 +244,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-072 Global search is trigram `ilike` with no new SQL (CRM-030).** Names, domains, and emails are short identifiers where substring matching beats English stemming, so `tsvector` adds nothing: `GET /organizations/:orgId/search` fans out to three lean, SQL-filtered, server-limited selects through the user-scoped client (RLS applies), each also filtering the route's `organization_id` explicitly and reusing the existing GIN indexes (`companies_name_trgm_idx`, `contacts_full_name_trgm_idx`, `contacts_email_trgm_idx`, `deals_name_trgm_idx`). `LIKE` metacharacters are escaped once in JS (same rule as the `list_*` RPCs); contacts need two queries (name, email) merged in the service because PostgREST `or()` splits on commas. Active records only (like the pickers); per-group limit defaults 5, max 10; blank/over-long `q` is 400; every role holds `organization.read` so every member may search and outsiders get 404. Results carry only display columns (no amounts, descriptions, or notes) and the query text is not a structured log field. Ranking tuning is CRM-077.
 - **D-073 Never name an injected property the same as a method on the same class (CRM-030).** The own property shadows the prototype method: `this.search.search` resolved to the injected repository instead of the method (`TypeError: this.search.search is not a function`), and the shared `discoverRoutes` helper skipped the controller entirely (its instance lookup found the service, not a function). `SearchService` injects `searchRepository`; `SearchController.searchAll` calls `this.search.search`.
+- **D-074 Range filters and the overload-drop rule (CRM-031).** `list_deals` gains `p_min_value/p_max_value numeric` and `p_close_from/p_close_to date` (all default null) with predicates in every static branch; rows with a null value/close date never satisfy a bound. Adding parameters changes the signature, so the migration `DROP`s the old 14-argument overload first (a leftover overload would stay callable beside the new one) and re-issues the grants. The API validates money/date shapes plus min≤max/from≤to (400); the RPC repeats the order check as a backstop. Money bounds compare with pure-string `compareMoney` (no `Number()`/floats, D-053 — lexicographic compare is wrong across magnitudes). Industry match is now case-insensitive exact (`lower()`, with a `lower(industry)` index). URLs normalize: raw filter keys the parser drops (bad uuids, bad bounds, a stage outside the chosen pipeline) redirect to the canonical URL instead of filtering silently (closes N-2, F6); the board's Create deal preselects the viewed pipeline.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -253,7 +254,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - `eslint-plugin-react@7.37.5` (pulled in by `eslint-config-next@16.3.8`) crashes under ESLint 10 while auto-detecting the React version (`context.getFilename` was removed). `apps/web/eslint.config.js` sets `settings.react.version` explicitly as a workaround. Remove it once the plugin supports ESLint 10.
 
-- CRM-017: the API's `industry` filter is an exact, case-sensitive match, so the web industry filter says "Exact name". A friendlier match (case-insensitive, or suggestions from existing values) belongs with CRM-031 (Filtering). The owner filter lists the first 100 members (noted in the UI). The "Clear filters" button disappears once clicked, so keyboard focus falls to the page; revisit in CRM-085 (keyboard pass).
+- CRM-017: the API's `industry` filter is an exact, case-sensitive match, so the web industry filter says "Exact name". A friendlier match (case-insensitive, or suggestions from existing values) belongs with CRM-031 (Filtering). The owner filter lists the first 100 members (noted in the UI). The "Clear filters" button disappears once clicked, so keyboard focus falls to the page; revisit in CRM-085 (keyboard pass). Update (CRM-031): the industry match is now case-insensitive exact (with a `lower(industry)` index); the placeholder says so. Owner-100 and Clear-filters focus stand.
 - CRM-017: Next serves an unknown company id with HTTP 200 and the not-found page, because the route streams behind `loading.tsx` (the status line is sent before the lookup). The page carries the not-found content and Next's `noindex` meta; the HTTP status is not asserted.
 
 - QA follow-ups from CRM-003 (tester):
@@ -279,11 +280,11 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - QA follow-ups from CRM-019 (tester, PR #134):
   - **N-1 (nit):** while the company combobox shows "Searching…", the previous non-matching options stay listed and selectable. Clear them, or mark them stale, while a new query is pending.
-  - **N-2 (nit):** an invalid `companyId` or `ownerId` in the contacts list URL is silently dropped, so the list is unfiltered while the URL keeps the bad value. Normalise the URL, or show a notice, in CRM-031 (filtering).
+  - **N-2 (nit):** an invalid `companyId` or `ownerId` in the contacts list URL is silently dropped, so the list is unfiltered while the URL keeps the bad value. Normalise the URL, or show a notice, in CRM-031 (filtering). Fixed in CRM-031: dropped filter keys redirect to the canonical URL (companies, contacts, deals).
 
 - QA follow-ups from CRM-022 (tester, PR #137). F1, F2, F3 and F5 were fixed in the PR; the re-test passed.
   - **F4 (minor):** touch targets under 44px at 390px on the deal form: 40px inputs and selects, 36px buttons, 24px combobox clear/chevron buttons, 16px "any company" checkbox. Same issue as CRM-009 F-1; fix in CRM-084 (responsive pass).
-  - **F6 (nit):** the deal detail page title is the generic "Deal · Atlas CRM" (use the deal name). A list URL with a pipeline plus a stage from a different pipeline shows "Any stage" but returns zero rows; normalise the URL in CRM-031 (filtering), like CRM-019 N-2.
+  - **F6 (nit):** the deal detail page title is the generic "Deal · Atlas CRM" (use the deal name). A list URL with a pipeline plus a stage from a different pipeline shows "Any stage" but returns zero rows; normalise the URL in CRM-031 (filtering), like CRM-019 N-2. Fixed in CRM-031: `generateMetadata` titles the detail page with the deal name (generic fallback), and a foreign stage (or unknown pipeline) redirects to the canonical list URL.
   - **F7 (nit):** at 1440px a long deal name squeezes the Owner column so "Mia Manager" wraps mid-word. Revisit the deals table column widths in CRM-084, with CRM-017 Q17-1.
   - Note: a blank value on create saves `$0.00` (the database default). Intended for now.
   - **N-3 (nit):** at 768px the contacts Email column wraps addresses mid-word, making rows three lines tall. Handle it together with Q17-1 in CRM-084.
@@ -293,7 +294,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
   - **F1 (minor):** after a conflict revert on the board, keyboard focus falls to `<body>` (a successful menu move returns it to the Move button). Fixed in CRM-025.
   - **F2 (minor):** board error banners have no dismiss control and push the columns down. Fixed in CRM-025.
   - **F3 (nit):** at 390px the List/Board switch and "Create deal" are 36px tall and card title links 21px. Same as CRM-009 F-1; fix in CRM-084.
-  - Supervisor nit: "Create deal" on the board does not preselect the pipeline being viewed. Fix in CRM-031 (filtering).
+  - Supervisor nit: "Create deal" on the board does not preselect the pipeline being viewed. Fix in CRM-031 (filtering). Fixed in CRM-031: the board links carry `?pipelineId=`, honored by the create page (`requestedFirst`, unknown ids fall back to default); the deals list also preselects its pipeline filter.
   - Not tested: real touch drag (200ms hold) and screen-reader speech.
 
 - QA follow-ups from CRM-025 (tester, PR #140; PASS):
@@ -363,3 +364,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-23: CRM-029 implemented on branch `crm-029-task-ui`: `/app/tasks` (five tabs My / All Open / Overdue / Due Soon / Completed, search, assignee/archive/sort filters, keyset paging), create/detail pages, task form (company/contact/deal pickers, assignee rule, datetime-local due, conflict notice plus Load latest), optimistic complete/reopen list with rollback banner (banner survives the refresh that empties the list), archive flow with confirm, Tasks sections on company/contact/deal pages, deal search BFF plus combobox, Tasks nav item, e2e helpers and `tasks.spec.ts` (15 tests incl. a Pacific/Auckland D-066 test). See D-070, D-071. Verified: format, lint, typecheck, unit, build, `test:integration` (545), e2e tasks 15/15, timeline 10/10, board+conflict 25/25, deals+companies+contacts 55/55, members+invitations+orgs+auth+recovery 41/41. Note: a second agent worked concurrently in this same checkout (shared machine, one tree): the five-tab design, the D-066 due display (`due.tsx`, `use-is-browser.ts`, timeline hook extraction) and the matching test updates are the reconciled joint result, committed here as one coherent issue. Local infra (Supabase, Redis) left running; the `pnpm dev` servers started for e2e were stopped (exact process group).
 - 2026-10-30: CRM-029 merged as `3d695b8` (PR #144) after supervisor review and a harness QA PASS (32/33 checks; one minor F29-1 finding for CRM-084, recorded above). QA also folded the second agent's untracked deal-search unit tests and a timeline day-boundary spec fix into the branch before merging. Local `main` was rebased over the merge (replaying the owner's pre-existing `AGENTS.md` §0 runtime commit) and pushed. New harness flows `flows/crm-029-{common,setup,tasks}.mjs` remain for re-tests. Next: CRM-030.
 - 2026-10-30: CRM-030 implemented on branch `crm-030-global-search`: contracts (`search.ts`: query/response schemas, per-group limit default 5 max 10), `SearchModule` (`GET /organizations/:orgId/search`, `organization.read`, trigram `ilike` fan-out with JS escaping, active-only, display columns only; OpenAPI `Search` tag + `GlobalSearchResults`), web `⌘K` palette (BFF route + `features/search/*` trio mirroring D-049, Base UI dialog with grouped links, triggers in sidebar and mobile header, `orgId` passed from `/app` layout), `search.spec.ts` (palette, keyboard, narrow viewport, axe). See D-072, D-073.
+- 2026-10-30: CRM-031 implemented on branch `crm-031-filtering`: `list_deals` range bounds (migration + regenerated `database-types`, pgTAP 9 new + signature fix, industry case-insensitivity +2), contracts (`minValue/maxValue/closeFrom/closeTo` with order refines, pure-string `compareMoney`), API pass-through + integration tests, deals URL filters + range inputs + `requestedFirst` pipeline preselect, canonical-URL redirects for dropped filters (N-2, F6), board Create-deal preselect, `filters.spec.ts` (4 tests incl. axe + console/5xx + keyboard-adjacent). See D-074. Debugging note: Playwright `fill` on date inputs is flaky because React's value tracker absorbs plain programmatic sets and then ignores the input event as "unchanged" — the spec sets values through the native setter plus a real `InputEvent` instead. Dates also commit immediately (no debounce) via a new `commitNow` on `useUrlText`, so a pending timer can never be lost to a remount.

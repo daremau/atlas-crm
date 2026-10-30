@@ -37,6 +37,10 @@ describe("parseListParams", () => {
       companyId: "nope",
       contactId: USER,
       archived: "all",
+      minValue: "100",
+      maxValue: "1000.50",
+      closeFrom: "2027-01-01",
+      closeTo: "2027-12-31",
     });
     expect(params).toMatchObject({
       q: "renewal",
@@ -49,6 +53,31 @@ describe("parseListParams", () => {
       companyId: undefined,
       contactId: USER,
       archived: "all",
+      minValue: "100",
+      maxValue: "1000.50",
+      closeFrom: "2027-01-01",
+      closeTo: "2027-12-31",
+    });
+  });
+
+  it("drops malformed ranges and keeps the valid half", () => {
+    expect(
+      parseListParams({
+        minValue: "abc",
+        maxValue: "50",
+        closeFrom: "2027-13-01",
+        closeTo: "2027-01-01",
+      }),
+    ).toMatchObject({
+      minValue: undefined,
+      maxValue: "50",
+      closeFrom: undefined,
+      closeTo: "2027-01-01",
+    });
+    // min above max cannot be committed: the second key fails against the first.
+    expect(parseListParams({ minValue: "100", maxValue: "20" })).toMatchObject({
+      minValue: "100",
+      maxValue: undefined,
     });
   });
 
@@ -107,7 +136,16 @@ describe("withChange / toggleSort / clearFilters", () => {
 describe("toApiQuery", () => {
   it("resolves me to the caller and sends the filters", () => {
     const query = toApiQuery(
-      parseListParams({ owner: "me", status: "open", contactId: USER, sort: "value" }),
+      parseListParams({
+        owner: "me",
+        status: "open",
+        contactId: USER,
+        sort: "value",
+        minValue: "20",
+        maxValue: "30.5",
+        closeFrom: "2027-01-01",
+        closeTo: "2027-06-30",
+      }),
       USER,
     );
     expect(query.get("ownerId")).toBe(USER);
@@ -115,5 +153,9 @@ describe("toApiQuery", () => {
     expect(query.get("contactId")).toBe(USER);
     expect(query.get("sort")).toBe("value");
     expect(query.get("limit")).toBe("25");
+    expect(query.get("minValue")).toBe("20");
+    expect(query.get("maxValue")).toBe("30.5");
+    expect(query.get("closeFrom")).toBe("2027-01-01");
+    expect(query.get("closeTo")).toBe("2027-06-30");
   });
 });

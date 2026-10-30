@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { listDeals } from "@/features/deals/api";
+import { DEFAULT_PARAMS } from "@/features/deals/list-params";
 import { handleDealSearch } from "@/features/deals/search-handler";
 
 /**
@@ -19,17 +20,10 @@ async function searchDeals(orgId: string, q: string, limit: number) {
   const page = await listDeals(
     orgId,
     {
+      ...DEFAULT_PARAMS,
       q: q === "" ? undefined : q,
       sort: "name",
       dir: "asc",
-      pipelineId: undefined,
-      stageId: undefined,
-      status: "all",
-      owner: undefined,
-      companyId: undefined,
-      contactId: undefined,
-      archived: "active",
-      cursor: undefined,
     },
     "",
     limit,

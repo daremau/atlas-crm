@@ -8,8 +8,10 @@ import { ArchivedFilterSelect, SearchField, SortMenu } from "@/components/list-f
 import type { SortOption } from "@/components/list-filters";
 import { OwnerFilter } from "@/components/owner-select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useUrlText } from "@/hooks/use-url-text";
 import { CompanyCombobox } from "@/features/companies/company-combobox";
 import type { CompanyOption } from "@/features/companies/search";
 import { ContactCombobox } from "@/features/contacts/contact-combobox";
@@ -86,6 +88,11 @@ export function DealsFilters({
     startTransition(() => {
       router[mode](listHref(next));
     });
+  }
+
+  function commitRange(change: Partial<DealListParams>) {
+    // Text committed through replace (like search): typing a range never spams history.
+    go(withChange(params, change), "replace");
   }
 
   return (
@@ -212,6 +219,52 @@ export function DealsFilters({
           }}
         />
 
+        <RangeField
+          id="filter-min-value"
+          label="Min value"
+          placeholder="0.00"
+          inputMode="decimal"
+          type="text"
+          urlValue={params.minValue ?? ""}
+          onCommit={(value) => {
+            commitRange({ minValue: value === "" ? undefined : value });
+          }}
+        />
+
+        <RangeField
+          id="filter-max-value"
+          label="Max value"
+          placeholder="No maximum"
+          inputMode="decimal"
+          type="text"
+          urlValue={params.maxValue ?? ""}
+          onCommit={(value) => {
+            commitRange({ maxValue: value === "" ? undefined : value });
+          }}
+        />
+
+        <RangeField
+          id="filter-close-from"
+          label="Closing from"
+          placeholder=""
+          type="date"
+          urlValue={params.closeFrom ?? ""}
+          onCommit={(value) => {
+            commitRange({ closeFrom: value === "" ? undefined : value });
+          }}
+        />
+
+        <RangeField
+          id="filter-close-to"
+          label="Closing to"
+          placeholder=""
+          type="date"
+          urlValue={params.closeTo ?? ""}
+          onCommit={(value) => {
+            commitRange({ closeTo: value === "" ? undefined : value });
+          }}
+        />
+
         <SortMenu
           id="sort-menu"
           sort={params.sort}
@@ -238,6 +291,55 @@ export function DealsFilters({
           </Button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A range bound (money or date) whose committed value lives in the URL. Money typing is debounced
+ * like search; date inputs deliver complete values, so they commit immediately and never depend
+ * on a pending timer surviving a remount. An invalid value is dropped by the URL parser and the
+ * draft follows the cleaned URL back, so nothing typed can break the list.
+ */
+function RangeField({
+  id,
+  label,
+  placeholder,
+  inputMode,
+  type,
+  urlValue,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  inputMode?: "decimal";
+  type: "text" | "date";
+  urlValue: string;
+  onCommit: (value: string) => void;
+}) {
+  const field = useUrlText(urlValue, onCommit);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type={type}
+        inputMode={inputMode}
+        autoComplete="off"
+        placeholder={placeholder}
+        value={field.draft}
+        onChange={(event) => {
+          // Dates have no intermediate states worth debouncing: commit at once, explicitly (a
+          // flush here would read the previous draft).
+          if (type === "date") field.commitNow(event.target.value);
+          else field.onChange(event.target.value);
+        }}
+        onBlur={() => {
+          field.flush();
+        }}
+        className="h-10"
+      />
     </div>
   );
 }

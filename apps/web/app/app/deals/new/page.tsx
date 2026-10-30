@@ -8,7 +8,7 @@ import { getContact } from "@/features/contacts/api";
 import type { ContactOption } from "@/features/contacts/search";
 import { DealForm } from "@/features/deals/deal-form";
 import { canChooseDealOwner, canCreateDeal } from "@/features/deals/permissions";
-import { defaultFirst } from "@/features/deals/stages";
+import { requestedFirst } from "@/features/deals/stages";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { listPipelines } from "@/features/pipelines/api";
@@ -49,6 +49,7 @@ export default async function NewDealPage({
 
   const companyId = uuidParam(query["companyId"]);
   const contactId = uuidParam(query["contactId"]);
+  const pipelineId = uuidParam(query["pipelineId"]);
 
   let members: Awaited<ReturnType<typeof listOrgMembers>>;
   let membership: Awaited<ReturnType<typeof getCurrentMembership>>;
@@ -118,6 +119,10 @@ export default async function NewDealPage({
         ? `Back to ${contact.fullName}`
         : "Back to deals";
 
+  // A requested pipeline (e.g. from the board) starts the deal there; anything unknown falls
+  // back to the default first (CRM-031).
+  const ordered = requestedFirst(pipelines, pipelineId);
+
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-2xl flex-1 flex-col gap-4 px-4 py-8">
       <div>
@@ -140,7 +145,7 @@ export default async function NewDealPage({
           members={members}
           currentUserId={userId}
           canChooseOwner={canChooseDealOwner(capabilities)}
-          pipelines={defaultFirst(pipelines)}
+          pipelines={ordered}
           initialCompany={company}
           initialContact={contact}
           cancelHref={backHref}

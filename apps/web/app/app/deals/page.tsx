@@ -25,6 +25,7 @@ import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { listPipelines } from "@/features/pipelines/api";
 import { ownerName } from "@/features/shared/owner-name";
+import { droppedUrlKeys } from "@/features/shared/list-params";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import { ApiError } from "@/lib/api/errors";
 
@@ -64,7 +65,25 @@ export default async function DealsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = parseListParams(await searchParams);
+  const raw = await searchParams;
+  const params = parseListParams(raw);
+  // Ids and bounds the parser dropped are removed from the URL instead of filtering silently:
+  // the address bar never claims a filter that is not applied (CRM-019 N-2).
+  if (
+    droppedUrlKeys(raw, params, [
+      "owner",
+      "companyId",
+      "contactId",
+      "pipelineId",
+      "stageId",
+      "minValue",
+      "maxValue",
+      "closeFrom",
+      "closeTo",
+    ]).length > 0
+  ) {
+    redirect(listHref(params));
+  }
   const { current } = await getOrganizationContext();
   if (current === null) redirect("/onboarding");
   const userId = await getSignedInUserId();
@@ -106,6 +125,20 @@ export default async function DealsPage({
   }
 
   const canWrite = membership !== null && canCreateDeal(membership.capabilities);
+  // A stage from another pipeline (CRM-022 F6) would filter to zero rows while the select says
+  // "Any stage": drop it from the URL instead. An unknown pipeline drops with it. A stage alone
+  // (no pipeline) is kept: the API filters on the stage itself.
+  const pipeline = pipelines.find((item) => item.id === params.pipelineId) ?? null;
+  if (params.pipelineId !== undefined && pipeline === null) {
+    redirect(listHref(withChange(params, { pipelineId: undefined, stageId: undefined })));
+  }
+  const stageKnown =
+    params.stageId !== undefined &&
+    params.pipelineId !== undefined &&
+    (pipeline?.stages.some((stage) => stage.id === params.stageId) ?? false);
+  if (params.stageId !== undefined && params.pipelineId !== undefined && !stageKnown) {
+    redirect(listHref(withChange(params, { stageId: undefined })));
+  }
   const names = new Map(members.map((member) => [member.userId, member.displayName]));
   const rows = page.items.map((deal) => ({ ...deal, ownerName: ownerName(deal.ownerId, names) }));
   const filtered = hasActiveFilters(params);
@@ -116,6 +149,7 @@ export default async function DealsPage({
   const preselect = new URLSearchParams();
   if (params.companyId !== undefined) preselect.set("companyId", params.companyId);
   if (params.contactId !== undefined) preselect.set("contactId", params.contactId);
+  if (params.pipelineId !== undefined) preselect.set("pipelineId", params.pipelineId);
   const createHref =
     preselect.size === 0 ? "/app/deals/new" : `/app/deals/new?${preselect.toString()}`;
   const createLink = (

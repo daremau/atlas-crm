@@ -74,7 +74,7 @@ export function CompaniesFilters({ params, members, currentUserId }: CompaniesFi
             id="filter-industry"
             type="text"
             autoComplete="off"
-            placeholder="Exact name, e.g. Retail"
+            placeholder="Exact name, e.g. Retail (case-insensitive)"
             value={industry.draft}
             maxLength={100}
             onChange={(event) => {

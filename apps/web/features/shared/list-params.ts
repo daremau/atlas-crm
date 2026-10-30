@@ -48,6 +48,24 @@ export function collectValid<K extends string>(
 }
 
 /**
+ * URL keys that carried a value but parsed out (an invalid uuid, an unknown enum, or a value
+ * rejected against its siblings). The list pages redirect to the canonical URL when this is
+ * non-empty, so the address bar never claims a filter that is not applied (CRM-019 N-2,
+ * CRM-022 F6). Sort-like keys always fall back to a default instead of dropping, so they are
+ * never reported here; pass only filter keys that parse to `undefined` when invalid.
+ */
+export function droppedUrlKeys<K extends string>(
+  raw: RawSearchParams,
+  parsed: Partial<Record<K, string | undefined>>,
+  keys: readonly K[],
+): K[] {
+  return keys.filter((key) => {
+    const value = firstValue(raw[key]);
+    return value !== undefined && value !== "" && parsed[key] === undefined;
+  });
+}
+
+/**
  * Applies a change to the list state. A cursor only means something for the sort, direction and
  * filters it was minted for, so any change other than `cursor` itself drops it. Changing the sort
  * column also resets the direction to that column's default.

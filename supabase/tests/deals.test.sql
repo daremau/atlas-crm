@@ -1,5 +1,5 @@
 begin;
-select plan(86);
+select plan(95);
 
 -- Fixtures: org X (A owner, B manager, R sales rep), org Y (C owner, outsider to X),
 -- org W (A; sort fixtures), org V (A; filter and search fixtures).
@@ -56,7 +56,7 @@ insert into public.contacts (id, organization_id, first_name, last_name) values
 -- Structure
 select is((select relrowsecurity from pg_class where oid = 'public.deals'::regclass), true, 'RLS is enabled on deals');
 select is((select array_agg(cmd order by cmd) from pg_policies where tablename = 'deals'), array['INSERT', 'SELECT', 'UPDATE'], 'exactly select, insert and update policies exist (no delete: archive only)');
-select is(has_function_privilege('anon', 'public.list_deals(uuid,integer,text,text,text,uuid,uuid,uuid,text,uuid,uuid,uuid,text,text)', 'execute'), false, 'anon cannot execute list_deals');
+select is(has_function_privilege('anon', 'public.list_deals(uuid,integer,text,text,text,uuid,uuid,uuid,text,uuid,uuid,uuid,text,text,numeric,numeric,date,date)', 'execute'), false, 'anon cannot execute list_deals');
 select is(has_function_privilege('authenticated', 'private.deals_set_closed_at()', 'execute'), false, 'the closed_at trigger function is not executable by clients');
 
 -- Create under RLS (manager B creates a deal owned by A; closed_at starts null)
@@ -228,6 +228,23 @@ select is((select array_agg(name) from public.list_deals(current_setting('test.o
 select is((select array_agg(name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_stage_id => current_setting('test.won_v')::uuid)), array['AxB won'], 'stage filter');
 select is((select count(*) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_pipeline_id => current_setting('test.pipe_v')::uuid)), 5::bigint, 'pipeline filter');
 select is((select count(*) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_pipeline_id => current_setting('test.pipe_x')::uuid)), 0::bigint, 'another organization''s pipeline matches nothing');
+
+-- Value and close-date ranges (CRM-031): give the org-V rows distinct values and dates.
+-- 'Plain Deal' keeps a null close date, so a bound must exclude it but its absence includes it.
+update public.deals set value = 100, expected_close_date = '2027-01-10' where name = '100% Pure';
+update public.deals set value = 200, expected_close_date = '2027-02-10' where name = 'A_B';
+update public.deals set value = 300, expected_close_date = '2027-03-10' where name = 'AxB won';
+update public.deals set value = 400, expected_close_date = '2027-04-10' where name = 'back\slash lost';
+update public.deals set value = 500, expected_close_date = null where name = 'Plain Deal';
+select is((select array_agg(name order by name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_min_value => 200)), array['A_B', 'AxB won', 'back\slash lost', 'Plain Deal'], 'min value is inclusive');
+select is((select array_agg(name order by name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_max_value => 200)), array['100% Pure', 'A_B'], 'max value is inclusive');
+select is((select array_agg(name order by name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_min_value => 200, p_max_value => 400)), array['A_B', 'AxB won', 'back\slash lost'], 'a value range is inclusive on both ends');
+select is((select array_agg(name order by name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_close_from => '2027-02-01')), array['A_B', 'AxB won', 'back\slash lost'], 'close-from is inclusive and drops null close dates');
+select is((select array_agg(name order by name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_close_to => '2027-02-10')), array['100% Pure', 'A_B'], 'close-to is inclusive');
+select is((select array_agg(name order by name) from public.list_deals(current_setting('test.org_v')::uuid, 50, p_close_from => '2027-02-01', p_close_to => '2027-03-10')), array['A_B', 'AxB won'], 'a close-date range is inclusive on both ends');
+select is((select count(*) from public.list_deals(current_setting('test.org_v')::uuid, 50)), 5::bigint, 'no bounds still includes the null close date');
+select throws_ok($$select * from public.list_deals(current_setting('test.org_v')::uuid, 50, p_min_value => 400, p_max_value => 200)$$, 'P0001', 'VALIDATION_FAILED', 'min above max is refused');
+select throws_ok($$select * from public.list_deals(current_setting('test.org_v')::uuid, 50, p_close_from => '2027-03-01', p_close_to => '2027-01-01')$$, 'P0001', 'VALIDATION_FAILED', 'from after to is refused');
 
 select * from finish();
 rollback;

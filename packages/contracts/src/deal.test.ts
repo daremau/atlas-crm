@@ -129,6 +129,32 @@ describe("dealListQuerySchema", () => {
     expect(dealListQuerySchema.safeParse({ stageId: "nope" }).success).toBe(false);
     expect(dealListQuerySchema.parse({ q: "  " }).q).toBeUndefined();
   });
+
+  it("validates value and close-date ranges, including their order", () => {
+    expect(
+      dealListQuerySchema.parse({
+        minValue: "20",
+        maxValue: "30.5",
+        closeFrom: "2027-01-01",
+        closeTo: "2027-12-31",
+      }),
+    ).toMatchObject({
+      minValue: "20.00",
+      maxValue: "30.50",
+      closeFrom: "2027-01-01",
+      closeTo: "2027-12-31",
+    });
+    for (const query of [
+      { minValue: "abc" },
+      { maxValue: "1.234" },
+      { closeFrom: "2027-13-01" },
+      { closeTo: "yesterday" },
+      { minValue: "100", maxValue: "20" },
+      { closeFrom: "2027-06-01", closeTo: "2027-01-01" },
+    ]) {
+      expect(dealListQuerySchema.safeParse(query).success, JSON.stringify(query)).toBe(false);
+    }
+  });
 });
 
 describe("dealSchema", () => {

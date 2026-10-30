@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(61);
 
 -- Fixtures: org X (A owner, B manager), org Y (C owner, outsider to X), org W (A; sort fixtures),
 -- org V (A, B; filter and search fixtures).
@@ -154,6 +154,8 @@ select is((select array_agg(name) from public.list_companies(current_setting('te
 select is((select count(*) from public.list_companies(current_setting('test.org_v')::uuid, 50, p_archived => 'all')), 6::bigint, 'archived = all');
 select is((select array_agg(name) from public.list_companies(current_setting('test.org_v')::uuid, 50, p_owner_id => '00000000-0000-0000-0000-0000000000b2')), array['Plain'], 'owner filter');
 select is((select array_agg(name) from public.list_companies(current_setting('test.org_v')::uuid, 50, p_industry => 'SaaS')), array['Plain'], 'industry filter (active only)');
+select is((select array_agg(name) from public.list_companies(current_setting('test.org_v')::uuid, 50, p_industry => 'saas')), array['Plain'], 'industry filter is case-insensitive');
+select is((select array_agg(name) from public.list_companies(current_setting('test.org_v')::uuid, 50, p_industry => 'SAAS')), array['Plain'], 'industry filter is case-insensitive (upper)');
 
 select * from finish();
 rollback;

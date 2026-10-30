@@ -126,6 +126,7 @@ export {
   DEFAULT_CURRENCY,
   MONEY_MESSAGE,
   MONEY_PATTERN,
+  compareMoney,
   currencySchema,
   moneyAmountResponseSchema,
   moneyAmountSchema,

@@ -606,6 +606,39 @@ describe("GET deals (list and filters)", () => {
     expect(res.status).toBe(200);
     expect(dealPageSchema.parse(res.body).items).toEqual([]);
   });
+
+  it("filters by value range, inclusively, and rejects bad bounds with 400", async () => {
+    expect(names(await list("sort=name&dir=asc&minValue=20&maxValue=30"))).toEqual([
+      "alpha",
+      "charlie",
+    ]);
+    expect(names(await list("minValue=35"))).toEqual(["delta"]);
+    expect(await list("maxValue=15")).toMatchObject({ items: [] });
+    for (const query of ["minValue=abc", "maxValue=12.345", "minValue=30&maxValue=20"]) {
+      const res = await api().get(`${url()}?q=${tag}&${query}`).set(bearer(owner));
+      expect(res.status, query).toBe(400);
+      expect(problemCode(res)).toBe("VALIDATION_FAILED");
+    }
+  });
+
+  it("filters by close-date range, dropping null dates only when bounded", async () => {
+    await create(owner, {
+      name: `Ranged ${tag} early`,
+      expectedCloseDate: "2027-02-01",
+    });
+    await create(owner, { name: `Ranged ${tag} late`, expectedCloseDate: "2027-05-01" });
+    expect(names(await list("closeFrom=2027-03-01"))).toEqual(["late"]);
+    expect(names(await list("sort=name&dir=asc&closeTo=2027-02-01"))).toEqual(["early"]);
+    expect(names(await list("sort=name&dir=asc&closeFrom=2027-01-01&closeTo=2027-12-31"))).toEqual([
+      "early",
+      "late",
+    ]);
+    for (const query of ["closeFrom=not-a-date", "closeFrom=2027-06-01&closeTo=2027-01-01"]) {
+      const res = await api().get(`${url()}?q=${tag}&${query}`).set(bearer(owner));
+      expect(res.status, query).toBe(400);
+      expect(problemCode(res)).toBe("VALIDATION_FAILED");
+    }
+  });
 });
 
 describe("deals: outsiders", () => {
