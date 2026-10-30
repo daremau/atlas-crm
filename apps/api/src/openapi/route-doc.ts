@@ -64,6 +64,7 @@ export type ComponentName =
   | "Pipeline"
   | "PipelinePage"
   | "GlobalSearchResults"
+  | "Dashboard"
   | "Task"
   | "TaskPage"
   | "OpenApiDocument";

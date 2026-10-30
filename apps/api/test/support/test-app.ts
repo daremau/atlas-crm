@@ -17,6 +17,7 @@ import { InvitationsRepository } from "../../src/invitations/invitations.reposit
 import { MembersRepository } from "../../src/members/members.repository.js";
 import { MembershipRepository } from "../../src/organizations/membership/membership.repository.js";
 import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
+import { DashboardRepository } from "../../src/dashboard/dashboard.repository.js";
 import { SearchRepository } from "../../src/search/search.repository.js";
 import { TasksRepository } from "../../src/tasks/tasks.repository.js";
 
@@ -141,6 +142,10 @@ export interface TestApp {
     update: Mock<TasksRepository["update"]>;
     changeStatus: Mock<TasksRepository["changeStatus"]>;
   };
+  /** Stubbed dashboard repository (default: rejected, stub per test). */
+  dashboard: {
+    get: Mock<DashboardRepository["get"]>;
+  };
   /** Stubbed global-search repository (default: empty groups). */
   search: {
     searchCompanies: Mock<SearchRepository["searchCompanies"]>;
@@ -240,6 +245,9 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("update not stubbed")),
     ),
   };
+  const dashboard = {
+    get: vi.fn<DashboardRepository["get"]>(() => Promise.reject(new Error("get not stubbed"))),
+  };
   const search = {
     searchCompanies: vi.fn<SearchRepository["searchCompanies"]>(() => Promise.resolve([])),
     searchContacts: vi.fn<SearchRepository["searchContacts"]>(() => Promise.resolve([])),
@@ -270,6 +278,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(deals)
     .overrideProvider(TasksRepository)
     .useValue(tasks)
+    .overrideProvider(DashboardRepository)
+    .useValue(dashboard)
     .overrideProvider(SearchRepository)
     .useValue(search)
     .compile();
@@ -288,6 +298,7 @@ export async function createTestApp(): Promise<TestApp> {
     contacts,
     deals,
     tasks,
+    dashboard,
     search,
     invitations,
     setJwks: (getKey) => {

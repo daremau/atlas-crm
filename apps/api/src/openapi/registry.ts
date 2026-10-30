@@ -43,6 +43,7 @@ import {
   updateDealRequestSchema,
   updateMemberRoleRequestSchema,
   createTaskRequestSchema,
+  dashboardSchema,
   globalSearchQuerySchema,
   globalSearchResponseSchema,
   taskListQuerySchema,
@@ -81,6 +82,7 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   Task: taskSchema,
   TaskPage: taskPageSchema,
   GlobalSearchResults: globalSearchResponseSchema,
+  Dashboard: dashboardSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
 };
 
@@ -581,6 +583,21 @@ export const ROUTES: readonly RouteDoc[] = [
       status: 200,
       description: "Grouped search hits",
       schema: "GlobalSearchResults",
+    },
+  },
+
+  // Dashboard (D-075)
+  {
+    method: "get",
+    path: "/organizations/{orgId}/dashboard",
+    summary:
+      "Dashboard aggregates computed in SQL: open and won money totals, deals closing this month, overdue tasks, per-stage counts for the default pipeline, revenue for the last six months, five recent deals and five tasks due soon; active records only",
+    tag: "Dashboard",
+    capability: "organization.read",
+    success: {
+      status: 200,
+      description: "The dashboard aggregates",
+      schema: "Dashboard",
     },
   },
 ];

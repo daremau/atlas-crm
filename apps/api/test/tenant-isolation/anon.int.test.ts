@@ -113,6 +113,7 @@ const RPC_CALLS = {
       p_expected_version: 1,
     }),
   list_tasks: () => anon.rpc("list_tasks", { p_org_id: ZERO, p_limit: 1 }),
+  get_dashboard: () => anon.rpc("get_dashboard", { p_org_id: ZERO }),
   complete_task: () =>
     anon.rpc("complete_task", { p_org_id: ZERO, p_task_id: ZERO, p_expected_version: 1 }),
   reopen_task: () =>

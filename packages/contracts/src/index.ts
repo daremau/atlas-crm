@@ -149,6 +149,20 @@ export type {
   GlobalSearchQuery,
   GlobalSearchResponse,
 } from "./search.js";
+export {
+  dashboardDealSchema,
+  dashboardRevenueMonthSchema,
+  dashboardSchema,
+  dashboardStageSchema,
+  dashboardTaskSchema,
+} from "./dashboard.js";
+export type {
+  Dashboard,
+  DashboardDeal,
+  DashboardRevenueMonth,
+  DashboardStage,
+  DashboardTask,
+} from "./dashboard.js";
 export { DOMAIN_EVENT_TYPES, dealStageChangedEventSchema } from "./events.js";
 export type { DealStageChangedEvent, DomainEventType } from "./events.js";
 export {

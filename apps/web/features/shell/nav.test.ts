@@ -49,4 +49,11 @@ describe("isNavActive", () => {
     expect(isNavActive("/app/tasks-archive", item("Tasks"))).toBe(false);
     expect(isNavActive("/app/deals", item("Tasks"))).toBe(false);
   });
+
+  it("marks Dashboard active on /app only, never below it", () => {
+    expect(isNavActive("/app", item("Dashboard"))).toBe(true);
+    expect(isNavActive("/app/companies", item("Dashboard"))).toBe(false);
+    expect(isNavActive("/app/deals/board", item("Dashboard"))).toBe(false);
+    expect(isNavActive("/app", item("Companies"))).toBe(false);
+  });
 });
