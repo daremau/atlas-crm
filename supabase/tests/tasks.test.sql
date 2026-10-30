@@ -218,7 +218,7 @@ select is((select count(*)::int from public.activities where metadata->>'taskId'
 
 -- audit_events accepts task rows and still rejects unknown entity types.
 select lives_ok($$insert into public.audit_events (organization_id, entity_type, entity_id, action) values (current_setting('test.org_x')::uuid, 'task', gen_random_uuid(), 'x')$$, 'audit_events accepts entity_type task');
-select throws_ok($$insert into public.audit_events (organization_id, entity_type, entity_id, action) values (current_setting('test.org_x')::uuid, 'company', gen_random_uuid(), 'x')$$, '23514', null, 'audit_events still rejects other entity types');
+select throws_ok($$insert into public.audit_events (organization_id, entity_type, entity_id, action) values (current_setting('test.org_x')::uuid, 'spaceship', gen_random_uuid(), 'x')$$, '23514', null, 'audit_events still rejects unknown entity types');
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000d4');
 select is((select count(*)::int from public.audit_events where entity_type = 'task'), 0, 'a rep reads no task audit rows');

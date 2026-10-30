@@ -47,6 +47,7 @@ const yes = true;
 const no = false;
 const EVERYONE = { OWNER: yes, ADMIN: yes, MANAGER: yes, SALES_REP: yes } as const;
 const MANAGERS_ONLY = { OWNER: yes, ADMIN: yes, MANAGER: no, SALES_REP: no } as const;
+const AUDIT_READERS = { OWNER: yes, ADMIN: yes, MANAGER: yes, SALES_REP: no } as const;
 
 let app: NestExpressApplication;
 let orgId: string;
@@ -113,6 +114,16 @@ const PROBES: Probe[] = [
     send: (id, user) =>
       api()
         .get(`${base(id)}/dashboard`)
+        .set(bearer(user)),
+  },
+  {
+    name: "GET /organizations/:orgId/audit-events",
+    capability: "audit.read",
+    allowed: AUDIT_READERS,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/audit-events`)
         .set(bearer(user)),
   },
   {

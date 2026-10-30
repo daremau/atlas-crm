@@ -5,6 +5,7 @@ import { LoggerModule } from "nestjs-pino";
 import type { ApiConfig } from "@atlas/config";
 import type { DestinationStream } from "pino";
 import { AuthModule } from "./auth/auth.module.js";
+import { AuditModule } from "./audit/audit.module.js";
 import { ProblemDetailsFilter } from "./common/errors/problem-details.filter.js";
 import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { CompaniesModule } from "./companies/companies.module.js";
@@ -46,6 +47,7 @@ export class AppModule {
         SupabaseModule,
         AuthModule,
         ActivitiesModule,
+        AuditModule,
         CompaniesModule,
         ContactsModule,
         DashboardModule,

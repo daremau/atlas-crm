@@ -7,6 +7,9 @@ import {
   activitySchema,
   archiveContactRequestSchema,
   archiveDealRequestSchema,
+  auditEventSchema,
+  auditListQuerySchema,
+  auditPageSchema,
   companyListQuerySchema,
   companyPageSchema,
   companySchema,
@@ -75,6 +78,8 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   PipelinePage: pipelinePageSchema,
   Activity: activitySchema,
   ActivityPage: activityPageSchema,
+  AuditEvent: auditEventSchema,
+  AuditPage: auditPageSchema,
   Contact: contactSchema,
   ContactPage: contactPageSchema,
   Deal: dealSchema,
@@ -598,6 +603,22 @@ export const ROUTES: readonly RouteDoc[] = [
       status: 200,
       description: "The dashboard aggregates",
       schema: "Dashboard",
+    },
+  },
+
+  // Audit (D-076)
+  {
+    method: "get",
+    path: "/organizations/{orgId}/audit-events",
+    summary:
+      "Append-only audit events, newest first with keyset pagination; filter by entity type, action, actor and time range",
+    tag: "Audit",
+    capability: "audit.read",
+    query: auditListQuerySchema,
+    success: {
+      status: 200,
+      description: "A page of audit events",
+      schema: "AuditPage",
     },
   },
 ];

@@ -64,7 +64,12 @@ async function rowCounts(dealId: string) {
       .from("deal_stage_history")
       .select("id", { count: "exact", head: true })
       .eq("deal_id", dealId),
-    admin.from("audit_events").select("id", { count: "exact", head: true }).eq("entity_id", dealId),
+    // Stage moves only: the insert itself writes a separate deal.created row (CRM-033).
+    admin
+      .from("audit_events")
+      .select("id", { count: "exact", head: true })
+      .eq("entity_id", dealId)
+      .eq("action", "deal.stage_changed"),
     admin
       .from("outbox_events")
       .select("id", { count: "exact", head: true })
