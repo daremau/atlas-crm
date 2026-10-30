@@ -66,7 +66,7 @@ CRM-035 Transactional outbox dispatcher
 - [x] CRM-033 Audit infrastructure
 - [x] CRM-034 Audit UI
 - [ ] CRM-035 Transactional outbox dispatcher
-- [ ] CRM-036 Redis/BullMQ behind `JobQueue` interface
+- [x] CRM-036 Redis/BullMQ behind `JobQueue` interface
 - [ ] CRM-037 Worker application
 - [ ] CRM-038 Domain event consumer (`deal.stage_changed`)
 - [ ] CRM-039 Supabase Storage (`crm-imports` private bucket)
@@ -369,3 +369,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-30: CRM-032 implemented on branch `crm-032-dashboard`: `get_dashboard` SQL function (one row: money sums as text, UTC month buckets, 5 recent deals, 5 due-soon tasks, default-pipeline stage counts), contracts (`dashboard.ts`), `DashboardModule` (`GET /organizations/:orgId/dashboard`, `organization.read`), pgTAP `dashboard.test.sql` (22 tests incl. tenant separation), integration + tenant-isolation suites, authz-matrix probe, `recharts@3.10.1` (exact), dashboard at `/app` (cards, Recharts bar+line with sr-only tables, recent lists, Dashboard nav item), `dashboard.spec.ts`. See D-075. M1 — Functional CRM complete.
 - 2026-10-30: CRM-033 implemented on branch `crm-033-audit-infra`: `private.audit_write` definer trigger helper + insert/update triggers on companies/contacts/deals (created/updated/archived/unarchived, stage-move and no-op skips), 6 RPCs extended in place (member/invitation/organization lifecycle), entity vocabulary widened, `GET /organizations/:orgId/audit-events` (`audit.read`, keyset pages, entity/action/actor/time filters). See D-076. Verified: forced 32/32 gates, `db:test` PASS, integration 29 files / 588 tests, no web changes (UI is CRM-034).
 - 2026-10-30: CRM-034 implemented on branch `crm-034-audit-ui` (web-only; API landed in CRM-033): `/app/audit` URL-driven list (entity/actor/action/UTC-day filters, keyset pages, canonical-URL redirects), TanStack table + mobile cards with expandable before/after diffs, `audit.read` page gate with access panel, Audit log nav item, `audit.spec.ts` (6/6 across repeats: filters, diffs, rep denial, empty/mobile states, axe + console/5xx). Small shared change: `OwnerFilter` takes a `label` prop.
+- 2026-10-30: CRM-036 implemented on branch `crm-036-job-queue` (landed before CRM-035, which depends on it): `packages/contracts` job envelope (`jobId`, `requestId`, `organizationId`, `type`, `payload`, `createdAt`) + queue names, new `@atlas/queue` package (`JobQueue` interface, `BullMQJobQueue` adapter with attempts-5 exponential backoff and bounded retention, `jobId` dedup, graceful `close()`), unit + Redis integration suites, Redis service added to the CI integration job. Versions: `bullmq@6.5.2`, `ioredis@6.0.0` (exact), Redis 8.4. Next: CRM-035 (now unblocked).
