@@ -67,6 +67,9 @@ export default async function PipelineBoardPage({
     listHref: listHrefForBoard(params),
     boardHref: boardHref(params),
   };
+  // Creating from the board starts the deal in the pipeline being viewed (CRM-031).
+  const newDealHref =
+    pipeline === undefined ? "/app/deals/new" : `/app/deals/new?pipelineId=${pipeline.id}`;
 
   if (pipeline === undefined) {
     return (
@@ -143,7 +146,7 @@ export default async function PipelineBoardPage({
         <div className="flex flex-wrap items-center gap-3">
           <ViewSwitch active="board" {...switchProps} />
           {canCreate && cards.length > 0 ? (
-            <Link href="/app/deals/new" className={buttonVariants({ size: "lg" })}>
+            <Link href={newDealHref} className={buttonVariants({ size: "lg" })}>
               Create deal
             </Link>
           ) : null}
@@ -182,7 +185,7 @@ export default async function PipelineBoardPage({
                   : "Deals appear here once someone with access adds them."}
               </p>
               {canCreate ? (
-                <Link href="/app/deals/new" className={buttonVariants({ size: "lg" })}>
+                <Link href={newDealHref} className={buttonVariants({ size: "lg" })}>
                   Create deal
                 </Link>
               ) : null}

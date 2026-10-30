@@ -19,7 +19,25 @@ import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
 import { ApiError } from "@/lib/api/errors";
 
-export const metadata: Metadata = { title: "Deal · Atlas CRM" };
+const FALLBACK_TITLE = "Deal · Atlas CRM";
+
+/** The deal's name in the tab title (CRM-022 F6); any failure keeps the generic title. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ dealId: string }>;
+}): Promise<Metadata> {
+  try {
+    const { dealId } = await params;
+    if (!z.uuid().safeParse(dealId).success) return { title: FALLBACK_TITLE };
+    const { current } = await getOrganizationContext();
+    if (current === null) return { title: FALLBACK_TITLE };
+    const deal = await getDeal(current.id, dealId);
+    return { title: `${deal.name} · Atlas CRM` };
+  } catch {
+    return { title: FALLBACK_TITLE };
+  }
+}
 
 export default async function DealPage({
   params,

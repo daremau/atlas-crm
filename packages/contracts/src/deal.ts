@@ -7,7 +7,12 @@ import {
   strictOptions,
 } from "./company.js";
 import type { SortDirection } from "./company.js";
-import { currencySchema, moneyAmountResponseSchema, moneyAmountSchema } from "./money.js";
+import {
+  compareMoney,
+  currencySchema,
+  moneyAmountResponseSchema,
+  moneyAmountSchema,
+} from "./money.js";
 import { pageSchema } from "./pagination.js";
 import { STAGE_TYPES } from "./pipeline.js";
 
@@ -187,7 +192,31 @@ export const dealListQuerySchema = z
       .max(100, "Search text must be 100 characters or fewer")
       .optional()
       .transform((value) => (value === "" ? undefined : value)),
+    minValue: moneyAmountSchema.optional(),
+    maxValue: moneyAmountSchema.optional(),
+    closeFrom: z.iso.date({ error: DATE_MESSAGE }).optional(),
+    closeTo: z.iso.date({ error: DATE_MESSAGE }).optional(),
   })
+  .refine(
+    (query) =>
+      query.minValue === undefined ||
+      query.maxValue === undefined ||
+      compareMoney(query.minValue, query.maxValue) <= 0,
+    {
+      error: "The minimum value must not be more than the maximum value",
+      path: ["minValue"],
+    },
+  )
+  .refine(
+    (query) =>
+      query.closeFrom === undefined ||
+      query.closeTo === undefined ||
+      query.closeFrom <= query.closeTo,
+    {
+      error: "The start date must not be after the end date",
+      path: ["closeFrom"],
+    },
+  )
   .transform((query) => ({ ...query, dir: query.dir ?? defaultDealDirection(query.sort) }));
 
 export type DealListQuery = z.infer<typeof dealListQuerySchema>;

@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCompany } from "@/features/companies/api";
 import type { CompanyOption } from "@/features/companies/search";
 import { ownerName } from "@/features/shared/owner-name";
+import { droppedUrlKeys } from "@/features/shared/list-params";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import { listContacts } from "@/features/contacts/api";
 import { ContactsFilters } from "@/features/contacts/contacts-filters";
@@ -41,7 +42,13 @@ export default async function ContactsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = parseListParams(await searchParams);
+  const raw = await searchParams;
+  const params = parseListParams(raw);
+  // An id the parser dropped (CRM-019 N-2) is removed from the URL instead of filtering
+  // silently: the address bar never claims a filter that is not applied.
+  if (droppedUrlKeys(raw, params, ["owner", "companyId"]).length > 0) {
+    redirect(listHref(params));
+  }
   const { current } = await getOrganizationContext();
   if (current === null) redirect("/onboarding");
   const userId = await getSignedInUserId();

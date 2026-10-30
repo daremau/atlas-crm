@@ -47,5 +47,14 @@ export function useUrlText(urlValue: string, commit: (value: string) => void, de
     flush() {
       run(draft);
     },
+    /**
+     * Commits `value` synchronously (no debounce): for inputs that only deliver complete values,
+     * such as date pickers. Unlike `flush`, it takes the value explicitly, so calling it right
+     * after `onChange` in the same handler cannot commit a stale draft.
+     */
+    commitNow(value: string) {
+      setDraft(value);
+      run(value);
+    },
   };
 }

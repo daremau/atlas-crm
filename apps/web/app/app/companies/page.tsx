@@ -8,6 +8,7 @@ import { listCompanies } from "@/features/companies/api";
 import { CompaniesFilters } from "@/features/companies/companies-filters";
 import { CompaniesTable } from "@/features/companies/companies-table";
 import { ownerName } from "@/features/shared/owner-name";
+import { droppedUrlKeys } from "@/features/shared/list-params";
 import { getSignedInUserId, listOrgMembers } from "@/features/shared/session-data";
 import {
   clearFilters,
@@ -27,7 +28,13 @@ export default async function CompaniesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = parseListParams(await searchParams);
+  const raw = await searchParams;
+  const params = parseListParams(raw);
+  // An id or industry the parser dropped (CRM-019 N-2) is removed from the URL instead of
+  // filtering silently: the address bar never claims a filter that is not applied.
+  if (droppedUrlKeys(raw, params, ["owner", "industry"]).length > 0) {
+    redirect(listHref(params));
+  }
   const { current } = await getOrganizationContext();
   if (current === null) redirect("/onboarding");
   const userId = await getSignedInUserId();

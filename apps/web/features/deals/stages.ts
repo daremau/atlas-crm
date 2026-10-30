@@ -18,3 +18,16 @@ export function defaultFirst(pipelines: readonly Pipeline[]): Pipeline[] {
     return a.isDefault ? -1 : 1;
   });
 }
+
+/**
+ * A requested pipeline (e.g. `?pipelineId=` from the board) first, then the rest default-first.
+ * An unknown id falls back to the default order, so a bad link still creates into the default.
+ */
+export function requestedFirst(
+  pipelines: readonly Pipeline[],
+  pipelineId: string | null,
+): Pipeline[] {
+  const requested = pipelines.find((item) => item.id === pipelineId);
+  if (requested === undefined) return defaultFirst(pipelines);
+  return [requested, ...defaultFirst(pipelines).filter((item) => item.id !== requested.id)];
+}

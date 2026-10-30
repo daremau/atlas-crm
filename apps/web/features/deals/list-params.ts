@@ -15,6 +15,10 @@ export interface DealListParams {
   companyId: string | undefined;
   contactId: string | undefined;
   archived: ArchivedFilter;
+  minValue: string | undefined;
+  maxValue: string | undefined;
+  closeFrom: string | undefined;
+  closeTo: string | undefined;
   cursor: string | undefined;
 }
 
@@ -29,6 +33,10 @@ const KEYS = [
   "companyId",
   "contactId",
   "archived",
+  "minValue",
+  "maxValue",
+  "closeFrom",
+  "closeTo",
   "cursor",
 ] as const;
 type Key = (typeof KEYS)[number];
@@ -70,6 +78,10 @@ export function parseListParams(raw: RawSearchParams): DealListParams {
     companyId: accepted["companyId"],
     contactId: accepted["contactId"],
     archived,
+    minValue: accepted["minValue"],
+    maxValue: accepted["maxValue"],
+    closeFrom: accepted["closeFrom"],
+    closeTo: accepted["closeTo"],
     cursor: accepted["cursor"],
   };
 }
@@ -89,6 +101,10 @@ export function serializeListParams(params: DealListParams): string {
   if (params.companyId !== undefined) query.set("companyId", params.companyId);
   if (params.contactId !== undefined) query.set("contactId", params.contactId);
   if (params.archived !== DEFAULT_PARAMS.archived) query.set("archived", params.archived);
+  if (params.minValue !== undefined) query.set("minValue", params.minValue);
+  if (params.maxValue !== undefined) query.set("maxValue", params.maxValue);
+  if (params.closeFrom !== undefined) query.set("closeFrom", params.closeFrom);
+  if (params.closeTo !== undefined) query.set("closeTo", params.closeTo);
   if (params.cursor !== undefined) query.set("cursor", params.cursor);
   return query.toString();
 }
@@ -102,7 +118,11 @@ export function hasActiveFilters(params: DealListParams): boolean {
     params.owner !== undefined ||
     params.companyId !== undefined ||
     params.contactId !== undefined ||
-    params.archived !== DEFAULT_PARAMS.archived
+    params.archived !== DEFAULT_PARAMS.archived ||
+    params.minValue !== undefined ||
+    params.maxValue !== undefined ||
+    params.closeFrom !== undefined ||
+    params.closeTo !== undefined
   );
 }
 
@@ -118,6 +138,10 @@ export function clearFilters(params: DealListParams): DealListParams {
     companyId: undefined,
     contactId: undefined,
     archived: DEFAULT_PARAMS.archived,
+    minValue: undefined,
+    maxValue: undefined,
+    closeFrom: undefined,
+    closeTo: undefined,
     cursor: undefined,
   };
 }
@@ -173,6 +197,10 @@ export function toApiQuery(
   if (params.companyId !== undefined) query.set("companyId", params.companyId);
   if (params.contactId !== undefined) query.set("contactId", params.contactId);
   if (params.owner !== undefined) query.set("ownerId", params.owner === ME ? userId : params.owner);
+  if (params.minValue !== undefined) query.set("minValue", params.minValue);
+  if (params.maxValue !== undefined) query.set("maxValue", params.maxValue);
+  if (params.closeFrom !== undefined) query.set("closeFrom", params.closeFrom);
+  if (params.closeTo !== undefined) query.set("closeTo", params.closeTo);
   if (params.cursor !== undefined) query.set("cursor", params.cursor);
   return query;
 }

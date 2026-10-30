@@ -958,10 +958,14 @@ export type Database = {
           p_after_id?: string;
           p_after_value?: string;
           p_archived?: string;
+          p_close_from?: string;
+          p_close_to?: string;
           p_company_id?: string;
           p_contact_id?: string;
           p_dir?: string;
           p_limit: number;
+          p_max_value?: number;
+          p_min_value?: number;
           p_org_id: string;
           p_owner_id?: string;
           p_pipeline_id?: string;

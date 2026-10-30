@@ -18,6 +18,22 @@ export function normalizeMoney(amount: string): string {
   return `${whole}.${fraction.padEnd(2, "0")}`;
 }
 
+/**
+ * Compares two decimal-string amounts without ever parsing them into JS numbers (D-053): integer
+ * parts by length then lexicographically (no leading zeros exist), fractions padded to two
+ * digits. Returns a negative number, zero, or a positive number like a comparator.
+ */
+export function compareMoney(a: string, b: string): number {
+  const [aWhole = "", aFraction = ""] = a.split(".");
+  const [bWhole = "", bFraction = ""] = b.split(".");
+  if (aWhole.length !== bWhole.length) return aWhole.length < bWhole.length ? -1 : 1;
+  if (aWhole !== bWhole) return aWhole < bWhole ? -1 : 1;
+  const aPadded = aFraction.padEnd(2, "0");
+  const bPadded = bFraction.padEnd(2, "0");
+  if (aPadded !== bPadded) return aPadded < bPadded ? -1 : 1;
+  return 0;
+}
+
 /** A request amount: validated as text and normalised to two decimals. A JSON number is rejected. */
 export const moneyAmountSchema = z
   .string({ error: MONEY_MESSAGE })

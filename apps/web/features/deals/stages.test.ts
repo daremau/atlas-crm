@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pipeline } from "@atlas/contracts";
-import { defaultFirst, firstOpenStageId } from "./stages";
+import { defaultFirst, firstOpenStageId, requestedFirst } from "./stages";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -47,6 +47,32 @@ describe("defaultFirst", () => {
     const other = { ...pipeline, id: id(2), name: "Other", isDefault: false };
     const another = { ...pipeline, id: id(3), name: "Another", isDefault: false };
     expect(defaultFirst([other, pipeline, another]).map((item) => item.name)).toEqual([
+      "Sales",
+      "Other",
+      "Another",
+    ]);
+  });
+});
+
+describe("requestedFirst", () => {
+  const other = { ...pipeline, id: id(2), name: "Other", isDefault: false };
+  const another = { ...pipeline, id: id(3), name: "Another", isDefault: false };
+
+  it("moves the requested pipeline to the front, default order behind it", () => {
+    expect(requestedFirst([other, pipeline, another], id(3)).map((item) => item.name)).toEqual([
+      "Another",
+      "Sales",
+      "Other",
+    ]);
+  });
+
+  it("falls back to the default order for an unknown or missing id", () => {
+    expect(requestedFirst([other, pipeline, another], id(9)).map((item) => item.name)).toEqual([
+      "Sales",
+      "Other",
+      "Another",
+    ]);
+    expect(requestedFirst([other, pipeline, another], null).map((item) => item.name)).toEqual([
       "Sales",
       "Other",
       "Another",

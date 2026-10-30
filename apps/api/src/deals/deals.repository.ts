@@ -180,6 +180,12 @@ export interface DealListFilters {
   contactId: string | undefined;
   archived: "active" | "archived" | "all";
   q: string | undefined;
+  /** Normalized decimal strings (D-053); PostgREST casts them to numeric exactly. */
+  minValue: string | undefined;
+  maxValue: string | undefined;
+  /** `YYYY-MM-DD` dates for the expected-close-date bounds. */
+  closeFrom: string | undefined;
+  closeTo: string | undefined;
 }
 
 // Constraint names from supabase/migrations/*_deals.sql.
@@ -235,6 +241,17 @@ export class DealsRepository {
       ...(filters.companyId === undefined ? {} : { p_company_id: filters.companyId }),
       ...(filters.contactId === undefined ? {} : { p_contact_id: filters.contactId }),
       ...(filters.q === undefined ? {} : { p_q: filters.q }),
+      // D-053 bridge (as for the write payloads below): the generated types describe numeric
+      // params as `number`, but the validated decimal string is what travels; PostgREST casts it
+      // to numeric exactly, so precision is never at risk.
+      ...(filters.minValue === undefined
+        ? {}
+        : { p_min_value: filters.minValue as unknown as number }),
+      ...(filters.maxValue === undefined
+        ? {}
+        : { p_max_value: filters.maxValue as unknown as number }),
+      ...(filters.closeFrom === undefined ? {} : { p_close_from: filters.closeFrom }),
+      ...(filters.closeTo === undefined ? {} : { p_close_to: filters.closeTo }),
     });
     if (error) throw this.mapError(error, "deals.list");
     return data.map((row: DealRowShape) => toRecord(row));

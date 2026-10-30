@@ -96,6 +96,10 @@ export class DealsService {
       contactId: query.contactId,
       archived: query.archived,
       q: query.q,
+      minValue: query.minValue,
+      maxValue: query.maxValue,
+      closeFrom: query.closeFrom,
+      closeTo: query.closeTo,
     };
     // One extra row tells us whether another page exists.
     const rows = await this.deals.list(

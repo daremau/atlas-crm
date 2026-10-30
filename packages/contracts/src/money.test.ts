@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MONEY_PATTERN, currencySchema, moneyAmountSchema, normalizeMoney } from "./index.js";
+import {
+  MONEY_PATTERN,
+  compareMoney,
+  currencySchema,
+  moneyAmountSchema,
+  normalizeMoney,
+} from "./index.js";
 
 describe("moneyAmountSchema", () => {
   it("accepts plain decimal strings and normalises to two decimals", () => {
@@ -70,6 +76,23 @@ describe("normalizeMoney", () => {
 
   it("agrees with MONEY_PATTERN on its own output", () => {
     expect(MONEY_PATTERN.test(normalizeMoney("999999999999.9"))).toBe(true);
+  });
+});
+
+describe("compareMoney", () => {
+  it("orders amounts across magnitudes without numbers", () => {
+    const ordered = ["0.00", "0.05", "0.50", "9.99", "10.00", "20.00", "100.00", "100.50"];
+    const shuffled = [...ordered].reverse();
+    expect(
+      [...shuffled].sort((a, b) => {
+        const c = compareMoney(a, b);
+        return c === 0 ? 0 : c < 0 ? -1 : 1;
+      }),
+    ).toEqual(ordered);
+    expect(compareMoney("100.00", "20.00")).toBeGreaterThan(0);
+    expect(compareMoney("20.00", "100.00")).toBeLessThan(0);
+    expect(compareMoney("10.5", "10.50")).toBe(0);
+    expect(compareMoney("7.00", "7.00")).toBe(0);
   });
 });
 
