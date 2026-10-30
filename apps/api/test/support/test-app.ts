@@ -17,6 +17,7 @@ import { InvitationsRepository } from "../../src/invitations/invitations.reposit
 import { MembersRepository } from "../../src/members/members.repository.js";
 import { MembershipRepository } from "../../src/organizations/membership/membership.repository.js";
 import { OrganizationsRepository } from "../../src/organizations/organizations.repository.js";
+import { SearchRepository } from "../../src/search/search.repository.js";
 import { TasksRepository } from "../../src/tasks/tasks.repository.js";
 
 export const TEST_SUPABASE_URL = "http://127.0.0.1:54321";
@@ -140,6 +141,12 @@ export interface TestApp {
     update: Mock<TasksRepository["update"]>;
     changeStatus: Mock<TasksRepository["changeStatus"]>;
   };
+  /** Stubbed global-search repository (default: empty groups). */
+  search: {
+    searchCompanies: Mock<SearchRepository["searchCompanies"]>;
+    searchContacts: Mock<SearchRepository["searchContacts"]>;
+    searchDeals: Mock<SearchRepository["searchDeals"]>;
+  };
   /** Stubbed invitations repository (default: empty results). */
   invitations: {
     create: Mock<InvitationsRepository["create"]>;
@@ -233,6 +240,11 @@ export async function createTestApp(): Promise<TestApp> {
       Promise.reject(new Error("update not stubbed")),
     ),
   };
+  const search = {
+    searchCompanies: vi.fn<SearchRepository["searchCompanies"]>(() => Promise.resolve([])),
+    searchContacts: vi.fn<SearchRepository["searchContacts"]>(() => Promise.resolve([])),
+    searchDeals: vi.fn<SearchRepository["searchDeals"]>(() => Promise.resolve([])),
+  };
   let current: JWTVerifyGetKey = keys.jwks;
   const jwksProxy: JWTVerifyGetKey = (header, token) => current(header, token);
   const moduleRef = await Test.createTestingModule({
@@ -258,6 +270,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(deals)
     .overrideProvider(TasksRepository)
     .useValue(tasks)
+    .overrideProvider(SearchRepository)
+    .useValue(search)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
@@ -274,6 +288,7 @@ export async function createTestApp(): Promise<TestApp> {
     contacts,
     deals,
     tasks,
+    search,
     invitations,
     setJwks: (getKey) => {
       current = getKey;

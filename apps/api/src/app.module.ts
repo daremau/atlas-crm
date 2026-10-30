@@ -12,6 +12,7 @@ import { ActivitiesModule } from "./activities/activities.module.js";
 import { ContactsModule } from "./contacts/contacts.module.js";
 import { DealsModule } from "./deals/deals.module.js";
 import { PipelinesModule } from "./pipelines/pipelines.module.js";
+import { SearchModule } from "./search/search.module.js";
 import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
@@ -48,6 +49,7 @@ export class AppModule {
         ContactsModule,
         DealsModule,
         PipelinesModule,
+        SearchModule,
         HealthModule,
         InvitationsModule,
         MeModule,

@@ -1,13 +1,14 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Building2, Handshake, Menu, Settings, Users, X } from "lucide-react";
+import { Building2, Handshake, Menu, Search, Settings, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 import { NAV_ITEMS, isNavActive } from "@/features/shell/nav";
+import { CommandPalette } from "@/features/search/command-palette";
 
 const ICONS: Record<string, typeof Building2> = {
   Companies: Building2,
@@ -49,6 +50,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 interface AppShellProps {
   /** Server-rendered org switcher; shown in the sidebar and in the top bar. */
   orgSwitcher: ReactNode;
+  /** The current organization id, for the command palette's scoped search. */
+  orgId: string;
   userEmail: string;
   /** Server-rendered sign-out form. */
   signOut: ReactNode;
@@ -66,10 +69,25 @@ function Account({ email, signOut }: { email: string; signOut: ReactNode }) {
 
 /**
  * Persistent frame of `/app/*`: a sidebar from 1024px up, a top bar with a navigation sheet below
- * that. The sheet traps focus, closes on Escape and returns focus to the menu button.
+ * that. The sheet traps focus, closes on Escape and returns focus to the menu button. The `⌘K`
+ * command palette is mounted once here; its triggers live in the sidebar and the top bar.
  */
-export function AppShell({ orgSwitcher, userEmail, signOut, children }: AppShellProps) {
+export function AppShell({ orgSwitcher, orgId, userEmail, signOut, children }: AppShellProps) {
   const [open, setOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   return (
     <div className="flex min-w-0 flex-1">
@@ -79,6 +97,17 @@ export function AppShell({ orgSwitcher, userEmail, signOut, children }: AppShell
         </Link>
         {orgSwitcher}
         <NavLinks />
+        <button
+          type="button"
+          onClick={() => {
+            setPaletteOpen(true);
+          }}
+          className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Search aria-hidden className="size-4" />
+          <span className="flex-1 text-left">Search…</span>
+          <kbd className="rounded border border-border px-1.5 text-xs">⌘K</kbd>
+        </button>
         <div className="mt-auto">
           <Account email={userEmail} signOut={signOut} />
         </div>
@@ -119,8 +148,20 @@ export function AppShell({ orgSwitcher, userEmail, signOut, children }: AppShell
             </Dialog.Portal>
           </Dialog.Root>
           <div className="min-w-0 flex-1">{orgSwitcher}</div>
+          <button
+            type="button"
+            aria-label="Search records"
+            title="Search records (⌘K)"
+            onClick={() => {
+              setPaletteOpen(true);
+            }}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-background outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <Search aria-hidden className="size-5" />
+          </button>
         </header>
         {children}
+        <CommandPalette orgId={orgId} open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
     </div>
   );

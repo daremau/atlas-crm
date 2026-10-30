@@ -131,6 +131,23 @@ export {
   moneyAmountSchema,
   normalizeMoney,
 } from "./money.js";
+export {
+  GLOBAL_SEARCH_DEFAULT_LIMIT,
+  GLOBAL_SEARCH_MAX_LIMIT,
+  GLOBAL_SEARCH_MAX_QUERY,
+  globalSearchCompanySchema,
+  globalSearchContactSchema,
+  globalSearchDealSchema,
+  globalSearchQuerySchema,
+  globalSearchResponseSchema,
+} from "./search.js";
+export type {
+  GlobalSearchCompany,
+  GlobalSearchContact,
+  GlobalSearchDeal,
+  GlobalSearchQuery,
+  GlobalSearchResponse,
+} from "./search.js";
 export { DOMAIN_EVENT_TYPES, dealStageChangedEventSchema } from "./events.js";
 export type { DealStageChangedEvent, DomainEventType } from "./events.js";
 export {
