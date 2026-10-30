@@ -45,19 +45,21 @@ export function OwnerFilter({
   currentUserId,
   value,
   onChange,
+  label = "Owner",
 }: {
   id: string;
   members: Member[];
   currentUserId: string;
   value: string | undefined;
   onChange: (value: string | undefined) => void;
+  label?: string;
 }) {
   const others = members.filter((member) => member.userId !== currentUserId);
   const known =
     value === undefined || value === ME || members.some((member) => member.userId === value);
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>Owner</Label>
+      <Label htmlFor={id}>{label}</Label>
       <NativeSelect
         id={id}
         value={value ?? ""}
