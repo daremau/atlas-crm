@@ -447,10 +447,7 @@ describe("deals: stage moves across tenants (CRM-024)", () => {
       .select("action")
       .eq("organization_id", t.orgB.id)
       .order("created_at", { ascending: true });
-    expect(ownAudit.data).toEqual([
-      { action: "organization.created" },
-      { action: "deal.created" },
-    ]);
+    expect(ownAudit.data).toEqual([{ action: "organization.created" }, { action: "deal.created" }]);
     const repAudit = await repA.client.from("audit_events").select("id");
     expect(repAudit.data).toEqual([]);
     // Positive control: a rep does read A's history.
