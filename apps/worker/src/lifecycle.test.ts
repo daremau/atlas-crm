@@ -6,13 +6,13 @@ afterEach(() => {
 });
 
 describe("startLifecycle", () => {
-  it("emits heartbeats until shutdown, then clears the interval and exits with 0", () => {
+  it("emits heartbeats until shutdown, then clears the interval and exits with 0", async () => {
     vi.useFakeTimers();
     const log = vi.fn();
     const exit = vi.fn();
-    const handlers = new Map<string, (signal: NodeJS.Signals) => void>();
+    const handlers = new Map<string, (signal: NodeJS.Signals) => unknown>();
     const proc = {
-      on: (signal: NodeJS.Signals, handler: (signal: NodeJS.Signals) => void) => {
+      on: (signal: NodeJS.Signals, handler: (signal: NodeJS.Signals) => unknown) => {
         handlers.set(signal, handler);
       },
     };
@@ -21,7 +21,7 @@ describe("startLifecycle", () => {
     vi.advanceTimersByTime(2000);
     expect(log).toHaveBeenCalledTimes(2);
 
-    handlers.get("SIGTERM")?.("SIGTERM");
+    await handlers.get("SIGTERM")?.("SIGTERM");
     expect(exit).toHaveBeenCalledExactlyOnceWith(0);
     expect(vi.getTimerCount()).toBe(0);
 
@@ -29,11 +29,31 @@ describe("startLifecycle", () => {
     expect(log).toHaveBeenCalledTimes(3); // 2 heartbeats + stopping message
   });
 
-  it("registers both SIGTERM and SIGINT", () => {
+  it("registers both SIGTERM and SIGINT", async () => {
     const on = vi.fn();
     const { shutdown } = startLifecycle({ log: vi.fn(), exit: vi.fn(), proc: { on } });
-    expect(on).toHaveBeenCalledWith("SIGTERM", shutdown);
-    expect(on).toHaveBeenCalledWith("SIGINT", shutdown);
-    shutdown("SIGINT");
+    expect(on).toHaveBeenCalledWith("SIGTERM", expect.any(Function));
+    expect(on).toHaveBeenCalledWith("SIGINT", expect.any(Function));
+    await shutdown("SIGINT");
+  });
+
+  it("drains through onShutdown before exiting", async () => {
+    const order: string[] = [];
+    const onShutdown = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      order.push("drained");
+    });
+    const exit = vi.fn(() => {
+      order.push("exited");
+    });
+    const { shutdown } = startLifecycle({
+      log: vi.fn(),
+      exit,
+      proc: { on: vi.fn() },
+      onShutdown,
+    });
+    await shutdown("SIGTERM");
+    expect(onShutdown).toHaveBeenCalledOnce();
+    expect(order).toEqual(["drained", "exited"]);
   });
 });

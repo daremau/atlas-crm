@@ -9,18 +9,24 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "devDependencies": {
     "@atlas/eslint-config": "workspace:*",
     "@atlas/typescript-config": "workspace:*",
     "@types/node": "^24.19.1",
+    "bullmq": "6.5.2",
     "eslint": "^10.11.0",
+    "ioredis": "6.0.0",
     "tsx": "4.23.15",
     "typescript": "~6.0.3",
     "vitest": "~5.0.3"
   },
   "dependencies": {
-    "@atlas/config": "workspace:*"
+    "@atlas/config": "workspace:*",
+    "@atlas/contracts": "workspace:*",
+    "@atlas/logger": "workspace:*",
+    "@atlas/queue": "workspace:*"
   }
 }

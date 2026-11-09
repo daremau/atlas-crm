@@ -103,4 +103,53 @@ describe("BullMQJobQueue against Redis", () => {
       await imports.close();
     }
   });
+
+  it("consumes deliveries through the interface and retries handler failures", async () => {
+    const seen: string[] = [];
+    const consumer = await adapter.consume("maintenance", (body) => {
+      seen.push(body.jobId);
+      if (seen.length === 1) throw new Error("first attempt fails");
+      return Promise.resolve();
+    });
+    try {
+      const janitor = new Queue("maintenance", { connection: testConnection() });
+      await janitor.obliterate({ force: true });
+      await janitor.close();
+      const body = envelope();
+      await adapter.publish("maintenance", body);
+      await waitFor(() => seen.filter((id) => id === body.jobId).length === 2);
+    } finally {
+      await consumer.close();
+    }
+  });
+
+  it("fails corrupt envelopes without retrying them", async () => {
+    const calls: unknown[] = [];
+    const consumer = await adapter.consume("maintenance", (body) => {
+      calls.push(body);
+      return Promise.resolve();
+    });
+    const raw = new Queue("maintenance", { connection: testConnection() });
+    try {
+      const job = await raw.add(
+        "garbage",
+        { nope: "not-an-envelope" },
+        { jobId: randomUUID(), attempts: 3, removeOnComplete: 1, removeOnFail: 10 },
+      );
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        if (calls.length > 0) break;
+        if ((await job.getState()) === "failed") break;
+        if (Date.now() > deadline) throw new Error("timed out waiting for the corrupt job");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      // The handler never saw it: validation rejected the delivery before dispatch.
+      expect(calls).toEqual([]);
+      const failed = await raw.getFailed();
+      expect(failed.some((j) => j.id === job.id)).toBe(true);
+    } finally {
+      await consumer.close();
+      await raw.close();
+    }
+  });
 });

@@ -1,12 +1,16 @@
-import { Queue } from "bullmq";
+import { Queue, UnrecoverableError, Worker } from "bullmq";
+import type { Job } from "bullmq";
 import { Redis } from "ioredis";
 import type { JobEnvelope, QueueName } from "@atlas/contracts";
-import type { JobQueue, PublishOptions } from "./queue.js";
+import { jobEnvelopeSchema } from "@atlas/contracts";
+import type { ConsumeOptions, JobConsumer, JobHandler, JobQueue, PublishOptions } from "./queue.js";
 
 export const DEFAULT_ATTEMPTS = 5;
 const BACKOFF_DELAY_MS = 1000;
 const REMOVE_ON_COMPLETE = 100;
 const REMOVE_ON_FAIL = 1000;
+/** Jobs processed concurrently per queue unless the consumer overrides it. */
+export const DEFAULT_CONCURRENCY = 5;
 /** A publish slower than this is treated as a down Redis (default 10s). */
 export const DEFAULT_PUBLISH_TIMEOUT_MS = 10_000;
 
@@ -88,5 +92,39 @@ export class BullMQJobQueue implements JobQueue {
     this.closed = true;
     await Promise.all(Object.values(this.queues).map((queue) => queue.close()));
     this.connection.disconnect();
+  }
+
+  async consume(
+    queue: QueueName,
+    handler: JobHandler,
+    options?: ConsumeOptions,
+  ): Promise<JobConsumer> {
+    if (this.closed) throw new Error("JobQueue is closed");
+    const worker = new Worker<JobEnvelope>(
+      queue,
+      (job: Job<JobEnvelope>) => this.run(job, handler),
+      {
+        connection: this.connection.duplicate(),
+        concurrency: options?.concurrency ?? DEFAULT_CONCURRENCY,
+      },
+    );
+    await worker.waitUntilReady();
+    return {
+      close: () => worker.close(),
+    };
+  }
+
+  /**
+   * One delivery: the envelope is re-validated at the boundary (a corrupt row in Redis must
+   * not poison the handler — `UnrecoverableError` skips retries because retrying cannot fix
+   * it). A handler throw is an ordinary failure: BullMQ retries it under the job's
+   * attempts/backoff.
+   */
+  private async run(job: Job<JobEnvelope>, handler: JobHandler): Promise<void> {
+    const parsed = jobEnvelopeSchema.safeParse(job.data);
+    if (!parsed.success) {
+      throw new UnrecoverableError("Job envelope failed contract validation");
+    }
+    await handler(parsed.data);
   }
 }
