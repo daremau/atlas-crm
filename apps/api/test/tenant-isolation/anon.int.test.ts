@@ -120,6 +120,8 @@ const RPC_CALLS = {
   fail_outbox_event: () => anon.rpc("fail_outbox_event", { p_id: ZERO, p_error: "x" }),
   fail_import_job: () =>
     anon.rpc("fail_import_job", { p_org_id: ZERO, p_import_id: ZERO, p_error: "x" }),
+  find_import_duplicates: () =>
+    anon.rpc("find_import_duplicates", { p_org_id: ZERO, p_emails: ["a@example.com"] }),
   complete_task: () =>
     anon.rpc("complete_task", { p_org_id: ZERO, p_task_id: ZERO, p_expected_version: 1 }),
   reopen_task: () =>

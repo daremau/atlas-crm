@@ -1,6 +1,6 @@
-# RLS audit (CRM-015, updated in CRM-028, CRM-039 and CRM-040)
+# RLS audit (CRM-015, updated in CRM-028, CRM-039, CRM-040 and CRM-043)
 
-State of row-level security for every table in `public`, as of CRM-040. The catalog tripwires in
+State of row-level security for every table in `public`, as of CRM-043. The catalog tripwires in
 `supabase/tests/00_catalog.test.sql` (run by `pnpm db:test`, and in CI) keep the structural claims
 below true: RLS on every table, no `FOR ALL` policies, `(select auth.uid())` only, pinned
 `search_path`, no `anon` access, and an exact security-definer allow-list. Behaviour is proven by
@@ -54,6 +54,11 @@ No table has a `FOR ALL` policy; there are no views, materialized views or forei
 | `list_tasks(org, limit, sort, dir, after_value, after_id, assigned_to, unassigned, status, archived, due_before, due_after, overdue, company, contact, deal, q)` | invoker  | RLS (members, also on the joins); static `sort x dir` branches, no dynamic SQL                                                                                                                                                  |
 | `complete_task(org, task, expected_version)`, `reopen_task(org, task, expected_version)`                                                                         | definer  | via `private.lock_task_for_status_change`: `auth.uid()`, member (else `NOT_FOUND`), task row lock, OWNER/ADMIN/MANAGER or assignee (else `FORBIDDEN`), not archived (`TASK_ARCHIVED`), version (D-068)                          |
 | `fail_import_job(org, import, error)`                                                                                                                            | definer  | `auth.uid()`, member (else `NOT_FOUND`), import row lock, creator only (else `FORBIDDEN`); PENDING → FAILED with the reason and `completed_at`, idempotent otherwise (D-081)                                                    |
+
+Service-role lookup (not callable by clients): `find_import_duplicates(org, emails)` (CRM-043) is
+`security invoker`, `stable`, executable by `service_role` only. It returns the distinct
+`normalized_email` of the organization's **active** contacts that match a batch, following D-048's
+partial unique index; the worker passes the envelope's organization id and never the request body.
 
 Internal (not executable by any client role): `private.set_updated_at`, `private.bump_version`,
 `private.handle_new_user`, `private.authorize_member_change`, `private.lock_task_for_status_change` (not definer; runs inside `complete_task` / `reopen_task`, D-068), `private.create_default_pipeline` (not definer; called only by `create_organization` and the CRM-020 backfill) and `private.assert_org_has_default_pipeline` (deferred constraint-trigger function, D-051; security definer, see below) and `private.deals_set_closed_at` (trigger function, D-052; not definer). The RLS helpers `private.is_org_member`, `private.has_org_role`

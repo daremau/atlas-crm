@@ -140,6 +140,50 @@ describe("import.contacts handler (real Storage + database)", () => {
     });
   });
 
+  it("rejects existing and in-file duplicate emails, but not archived contacts", async () => {
+    const seeded = await admin()
+      .from("contacts")
+      .insert([
+        { organization_id: org.id, first_name: "Existing", email: "existing@example.com" },
+        {
+          organization_id: org.id,
+          first_name: "Archived",
+          email: "archived@example.com",
+          archived_at: new Date().toISOString(),
+        },
+      ]);
+    expect(seeded.error).toBeNull();
+
+    const csv = [
+      "first_name,last_name,email",
+      "Existing,Contact,existing@example.com",
+      "Archived,Contact,archived@example.com",
+      "First,Dup,file-dupe@example.com",
+      "Second,Dup,FILE-DUPE@example.com",
+      "New,Contact,new@example.com",
+      ",,bad@example.com",
+    ].join("\n");
+    const job = await seedJob(org.id, owner.id, "duplicates.csv", csv);
+
+    await handler()(envelope(org.id, job.id));
+
+    const row = await readJob(job.id);
+    expect(row).toMatchObject({
+      status: "PROCESSING",
+      total_rows: 6,
+      processed_rows: 6,
+      failed_rows: 3,
+      successful_rows: 0,
+      error: null,
+    });
+    // Nothing was inserted or overwritten during classification (persistence is CRM-044).
+    const count = await admin()
+      .from("contacts")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id);
+    expect(count.count).toBe(2);
+  });
+
   it("marks a malformed CSV FAILED with a clear, line-bearing error and does not retry", async () => {
     const malformed = 'first_name,email\n"Ada,ada@example.com\n';
     const job = await seedJob(org.id, owner.id, "broken.csv", malformed);
@@ -183,11 +227,23 @@ describe("import.contacts handler (real Storage + database)", () => {
     expect(row?.error).toContain("no longer in storage");
   });
 
-  it("keeps memory bounded on a ~9.5 MB file (measured)", async () => {
+  it("keeps memory bounded on a ~9 MB file of unique rows (measured)", async () => {
     const header = "first_name,last_name,email\n";
-    const rowTemplate = "Patricia,Longlastname,patricia.longlastname@example.com\n";
-    const rows = Math.floor((9_500_000 - header.length) / rowTemplate.length);
-    const csv = Buffer.from(header + rowTemplate.repeat(rows), "utf8");
+    const chunks: string[] = [];
+    let bytes = header.length;
+    let rows = 0;
+    while (bytes < 9_000_000) {
+      const lines: string[] = [];
+      for (let i = 0; i < 1000; i += 1) {
+        const line = `Patricia${String(rows)},Longlastname,patricia${String(rows)}.longlastname@example.com\n`;
+        lines.push(line);
+        bytes += Buffer.byteLength(line, "utf8");
+        rows += 1;
+      }
+      chunks.push(lines.join(""));
+    }
+    const csv = Buffer.from(header + chunks.join(""), "utf8");
+    chunks.length = 0;
     const job = await seedJob(org.id, owner.id, "large.csv", csv);
 
     const gc = (globalThis as { gc?: () => void }).gc;

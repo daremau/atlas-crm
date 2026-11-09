@@ -1043,6 +1043,12 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      find_import_duplicates: {
+        Args: { p_emails: string[]; p_org_id: string };
+        Returns: {
+          normalized_email: string;
+        }[];
+      };
       get_dashboard: {
         Args: { p_org_id: string };
         Returns: {

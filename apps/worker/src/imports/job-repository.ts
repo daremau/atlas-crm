@@ -73,6 +73,20 @@ export class ImportJobRepository {
     if (error) throw new Error(`Failed to update import progress: ${error.message}`);
   }
 
+  /**
+   * Emails from this batch that already exist among the organization's ACTIVE contacts (CRM-043).
+   * One RPC per batch; the SQL follows D-048's partial unique index (archived rows never block).
+   */
+  async findExistingEmails(organizationId: string, emails: string[]): Promise<Set<string>> {
+    if (emails.length === 0) return new Set();
+    const { data, error } = await this.client.rpc("find_import_duplicates", {
+      p_org_id: organizationId,
+      p_emails: emails,
+    });
+    if (error) throw new Error(`Failed to look up duplicate emails: ${error.message}`);
+    return new Set(data.map((row) => row.normalized_email));
+  }
+
   async markFailed(organizationId: string, importId: string, message: string): Promise<void> {
     const { error } = await this.client
       .from("import_jobs")
