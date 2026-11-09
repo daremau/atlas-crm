@@ -44,6 +44,9 @@ function setup(options: { found?: ImportJobRecord | null } = {}) {
     findExistingEmails: vi.fn<ImportJobStore["findExistingEmails"]>(() =>
       Promise.resolve(new Set()),
     ),
+    insertBatch: vi.fn<ImportJobStore["insertBatch"]>((_org, _id, rows) =>
+      Promise.resolve({ inserted: rows.length, skipped: 0 }),
+    ),
     markFailed: vi.fn<ImportJobStore["markFailed"]>(() => Promise.resolve()),
   };
   const logger = {
@@ -69,7 +72,11 @@ describe("import.contacts handler", () => {
 
     expect(store.find).toHaveBeenCalledWith(ORG, IMPORT);
     expect(store.markProcessing).toHaveBeenCalledWith(ORG, IMPORT);
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 2, failed: 0 });
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 2,
+      failed: 0,
+      successful: 2,
+    });
     expect(store.markFailed).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledOnce();
   });
@@ -90,7 +97,11 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 4, failed: 2 });
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 4,
+      failed: 2,
+      successful: 2,
+    });
     expect(store.markFailed).not.toHaveBeenCalled();
   });
 
@@ -148,7 +159,11 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 3, failed: 1 });
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 3,
+      failed: 1,
+      successful: 2,
+    });
     // Only the first occurrence's email is looked up; the duplicate never queries.
     expect(store.findExistingEmails).toHaveBeenCalledOnce();
     expect(store.findExistingEmails).toHaveBeenCalledWith(ORG, [
@@ -173,11 +188,15 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 3, failed: 1 });
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 3,
+      failed: 1,
+      successful: 2,
+    });
     expect(store.findExistingEmails).toHaveBeenCalledOnce();
   });
 
-  it("never treats a row without an email as a duplicate", async () => {
+  it("counts rows without an email as invalid, not as duplicates", async () => {
     const { store, logger } = setup();
     const csv = [
       "first_name,last_name,email",
@@ -192,8 +211,13 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 3, failed: 0 });
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 3,
+      failed: 3,
+      successful: 0,
+    });
     expect(store.findExistingEmails).not.toHaveBeenCalled();
+    expect(store.insertBatch).not.toHaveBeenCalled();
   });
 
   it("does not let an invalid first row make a later valid row a duplicate", async () => {
@@ -211,8 +235,54 @@ describe("import.contacts handler", () => {
     await handler(envelope());
 
     // One invalid row, then the valid row is the first occurrence of its email.
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 2, failed: 1 });
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 2,
+      failed: 1,
+      successful: 1,
+    });
     expect(store.findExistingEmails).toHaveBeenCalledWith(ORG, ["ada@example.com"]);
+  });
+
+  it("persists in batches of 500, never one round trip per row", async () => {
+    const { store, logger } = setup();
+    const lines = Array.from(
+      { length: 1200 },
+      (_, i) => `Name${String(i)},Last${String(i)},user${String(i)}@example.com`,
+    );
+    const csv = `first_name,last_name,email\n${lines.join("\n")}\n`;
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(csv, "utf8")])),
+      logger,
+    );
+    await handler(envelope());
+
+    expect(store.insertBatch).toHaveBeenCalledTimes(3);
+    expect(store.insertBatch.mock.calls.map((call) => call[2].length)).toEqual([500, 500, 200]);
+    expect(store.findExistingEmails).toHaveBeenCalledTimes(3);
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 1200,
+      failed: 0,
+      successful: 1200,
+    });
+  });
+
+  it("counts a row skipped by the unique index as a duplicate rejection", async () => {
+    const { store, logger } = setup();
+    store.insertBatch.mockResolvedValueOnce({ inserted: 1, skipped: 1 });
+    const csv = "first_name,last_name,email\nAda,A,ada@example.com\nGrace,G,grace@example.com\n";
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(csv, "utf8")])),
+      logger,
+    );
+    await handler(envelope());
+
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 2,
+      failed: 1,
+      successful: 1,
+    });
   });
 
   it("exposes the reject reason used for both duplicate kinds", () => {

@@ -108,6 +108,12 @@ export const importContactRowSchema = z
   .refine((row) => (row.firstName ?? null) !== null || (row.lastName ?? null) !== null, {
     message: "Enter a first or last name",
     path: ["firstName"],
+  })
+  // Imports need a key for duplicate detection and idempotent batch retries (D-085). The contacts
+  // API still allows contacts without an email.
+  .refine((row) => row.email !== null, {
+    message: "Enter an email address",
+    path: ["email"],
   });
 
 export type ImportContactRow = z.infer<typeof importContactRowSchema>;

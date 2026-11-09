@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ImportJobRepository } from "../src/imports/job-repository.js";
 import { makeImportContactsHandler } from "../src/imports/handler.js";
 import { parseContactCsv } from "../src/imports/csv.js";
+import { validateContactRow } from "../src/imports/validation.js";
 import { IMPORT_BUCKET, openImportCsv } from "../src/imports/storage.js";
 import { cleanupTestUsers, createTestOrg, createTestUser, getAdminClient } from "@atlas/testing";
 import type { TestOrg, TestUser } from "@atlas/testing";
@@ -113,15 +114,24 @@ describe("import.contacts handler (real Storage + database)", () => {
       total_rows: 2,
       processed_rows: 2,
       failed_rows: 0,
+      successful_rows: 2,
       error: null,
     });
     expect(row?.started_at).not.toBeNull();
+
+    const persisted = await admin()
+      .from("contacts")
+      .select("email, version")
+      .eq("organization_id", org.id)
+      .in("email", ["ada@example.com", "grace@example.com"]);
+    expect(persisted.error).toBeNull();
+    expect(persisted.data).toHaveLength(2);
   });
 
   it("counts invalid rows as rejects but keeps the job processing", async () => {
     const csv = [
       "first_name,last_name,email",
-      "Ada,Lovelace,ada@example.com",
+      "Mia,Mixer,mixed@example.com",
       ",,nobody@example.com",
       "Grace,Hopper,not-an-email",
     ].join("\n");
@@ -135,7 +145,7 @@ describe("import.contacts handler (real Storage + database)", () => {
       total_rows: 3,
       processed_rows: 3,
       failed_rows: 2,
-      successful_rows: 0,
+      successful_rows: 1,
       error: null,
     });
   });
@@ -173,15 +183,109 @@ describe("import.contacts handler (real Storage + database)", () => {
       total_rows: 6,
       processed_rows: 6,
       failed_rows: 3,
-      successful_rows: 0,
+      successful_rows: 3,
       error: null,
     });
-    // Nothing was inserted or overwritten during classification (persistence is CRM-044).
-    const count = await admin()
+    const persisted = await admin()
+      .from("contacts")
+      .select("email")
+      .eq("organization_id", org.id)
+      .in("email", [
+        "existing@example.com",
+        "archived@example.com",
+        "file-dupe@example.com",
+        "new@example.com",
+      ])
+      .is("archived_at", null);
+    expect(persisted.error).toBeNull();
+    expect(persisted.data).toHaveLength(4);
+    expect(persisted.data?.filter((c) => c.email === "file-dupe@example.com")).toHaveLength(1);
+  });
+
+  it("persists accepted rows with company resolution, and a retried batch is a no-op", async () => {
+    const existing = await admin()
+      .from("companies")
+      .insert({ organization_id: org.id, name: "Existing Import Co" });
+    expect(existing.error).toBeNull();
+
+    const csv = [
+      "first_name,last_name,email,phone,job_title,company_name",
+      "Ada,Lovelace,ada2@example.com,+1 (555) 010-0100,Engineer,Acme Import",
+      "Grace,Hopper,grace2@example.com,,Admiral,ACME IMPORT",
+      "Alan,Turing,alan2@example.com,,,Existing Import Co",
+    ].join("\n");
+    const job = await seedJob(org.id, owner.id, "persist.csv", csv);
+
+    await handler()(envelope(org.id, job.id));
+
+    const row = await readJob(job.id);
+    expect(row).toMatchObject({
+      status: "PROCESSING",
+      total_rows: 3,
+      processed_rows: 3,
+      failed_rows: 0,
+      successful_rows: 3,
+    });
+    const emails = ["ada2@example.com", "grace2@example.com", "alan2@example.com"];
+    const contacts = await admin()
+      .from("contacts")
+      .select("email, phone, company_id")
+      .eq("organization_id", org.id)
+      .in("email", emails);
+    expect(contacts.error).toBeNull();
+    expect(contacts.data).toHaveLength(3);
+    const ada = contacts.data?.find((contact) => contact.email === "ada2@example.com");
+    expect(ada?.phone).toBe("+15550100100");
+    const alan = contacts.data?.find((contact) => contact.email === "alan2@example.com");
+    expect(alan?.company_id).not.toBeNull();
+    const acme = await admin()
+      .from("companies")
+      .select("id")
+      .eq("organization_id", org.id)
+      .is("archived_at", null)
+      .ilike("name", "acme import");
+    expect(acme.data).toHaveLength(1);
+
+    // A retried batch must not duplicate contacts or inflate successful_rows.
+    const retry = await admin().rpc("insert_import_contacts", {
+      p_org_id: org.id,
+      p_import_id: job.id,
+      p_rows: [
+        {
+          first_name: "Ada",
+          last_name: "Lovelace",
+          email: "ada2@example.com",
+          phone: "+15550100100",
+          job_title: "Engineer",
+          company_name: "Acme Import",
+        },
+        {
+          first_name: "Grace",
+          last_name: "Hopper",
+          email: "grace2@example.com",
+          phone: null,
+          job_title: "Admiral",
+          company_name: "ACME IMPORT",
+        },
+        {
+          first_name: "Alan",
+          last_name: "Turing",
+          email: "alan2@example.com",
+          phone: null,
+          job_title: null,
+          company_name: "Existing Import Co",
+        },
+      ],
+    });
+    expect(retry.error).toBeNull();
+    expect(retry.data?.[0]).toEqual({ inserted: 0, skipped: 3 });
+    const after = await admin()
       .from("contacts")
       .select("id", { count: "exact", head: true })
-      .eq("organization_id", org.id);
-    expect(count.count).toBe(2);
+      .eq("organization_id", org.id)
+      .in("email", emails);
+    expect(after.count).toBe(3);
+    expect((await readJob(job.id))?.successful_rows).toBe(3);
   });
 
   it("marks a malformed CSV FAILED with a clear, line-bearing error and does not retry", async () => {
@@ -251,11 +355,18 @@ describe("import.contacts handler (real Storage + database)", () => {
     gc?.();
     const before = process.memoryUsage().heapUsed;
     let peak = before;
+    let count = 0;
     const sampler = setInterval(() => {
       peak = Math.max(peak, process.memoryUsage().heapUsed);
     }, 25);
     try {
-      await handler()(envelope(org.id, job.id));
+      // Parse + validate the real Storage stream without persisting 136k contacts; persistence is
+      // covered by the small handler tests.
+      const stream = await openImportCsv(admin(), job.storagePath);
+      for await (const record of parseContactCsv(stream)) {
+        validateContactRow(record);
+        count = record.index;
+      }
     } finally {
       clearInterval(sampler);
       gc?.();
@@ -265,20 +376,13 @@ describe("import.contacts handler (real Storage + database)", () => {
     // The measured value is recorded in PROGRESS.md; the bound is deliberately generous to stay
     // deterministic on a shared CI runner while still proving the file is not accumulated.
     process.stderr.write(
-      `[crm-041] storage ${String(csv.length)} bytes, ${String(rows)} rows, peak ${peakMiB.toFixed(1)} MiB, retained ${retainedMiB.toFixed(1)} MiB\n`,
+      `[imports] storage ${String(csv.length)} bytes, ${String(count)} rows, peak ${peakMiB.toFixed(1)} MiB, retained ${retainedMiB.toFixed(1)} MiB\n`,
     );
     // Peak includes V8's pre-GC heap growth; retained after an explicit GC is the proof that the
     // handler keeps nothing per row. The peak bound is generous (shared CI hosts, GC timing).
     expect(retainedMiB).toBeLessThan(16);
     expect(peakMiB).toBeLessThan(256);
-
-    const row = await readJob(job.id);
-    expect(row).toMatchObject({
-      status: "PROCESSING",
-      total_rows: rows,
-      processed_rows: rows,
-      failed_rows: 0,
-    });
+    expect(count).toBe(rows);
   });
 
   it("parses a stream larger than the bucket limit with the same bounded memory", async () => {
@@ -312,7 +416,7 @@ describe("import.contacts handler (real Storage + database)", () => {
     }
     const deltaMiB = (peak - before) / (1024 * 1024);
     process.stderr.write(
-      `[crm-041] synthetic ${String(targetBytes)} bytes, ${String(count)} rows, heap delta ${deltaMiB.toFixed(1)} MiB\n`,
+      `[imports] synthetic ${String(targetBytes)} bytes, ${String(count)} rows, heap delta ${deltaMiB.toFixed(1)} MiB\n`,
     );
     expect(count).toBe(rows);
     expect(deltaMiB).toBeLessThan(64);

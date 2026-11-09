@@ -54,7 +54,7 @@ describe("importContactRowSchema", () => {
       importContactRowSchema.parse({
         firstName: "Ada",
         lastName: "",
-        email: "",
+        email: "ada@example.com",
         phone: "",
         jobTitle: "  ",
         companyName: "",
@@ -62,11 +62,23 @@ describe("importContactRowSchema", () => {
     ).toEqual({
       firstName: "Ada",
       lastName: null,
-      email: null,
+      email: "ada@example.com",
       phone: null,
       jobTitle: null,
       companyName: null,
     });
+  });
+
+  it("requires an email (imports need a duplicate/idempotency key)", () => {
+    for (const email of ["", "   ", null]) {
+      const result = importContactRowSchema.safeParse({ ...row, email });
+      expect(result.success, String(email)).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((issue) => issue.message)).toContain(
+          "Enter an email address",
+        );
+      }
+    }
   });
 
   it("requires at least one name", () => {

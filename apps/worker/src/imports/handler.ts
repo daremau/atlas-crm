@@ -14,9 +14,14 @@ export interface ImportJobStore {
   updateProgress(
     organizationId: string,
     importId: string,
-    progress: { rows: number; failed: number },
+    progress: { rows: number; failed: number; successful: number },
   ): Promise<void>;
   findExistingEmails(organizationId: string, emails: string[]): Promise<Set<string>>;
+  insertBatch(
+    organizationId: string,
+    importId: string,
+    rows: ImportContactRow[],
+  ): Promise<{ inserted: number; skipped: number }>;
   markFailed(organizationId: string, importId: string, message: string): Promise<void>;
 }
 
@@ -91,6 +96,7 @@ export function makeImportContactsHandler(
       const source = await openCsv(job.storagePath);
       let rows = 0;
       let failed = 0;
+      let successful = 0;
       let sinceYield = 0;
       const seenEmails = new Set<string>();
       let pending: ImportContactRow[] = [];
@@ -102,14 +108,23 @@ export function makeImportContactsHandler(
           emails.length === 0
             ? new Set<string>()
             : await store.findExistingEmails(organizationId, emails);
+        const accepted: ImportContactRow[] = [];
         for (const row of pending) {
           if (row.email !== null && existing.has(row.email)) {
             // Reject reason DUPLICATE_EMAIL_REASON; never overwrite an existing contact.
             failed += 1;
+          } else {
+            accepted.push(row);
           }
-          // CRM-044 inserts accepted rows here.
         }
         pending = [];
+        if (accepted.length > 0) {
+          const result = await store.insertBatch(organizationId, importId, accepted);
+          successful += result.inserted;
+          // A row that raced in after our lookup is skipped by the unique index; count it as a
+          // duplicate rejection rather than silently losing it.
+          failed += result.skipped;
+        }
       };
 
       for await (const record of parseContactCsv(source)) {
@@ -131,8 +146,11 @@ export function makeImportContactsHandler(
         }
       }
       await flush();
-      await store.updateProgress(organizationId, importId, { rows, failed });
-      logger.info({ ...fields, rows, failed, durationMs: Date.now() - startedAt }, "Import parsed");
+      await store.updateProgress(organizationId, importId, { rows, failed, successful });
+      logger.info(
+        { ...fields, rows, failed, successful, durationMs: Date.now() - startedAt },
+        "Import parsed",
+      );
     } catch (error) {
       if (error instanceof ImportCsvError || error instanceof ImportFileMissingError) {
         await store.markFailed(organizationId, importId, error.message);
