@@ -430,6 +430,35 @@ export type Database = {
           },
         ];
       };
+      event_deliveries: {
+        Row: {
+          created_at: string;
+          event_type: string;
+          job_id: string;
+          organization_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          event_type: string;
+          job_id: string;
+          organization_id: string;
+        };
+        Update: {
+          created_at?: string;
+          event_type?: string;
+          job_id?: string;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_deliveries_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organization_invitations: {
         Row: {
           accepted_at: string | null;

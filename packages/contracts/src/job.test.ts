@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUEUE_NAMES, jobEnvelopeSchema } from "./job.js";
+import { QUEUE_NAMES, jobEnvelopeSchema, outboxRowToEnvelope } from "./job.js";
 
 const ID = "7d1f4f4e-3a3e-4c55-9d38-0f5f1a0b1c2d";
 
@@ -28,5 +28,30 @@ describe("jobEnvelopeSchema", () => {
     ]) {
       expect(jobEnvelopeSchema.safeParse(envelope).success, JSON.stringify(envelope)).toBe(false);
     }
+  });
+});
+
+describe("outboxRowToEnvelope", () => {
+  it("builds the dispatcher's envelope from the outbox row", () => {
+    const envelope = outboxRowToEnvelope(
+      { id: ID, organization_id: ID, event_type: "deal.stage_changed", payload: { a: 1 } },
+      "req_abc123",
+    );
+    expect(envelope).toMatchObject({
+      jobId: ID,
+      requestId: "req_abc123",
+      organizationId: ID,
+      type: "deal.stage_changed",
+      payload: { a: 1 },
+    });
+  });
+
+  it("throws on rows that cannot form an envelope", () => {
+    expect(() =>
+      outboxRowToEnvelope(
+        { id: ID, organization_id: ID, event_type: "deal.stage_changed", payload: [1, 2, 3] },
+        "req_abc123",
+      ),
+    ).toThrow();
   });
 });

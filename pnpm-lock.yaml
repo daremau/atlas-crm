@@ -247,16 +247,25 @@ importers:
       '@atlas/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@atlas/database-types':
+        specifier: workspace:*
+        version: link:../../packages/database-types
       '@atlas/logger':
         specifier: workspace:*
         version: link:../../packages/logger
       '@atlas/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@supabase/supabase-js':
+        specifier: 2.117.3
+        version: 2.117.3
     devDependencies:
       '@atlas/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@atlas/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@atlas/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config

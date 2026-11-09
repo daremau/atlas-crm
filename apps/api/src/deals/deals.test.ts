@@ -439,7 +439,10 @@ describe("POST deals/:dealId/move", () => {
     await api().post(`${BASE}/${DEAL_ID}/move`).set(auth()).send(body).expect(200);
     const line = t.logs.lines().find((entry) => entry["operation"] === "deals.move");
     expect(line).toMatchObject({ dealId: DEAL_ID, toStageId: STAGE_ID, moved: true });
-    expect(JSON.stringify(line)).not.toContain("1250");
+    expect(line).not.toHaveProperty("value");
+    expect(line).not.toHaveProperty("description");
+    // The exact fixture value (requestId hex is random and may contain "1250" by chance).
+    expect(JSON.stringify(line)).not.toContain("1250.50");
   });
 
   it("surfaces the RPC's domain errors as Problem Details", async () => {

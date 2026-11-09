@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@atlas/eslint-config": "workspace:*",
+    "@atlas/testing": "workspace:*",
     "@atlas/typescript-config": "workspace:*",
     "@types/node": "^24.19.1",
     "bullmq": "6.5.2",
@@ -26,7 +27,9 @@
   "dependencies": {
     "@atlas/config": "workspace:*",
     "@atlas/contracts": "workspace:*",
+    "@atlas/database-types": "workspace:*",
     "@atlas/logger": "workspace:*",
-    "@atlas/queue": "workspace:*"
+    "@atlas/queue": "workspace:*",
+    "@supabase/supabase-js": "2.117.3"
   }
 }

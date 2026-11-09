@@ -19,3 +19,28 @@ export const jobEnvelopeSchema = z.object({
 });
 
 export type JobEnvelope = z.infer<typeof jobEnvelopeSchema>;
+
+/** The outbox columns the envelope is built from (CRM-038). */
+export interface OutboxRow {
+  id: string;
+  organization_id: string;
+  event_type: string;
+  payload: unknown;
+}
+
+/**
+ * Builds the queue envelope for one outbox row (CRM-038): the single source for the shape,
+ * used by the API dispatcher and mirrored by nothing else. Throws on a row that cannot form
+ * a valid envelope (the dispatcher's per-row catch burns an attempt for it, like any publish
+ * failure).
+ */
+export function outboxRowToEnvelope(row: OutboxRow, requestId: string): JobEnvelope {
+  return jobEnvelopeSchema.parse({
+    jobId: row.id,
+    requestId,
+    organizationId: row.organization_id,
+    type: row.event_type,
+    payload: row.payload,
+    createdAt: new Date().toISOString(),
+  });
+}
