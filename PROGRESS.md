@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-045 Import progress
+CRM-046 Reject report
 
 ---
 
@@ -75,7 +75,7 @@ CRM-045 Import progress
 - [x] CRM-042 Contact row validation
 - [x] CRM-043 Duplicate handling
 - [x] CRM-044 Batch persistence
-- [ ] CRM-045 Import progress
+- [x] CRM-045 Import progress
 - [ ] CRM-046 Reject report
 - [ ] CRM-047 Import UI
 - [ ] CRM-048 Automation model
@@ -258,6 +258,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-085 Imports require an email and persist per batch with an idempotent RPC (CRM-044).** `importContactRowSchema` now requires `email` (the contacts API still allows contacts without one): duplicate detection and retry idempotency both need a natural key, and the contacts table already has a partial unique index on `(organization_id, normalized_email)` for active rows. `insert_import_contacts(org, import, rows jsonb)` is `security invoker`, volatile, service-role only: it verifies the job belongs to the org (`NOT_FOUND` otherwise), resolves companies by case-insensitive name among **active** companies (link the oldest on multiple matches, create an unowned one when none), inserts contacts with `on conflict (organization_id, normalized_email) where normalized_email is not null and archived_at is null do nothing`, advances `import_jobs.successful_rows` by the real inserts and returns `(inserted, skipped)` — one statement and one round trip per 500-row batch. A retried batch inserts nothing; `skipped` (including a row that raced in after the duplicate lookup) counts as a duplicate rejection. The worker's handler calls it per flush and adds `inserted`/`skipped` to the job's counts; the job stays `PROCESSING` until the reject report lands (CRM-046). Large-file measurement for the parse+validate path (no persistence): 9,025,807 bytes / 136,000 rows → peak 138.8 MiB pre-GC, retained 0.2 MiB after GC; the synthetic 20 MB stream still adds 0.0 MiB. Company names have no unique constraint, so the "oldest match" rule is what makes repeated imports converge.
 
+- **D-086 Progress is published per 500-row batch and the job completes explicitly (CRM-045).** The worker flushes pending inserts and writes cumulative `processed_rows`/`successful_rows`/`failed_rows` every 500 processed rows (not only accepted rows), so `GET /organizations/:orgId/imports/:importId` — which reads these columns — shows live progress; `total_rows` stays null while streaming because it is not known until the end. `markCompleted` sets `status = COMPLETED`, `total_rows`, the final counters and `completed_at` in one update; malformed/missing input still goes through `markFailed` with `completed_at`, and a redelivery of a terminal job is acknowledged. Documented caveat: at-least-once redelivery after a partial run reprocesses the file from the start (contacts are idempotent via the unique index, but the counters are recomputed and already-inserted rows may be counted as rejected); crash-consistent counters need per-batch provenance, which is future work and is not claimed here. The integration suite proves a poll during the run sees `PROCESSING` with 500 processed, then `COMPLETED` with the final counts.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -390,3 +392,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-042 implemented on branch `crm-042-row-validation`: shared contact field schemas exported from `contact.ts`, `importContactRowSchema` + `normalizeImportedPhone` in contracts (email lowercased after the shared check, phone compaction, name/limit rules), worker `validation.ts` (deduplicated reasons, all problems per row), handler validates each row and records `failed_rows` (successful stays 0 until CRM-044); 1,000-row event-loop yields; worker integration measure with `--expose-gc` (9.5 MB real file: peak 130.2 MiB pre-GC, retained 0.3 MiB; 20 MB synthetic: 0.0 MiB). See D-083. Next: CRM-043.
 - 2026-11-09: CRM-043 implemented on branch `crm-043-duplicates` (stacked on CRM-042 because the GitHub Actions incident blocked merging): migration `find_import_duplicates` (service-role-only invoker, active contacts only, tenant-scoped), worker `ImportJobRepository.findExistingEmails` (one RPC per 500-row batch), handler in-file `Set` + batch lookup, both reject kinds counted in `failed_rows` with `duplicate email`, unit tests (in-file, existing, no-email, invalid-then-valid, one batch call), pgTAP `import_duplicates.test.sql` (8 assertions), integration with a real active duplicate + archived contact + in-file pair, anon drift entry. See D-084. Verified: db:test 751 PASS, worker unit 44, worker integration 10 (retained 0.8 MiB on the 9 MB measurement). Next: CRM-044.
 - 2026-11-09: CRM-044 implemented on branch `crm-044-batch-persistence`: contracts require an import email; migration `insert_import_contacts` (company resolve/create + conflict-safe batch insert + successful_rows update in one statement); worker `insertBatch`, handler batching (500) with skipped-as-duplicate accounting, large-file test switched to parse+validate (no 136k inserts), persistence + retry integration (company link/create, phone/email normalization, RPC retry returns 0/3), pgTAP `insert_import_contacts.test.sql` (20 assertions), anon drift and RLS audit. See D-085. Verified: db:test 771 PASS, worker unit 47, worker integration 11, api anon suite. Next: CRM-045.
+- 2026-11-09: CRM-045 implemented on branch `crm-045-import-progress`: repository `updateProgress` no longer writes `total_rows` (unknown mid-stream) and gains `markCompleted`; handler publishes cumulative counts every 500 processed rows and completes explicitly; unit coverage for per-batch updates/completion and the no-completion failure paths, integration for final COMPLETED and a gated second batch showing PROCESSING/500 while the API row is polled. See D-086. Verified: worker unit 47, worker integration 12, typecheck. Next: CRM-046.

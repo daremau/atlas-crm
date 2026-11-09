@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ImportJobRepository } from "../src/imports/job-repository.js";
 import { makeImportContactsHandler } from "../src/imports/handler.js";
+import type { ImportJobStore } from "../src/imports/handler.js";
 import { parseContactCsv } from "../src/imports/csv.js";
 import { validateContactRow } from "../src/imports/validation.js";
 import { IMPORT_BUCKET, openImportCsv } from "../src/imports/storage.js";
@@ -110,7 +111,7 @@ describe("import.contacts handler (real Storage + database)", () => {
 
     const row = await readJob(job.id);
     expect(row).toMatchObject({
-      status: "PROCESSING",
+      status: "COMPLETED",
       total_rows: 2,
       processed_rows: 2,
       failed_rows: 0,
@@ -118,6 +119,7 @@ describe("import.contacts handler (real Storage + database)", () => {
       error: null,
     });
     expect(row?.started_at).not.toBeNull();
+    expect(row?.completed_at).not.toBeNull();
 
     const persisted = await admin()
       .from("contacts")
@@ -141,7 +143,7 @@ describe("import.contacts handler (real Storage + database)", () => {
 
     const row = await readJob(job.id);
     expect(row).toMatchObject({
-      status: "PROCESSING",
+      status: "COMPLETED",
       total_rows: 3,
       processed_rows: 3,
       failed_rows: 2,
@@ -179,7 +181,7 @@ describe("import.contacts handler (real Storage + database)", () => {
 
     const row = await readJob(job.id);
     expect(row).toMatchObject({
-      status: "PROCESSING",
+      status: "COMPLETED",
       total_rows: 6,
       processed_rows: 6,
       failed_rows: 3,
@@ -220,7 +222,7 @@ describe("import.contacts handler (real Storage + database)", () => {
 
     const row = await readJob(job.id);
     expect(row).toMatchObject({
-      status: "PROCESSING",
+      status: "COMPLETED",
       total_rows: 3,
       processed_rows: 3,
       failed_rows: 0,
@@ -286,6 +288,79 @@ describe("import.contacts handler (real Storage + database)", () => {
       .in("email", emails);
     expect(after.count).toBe(3);
     expect((await readJob(job.id))?.successful_rows).toBe(3);
+  });
+
+  it("exposes progress while the import is still running", async () => {
+    const lines = Array.from(
+      { length: 1200 },
+      (_, i) => `Name${String(i)},Last${String(i)},progress${String(i)}@example.com`,
+    );
+    const csv = `first_name,last_name,email\n${lines.join("\n")}\n`;
+    const job = await seedJob(org.id, owner.id, "progress.csv", csv);
+
+    const real = new ImportJobRepository(admin());
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let batchCalls = 0;
+    const state = { gated: false };
+    const store: ImportJobStore = {
+      find: (organizationId, importId) => real.find(organizationId, importId),
+      markProcessing: (organizationId, importId) => real.markProcessing(organizationId, importId),
+      updateProgress: (organizationId, importId, progress) =>
+        real.updateProgress(organizationId, importId, progress),
+      markCompleted: (organizationId, importId, progress) =>
+        real.markCompleted(organizationId, importId, progress),
+      findExistingEmails: (organizationId, emails) =>
+        real.findExistingEmails(organizationId, emails),
+      markFailed: (organizationId, importId, message) =>
+        real.markFailed(organizationId, importId, message),
+      insertBatch: async (organizationId, importId, rows) => {
+        batchCalls += 1;
+        if (batchCalls === 2) {
+          state.gated = true;
+          await gate;
+        }
+        return real.insertBatch(organizationId, importId, rows);
+      },
+    };
+    const running = makeImportContactsHandler(
+      store,
+      (storagePath) => openImportCsv(admin(), storagePath),
+      logger,
+    )(envelope(org.id, job.id));
+
+    try {
+      const deadline = Date.now() + 10_000;
+      let row = await readJob(job.id);
+      while ((row?.processed_rows ?? 0) < 500 || !state.gated) {
+        if (Date.now() > deadline) throw new Error("timed out waiting for import progress");
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        row = await readJob(job.id);
+      }
+      // The API's GET /imports/:id reads exactly this row.
+      expect(row).toMatchObject({
+        status: "PROCESSING",
+        processed_rows: 500,
+        successful_rows: 500,
+        failed_rows: 0,
+      });
+      expect(row?.completed_at).toBeNull();
+    } finally {
+      release();
+    }
+    await running;
+
+    const done = await readJob(job.id);
+    expect(done).toMatchObject({
+      status: "COMPLETED",
+      total_rows: 1200,
+      processed_rows: 1200,
+      successful_rows: 1200,
+      failed_rows: 0,
+    });
+    expect(done?.completed_at).not.toBeNull();
   });
 
   it("marks a malformed CSV FAILED with a clear, line-bearing error and does not retry", async () => {

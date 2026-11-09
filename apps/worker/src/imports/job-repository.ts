@@ -55,7 +55,7 @@ export class ImportJobRepository {
     if (error) throw new Error(`Failed to mark import processing: ${error.message}`);
   }
 
-  /** Records the parsed, rejected and inserted row counts (CRM-044/045). */
+  /** Cumulative progress while streaming; `total_rows` is only known at completion (CRM-045). */
   async updateProgress(
     organizationId: string,
     importId: string,
@@ -64,7 +64,6 @@ export class ImportJobRepository {
     const { error } = await this.client
       .from("import_jobs")
       .update({
-        total_rows: progress.rows,
         processed_rows: progress.rows,
         failed_rows: progress.failed,
         successful_rows: progress.successful,
@@ -72,6 +71,27 @@ export class ImportJobRepository {
       .eq("organization_id", organizationId)
       .eq("id", importId);
     if (error) throw new Error(`Failed to update import progress: ${error.message}`);
+  }
+
+  /** Final state: also fixes `total_rows` and stamps `completed_at` (CRM-045). */
+  async markCompleted(
+    organizationId: string,
+    importId: string,
+    progress: { rows: number; failed: number; successful: number },
+  ): Promise<void> {
+    const { error } = await this.client
+      .from("import_jobs")
+      .update({
+        status: "COMPLETED",
+        total_rows: progress.rows,
+        processed_rows: progress.rows,
+        failed_rows: progress.failed,
+        successful_rows: progress.successful,
+        completed_at: new Date().toISOString(),
+      })
+      .eq("organization_id", organizationId)
+      .eq("id", importId);
+    if (error) throw new Error(`Failed to complete the import: ${error.message}`);
   }
 
   /**
