@@ -152,7 +152,9 @@ export class ImportsRepository {
   ): Promise<{ url: string; expiresAt: string } | null> {
     const { data, error } = await client.storage
       .from(IMPORT_BUCKET)
-      .createSignedUrl(storagePath, REJECT_REPORT_TTL_SECONDS);
+      .createSignedUrl(storagePath, REJECT_REPORT_TTL_SECONDS, {
+        download: "rejected-rows.csv",
+      });
     if (error !== null) {
       if (error.statusCode === "404") return null;
       throw new DomainError("INTERNAL_ERROR", {

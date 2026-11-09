@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { ApiError } from "./errors";
-import { requestApi, requestApiNoContent } from "./request";
+import { requestApi, requestApiForm, requestApiNoContent } from "./request";
 import type { ApiMethod } from "./request";
 
 export interface ApiFetchOptions<S extends z.ZodType> {
@@ -42,6 +42,21 @@ export async function apiFetch<S extends z.ZodType>(
     ...(options.method === undefined ? {} : { method: options.method }),
     ...(options.body === undefined ? {} : { body: options.body }),
     schema: options.schema,
+  });
+}
+
+/** Multipart upload (CSV import): the session token is added server-side, never in the browser. */
+export async function apiFetchForm<S extends z.ZodType>(
+  path: string,
+  formData: FormData,
+  schema: S,
+): Promise<z.output<S>> {
+  return requestApiForm({
+    baseUrl: env.apiUrl,
+    accessToken: await sessionToken(),
+    path,
+    formData,
+    schema,
   });
 }
 
