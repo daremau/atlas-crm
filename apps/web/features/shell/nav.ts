@@ -14,6 +14,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Deals", href: "/app/deals", match: "/app/deals" },
   { label: "Tasks", href: "/app/tasks", match: "/app/tasks" },
   { label: "Imports", href: "/app/imports", match: "/app/imports" },
+  { label: "Automations", href: "/app/automations", match: "/app/automations" },
   { label: "Audit log", href: "/app/audit", match: "/app/audit" },
   { label: "Settings", href: "/app/settings/members", match: "/app/settings" },
 ];

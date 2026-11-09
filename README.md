@@ -402,6 +402,8 @@ Deal-stage automation rules (CRM-049, D-090). Every route requires `automations.
 
 A rule is `{ id, organizationId, name, enabled, triggerType: 'deal.stage_changed', conditions, actions, createdBy, version, createdAt, updatedAt }`. Conditions: `{ field: 'stage', operator: 'equals', value: <stageId> }` (the stage the deal moved **to**) and `{ field: 'value', operator: 'gt' | 'gte', value: <decimal string> }`. Actions: `{ type: 'create_task', title, description?, assignee: 'deal_owner' | 'rule_creator', priority, dueInDays }`; defaults are `rule_creator`, `MEDIUM`, 3 days. The database repeats the payload rules in a CHECK constraints, so invalid JSON is refused even by a direct write.
 
+**Web screens (CRM-050).** `/app/automations` lists rules with a plain-language summary, an enabled/disabled badge and per-rule Enable/Disable and Delete (confirmation); `/app/automations/new` and `/app/automations/:ruleId` share one form for WHEN (deal stage change), IF (optional stage and value threshold, at least one) and THEN (create_task title, description, assignee, priority, due days). The Automations navigation item and all controls are hidden without `automations.manage`; managers who open the URL get an access panel. Saves are version-checked (a stale edit explains the conflict and offers a reload) and deletion redirects with a status message.
+
 ### OpenAPI
 
 `GET /api/v1/docs` serves an OpenAPI 3.1 document (JSON) generated from the `@atlas/contracts` Zod schemas (D-045), with bearer auth, Problem Details for every error status and an `x-required-capability` per operation. It needs no token and answers `404` when `NODE_ENV=production`. The routes are listed in `apps/api/src/openapi/registry.ts`; a test fails if that list and the real routes ever differ.
