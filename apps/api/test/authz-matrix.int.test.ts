@@ -449,6 +449,16 @@ const PROBES: Probe[] = [
         .set(bearer(user)),
   },
   {
+    name: "GET /organizations/:orgId/imports/:importId/reject-report",
+    capability: "imports.read",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/imports/${randomUUID()}/reject-report`)
+        .set(bearer(user)),
+  },
+  {
     // No file: admitted callers reach the handler and get IMPORT_FILE_INVALID (400), so the probe
     // creates no row, no object and no queue job.
     name: "POST /organizations/:orgId/imports",

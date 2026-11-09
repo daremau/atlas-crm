@@ -14,7 +14,12 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import type { Request } from "express";
 import { z } from "zod";
 import { IMPORT_MAX_FILE_BYTES, importListQuerySchema } from "@atlas/contracts";
-import type { ImportJob, ImportJobPage, ImportListQuery } from "@atlas/contracts";
+import type {
+  ImportJob,
+  ImportJobPage,
+  ImportListQuery,
+  ImportRejectReport,
+} from "@atlas/contracts";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { RequestUser } from "../auth/request-user.js";
 import { ZodValidationPipe } from "../common/errors/zod-validation.pipe.js";
@@ -57,6 +62,16 @@ export class ImportsController {
     @UploadedFile() file: UploadedFileLike | undefined,
   ): Promise<ImportJob> {
     return this.imports.create(user, orgId, getRequestId(request), file);
+  }
+
+  @Get(":importId/reject-report")
+  @RequireCapability("imports.read")
+  rejectReport(
+    @CurrentUser() user: RequestUser,
+    @Param("orgId") orgId: string,
+    @Param("importId", new ZodValidationPipe(z.uuid())) importId: string,
+  ): Promise<ImportRejectReport> {
+    return this.imports.rejectReport(user, orgId, importId);
   }
 
   @Get(":importId")

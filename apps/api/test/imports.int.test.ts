@@ -5,7 +5,12 @@ import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BullMQJobQueue } from "@atlas/queue";
 import type { JobConsumer } from "@atlas/queue";
-import { IMPORT_MAX_FILE_BYTES, importJobPageSchema, importJobSchema } from "@atlas/contracts";
+import {
+  IMPORT_MAX_FILE_BYTES,
+  importJobPageSchema,
+  importJobSchema,
+  importRejectReportSchema,
+} from "@atlas/contracts";
 import type { JobEnvelope } from "@atlas/contracts";
 import { cleanupTestUsers, createTestUser, getAdminClient } from "@atlas/testing";
 import type { TestUser } from "@atlas/testing";
@@ -217,6 +222,50 @@ describe("GET /organizations/:orgId/imports", () => {
 
     const missing = await api().get(`${base()}/${randomUUID()}`).set(bearer(owner));
     expect(missing.status).toBe(404);
+  });
+
+  it("serves rejected-rows.csv through a signed URL to members only", async () => {
+    const created = await getAdminClient()
+      .from("import_jobs")
+      .insert({ organization_id: orgId, created_by: owner.id, filename: "report.csv" })
+      .select("id")
+      .single();
+    expect(created.error).toBeNull();
+    const importId = created.data?.id ?? "";
+    const rejectPath = `${orgId}/imports/${importId}/rejected-rows.csv`;
+    const upload = await getAdminClient()
+      .storage.from(IMPORT_BUCKET)
+      .upload(rejectPath, "row,reason\n2,duplicate email\n", { contentType: "text/csv" });
+    expect(upload.error).toBeNull();
+    uploadedPaths.push(rejectPath);
+    const updated = await getAdminClient()
+      .from("import_jobs")
+      .update({ reject_path: rejectPath, status: "COMPLETED" })
+      .eq("id", importId);
+    expect(updated.error).toBeNull();
+
+    const res = await api().get(`${base()}/${importId}/reject-report`).set(bearer(owner));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const body = importRejectReportSchema.parse(res.body);
+    const download = await fetch(body.url);
+    expect(download.status).toBe(200);
+    expect(await download.text()).toContain("duplicate email");
+
+    const outsiderRes = await api()
+      .get(`${base()}/${importId}/reject-report`)
+      .set(bearer(outsider));
+    expect(outsiderRes.status).toBe(404);
+
+    const withoutReport = await getAdminClient()
+      .from("import_jobs")
+      .insert({ organization_id: orgId, created_by: owner.id, filename: "no-report.csv" })
+      .select("id")
+      .single();
+    const none = await api()
+      .get(`${base()}/${withoutReport.data?.id ?? ""}/reject-report`)
+      .set(bearer(owner));
+    expect(none.status).toBe(404);
+    expect((none.body as { code: string }).code).toBe("NOT_FOUND");
   });
 
   it("does not show or serve another tenant's imports", async () => {

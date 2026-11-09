@@ -102,6 +102,7 @@ export {
   importJobPayloadSchema,
   importJobSchema,
   importListQuerySchema,
+  importRejectReportSchema,
   importStatusSchema,
   normalizeImportedPhone,
 } from "./import.js";
@@ -111,6 +112,7 @@ export type {
   ImportJobPage,
   ImportJobPayload,
   ImportListQuery,
+  ImportRejectReport,
   ImportStatus,
 } from "./import.js";
 export {

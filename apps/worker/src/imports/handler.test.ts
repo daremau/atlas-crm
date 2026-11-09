@@ -37,6 +37,7 @@ function envelope(payload: unknown = { importId: IMPORT }, organizationId = ORG)
 
 function setup(options: { found?: ImportJobRecord | null } = {}) {
   const found = "found" in options ? (options.found ?? null) : job();
+  let reportText: string | undefined;
   const store = {
     find: vi.fn<ImportJobStore["find"]>(() => Promise.resolve(found)),
     markProcessing: vi.fn<ImportJobStore["markProcessing"]>(() => Promise.resolve()),
@@ -49,6 +50,19 @@ function setup(options: { found?: ImportJobRecord | null } = {}) {
       Promise.resolve({ inserted: rows.length, skipped: 0 }),
     ),
     markFailed: vi.fn<ImportJobStore["markFailed"]>(() => Promise.resolve()),
+    uploadRejectReport: vi.fn<ImportJobStore["uploadRejectReport"]>(
+      (_org, _id, body) =>
+        new Promise((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          body.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+          body.on("end", () => {
+            reportText = Buffer.concat(chunks).toString("utf8");
+            resolve();
+          });
+          body.on("error", reject);
+        }),
+    ),
+    removeRejectReport: vi.fn<ImportJobStore["removeRejectReport"]>(() => Promise.resolve()),
   };
   const logger = {
     info: vi.fn(),
@@ -56,7 +70,7 @@ function setup(options: { found?: ImportJobRecord | null } = {}) {
     error: vi.fn(),
     debug: vi.fn(),
   } as unknown as Logger;
-  return { store, logger };
+  return { store, logger, report: () => reportText };
 }
 
 const CSV = "first_name,email\nAda,ada@example.com\nGrace,grace@example.com\n";
@@ -77,13 +91,14 @@ describe("import.contacts handler", () => {
       rows: 2,
       failed: 0,
       successful: 2,
+      rejectPath: null,
     });
     expect(store.markFailed).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledOnce();
   });
 
   it("counts rows that fail row validation without failing the whole import", async () => {
-    const { store, logger } = setup();
+    const { store, logger, report } = setup();
     const csv = [
       "first_name,last_name,email",
       "Ada,Lovelace,ada@example.com",
@@ -102,8 +117,13 @@ describe("import.contacts handler", () => {
       rows: 4,
       failed: 2,
       successful: 2,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
     });
     expect(store.markFailed).not.toHaveBeenCalled();
+    const reportText = report();
+    expect(reportText).toContain("row,reason,first_name");
+    expect(reportText).toContain("Enter a first or last name");
+    expect(reportText).toContain("Enter a valid email address");
   });
 
   it("rejects a corrupt payload as permanent without touching the database", async () => {
@@ -164,6 +184,7 @@ describe("import.contacts handler", () => {
       rows: 3,
       failed: 1,
       successful: 2,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
     });
     // Only the first occurrence's email is looked up; the duplicate never queries.
     expect(store.findExistingEmails).toHaveBeenCalledOnce();
@@ -193,12 +214,13 @@ describe("import.contacts handler", () => {
       rows: 3,
       failed: 1,
       successful: 2,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
     });
     expect(store.findExistingEmails).toHaveBeenCalledOnce();
   });
 
   it("counts rows without an email as invalid, not as duplicates", async () => {
-    const { store, logger } = setup();
+    const { store, logger, report } = setup();
     const csv = [
       "first_name,last_name,email",
       "Ada,Lovelace,",
@@ -216,9 +238,11 @@ describe("import.contacts handler", () => {
       rows: 3,
       failed: 3,
       successful: 0,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
     });
     expect(store.findExistingEmails).not.toHaveBeenCalled();
     expect(store.insertBatch).not.toHaveBeenCalled();
+    expect(report()).toContain("Enter an email address");
   });
 
   it("does not let an invalid first row make a later valid row a duplicate", async () => {
@@ -240,6 +264,7 @@ describe("import.contacts handler", () => {
       rows: 2,
       failed: 1,
       successful: 1,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
     });
     expect(store.findExistingEmails).toHaveBeenCalledWith(ORG, ["ada@example.com"]);
   });
@@ -269,12 +294,16 @@ describe("import.contacts handler", () => {
       rows: 1200,
       failed: 0,
       successful: 1200,
+      rejectPath: null,
     });
   });
 
   it("counts a row skipped by the unique index as a duplicate rejection", async () => {
-    const { store, logger } = setup();
+    const { store, logger, report } = setup();
     store.insertBatch.mockResolvedValueOnce({ inserted: 1, skipped: 1 });
+    store.findExistingEmails
+      .mockResolvedValueOnce(new Set())
+      .mockResolvedValueOnce(new Set(["ada@example.com"]));
     const csv = "first_name,last_name,email\nAda,A,ada@example.com\nGrace,G,grace@example.com\n";
     const handler = makeImportContactsHandler(
       store,
@@ -287,7 +316,9 @@ describe("import.contacts handler", () => {
       rows: 2,
       failed: 1,
       successful: 1,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
     });
+    expect(report()).toContain("duplicate email");
   });
 
   it("exposes the reject reason used for both duplicate kinds", () => {

@@ -1,7 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { PinoLogger } from "nestjs-pino";
 import { IMPORT_JOB_TYPE, importJobPayloadSchema, jobEnvelopeSchema } from "@atlas/contracts";
-import type { ImportJob, ImportJobPage, ImportListQuery } from "@atlas/contracts";
+import type {
+  ImportJob,
+  ImportJobPage,
+  ImportListQuery,
+  ImportRejectReport,
+} from "@atlas/contracts";
 import { JOB_QUEUE } from "@atlas/queue";
 import type { JobQueue } from "@atlas/queue";
 import type { RequestUser } from "../auth/request-user.js";
@@ -104,6 +109,31 @@ export class ImportsService {
       "Import read",
     );
     return record.job;
+  }
+
+  async rejectReport(
+    user: RequestUser,
+    orgId: string,
+    importId: string,
+  ): Promise<ImportRejectReport> {
+    const record = await this.imports.findById(this.supabase.forUser(user), orgId, importId);
+    const rejectPath = record?.job.rejectPath ?? null;
+    if (rejectPath === null) {
+      throw new DomainError("NOT_FOUND", {
+        detail: "This import has no reject report.",
+      });
+    }
+    const signed = await this.imports.signRejectReport(this.supabase.forUser(user), rejectPath);
+    if (signed === null) {
+      throw new DomainError("NOT_FOUND", {
+        detail: "This import has no reject report.",
+      });
+    }
+    this.logger.info(
+      { operation: "imports.rejectReport", organizationId: orgId, userId: user.id, importId },
+      "Reject report signed",
+    );
+    return signed;
   }
 
   async list(user: RequestUser, orgId: string, query: ImportListQuery): Promise<ImportJobPage> {
