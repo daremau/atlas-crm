@@ -19,9 +19,29 @@ export interface JobQueue {
    * active jobs is the consumer's job (CRM-037).
    */
   close(): Promise<void>;
+
+  /**
+   * Starts consuming one queue (CRM-037). Every delivery is a contract `JobEnvelope`; the
+   * handler runs it, and a throw means "retry me" under the job's attempts/backoff. The
+   * returned consumer's `close()` drains active jobs before resolving.
+   */
+  consume(queue: QueueName, handler: JobHandler, options?: ConsumeOptions): Promise<JobConsumer>;
 }
 
 export interface PublishOptions {
   /** Total delivery attempts including the first (adapter default when omitted). */
   attempts?: number;
+}
+
+/** Runs one delivered envelope. Throw to retry under the job's attempts/backoff. */
+export type JobHandler = (envelope: JobEnvelope) => Promise<void>;
+
+export interface ConsumeOptions {
+  /** Jobs processed concurrently on this queue (adapter default when omitted). */
+  concurrency?: number;
+}
+
+export interface JobConsumer {
+  /** Stops fetching and resolves once the active jobs have finished. */
+  close(): Promise<void>;
 }

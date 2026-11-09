@@ -1,4 +1,5 @@
 {
   "extends": "@atlas/typescript-config/node-app.json",
-  "include": ["src"]
+  "compilerOptions": { "rootDir": "." },
+  "include": ["src", "test", "vitest.config.ts", "vitest.integration.config.ts"]
 }

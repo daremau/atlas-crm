@@ -1,0 +1,51 @@
+import type { Logger } from "@atlas/logger";
+import type { JobEnvelope, QueueName } from "@atlas/contracts";
+
+/** Runs one envelope of a known `type`. Throw to retry under the job's attempts/backoff. */
+export type HandlerFn = (envelope: JobEnvelope) => Promise<void>;
+
+/**
+ * Handler per job `type`. Empty until CRM-038 registers `deal.stage_changed`; unknown types
+ * are acknowledged with a warning (see `dispatchJob`) so the worker never poison-loops on a
+ * type it does not know yet.
+ */
+export type HandlerRegistry = Readonly<Record<string, HandlerFn>>;
+
+function baseFields(queue: QueueName, envelope: JobEnvelope) {
+  return {
+    operation: "worker.job",
+    queue,
+    jobId: envelope.jobId,
+    requestId: envelope.requestId,
+    organizationId: envelope.organizationId,
+    type: envelope.type,
+  };
+}
+
+/**
+ * Routes one delivery to its handler with structured logs. Unknown types are acknowledged
+ * (not retried): with no handler registered, retrying could never succeed and would burn all
+ * attempts on every such job. A handler throw propagates so BullMQ retries it.
+ */
+export async function dispatchJob(
+  registry: HandlerRegistry,
+  logger: Logger,
+  queue: QueueName,
+  envelope: JobEnvelope,
+): Promise<void> {
+  const base = baseFields(queue, envelope);
+  const handler = registry[envelope.type];
+  if (handler === undefined) {
+    logger.warn(base, "No handler for job type; acknowledging without retry");
+    return;
+  }
+  const startedAt = Date.now();
+  logger.info(base, "Job started");
+  try {
+    await handler(envelope);
+  } catch (error) {
+    logger.warn({ ...base, durationMs: Date.now() - startedAt, err: error }, "Job failed");
+    throw error;
+  }
+  logger.info({ ...base, durationMs: Date.now() - startedAt }, "Job completed");
+}
