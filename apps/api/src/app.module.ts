@@ -6,6 +6,7 @@ import type { ApiConfig } from "@atlas/config";
 import type { DestinationStream } from "pino";
 import { AuthModule } from "./auth/auth.module.js";
 import { AuditModule } from "./audit/audit.module.js";
+import { AutomationsModule } from "./automations/automations.module.js";
 import { ProblemDetailsFilter } from "./common/errors/problem-details.filter.js";
 import { createHttpLoggerOptions } from "./common/logging/http-logger.js";
 import { CompaniesModule } from "./companies/companies.module.js";
@@ -50,6 +51,7 @@ export class AppModule {
         AuthModule,
         ActivitiesModule,
         AuditModule,
+        AutomationsModule,
         CompaniesModule,
         ContactsModule,
         DashboardModule,

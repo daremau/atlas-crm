@@ -387,6 +387,21 @@ Unknown columns are ignored; a header with none of these or a duplicate canonica
 
 A pipeline is `{ id, name, isDefault, stages: [{ id, name, position, type }] }`, with stages ordered by `position` and `type` one of `OPEN`, `WON`, `LOST`. Every organization gets one default "Sales pipeline" from `create_organization` (D-002) with the stages Lead, Qualified, Proposal, Negotiation (open), Won and Lost. Pipelines are read-only for clients (D-050): there are no write endpoints yet. The database guarantees exactly one default pipeline per organization (D-051).
 
+### Automations (API)
+
+Deal-stage automation rules (CRM-049, D-090). Every route requires `automations.manage` (OWNER/ADMIN); managers, reps and outsiders are denied by the capability guard, and RLS repeats the rule.
+
+| Method and path                                        | Description                                                                                     |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `GET /api/v1/organizations/:orgId/automations`         | Newest-first keyset list (`limit`, `cursor`)                                                    |
+| `POST /api/v1/organizations/:orgId/automations`        | Create; `201`. `conditions` (1-5, AND) and `actions` (1-5) are strict Zod objects               |
+| `GET /api/v1/organizations/:orgId/automations/:ruleId` | One rule; `404` if missing or in another organization                                           |
+| `PATCH .../automations/:ruleId`                        | Partial update; body needs `expectedVersion`; stale → `409 VERSION_CONFLICT`                    |
+| `POST .../automations/:ruleId/enable` and `/disable`   | Body `{ expectedVersion }`; idempotent when the rule is already in that state (no version bump) |
+| `DELETE .../automations/:ruleId`                       | `204`; hard delete of configuration, executions cascade                                         |
+
+A rule is `{ id, organizationId, name, enabled, triggerType: 'deal.stage_changed', conditions, actions, createdBy, version, createdAt, updatedAt }`. Conditions: `{ field: 'stage', operator: 'equals', value: <stageId> }` (the stage the deal moved **to**) and `{ field: 'value', operator: 'gt' | 'gte', value: <decimal string> }`. Actions: `{ type: 'create_task', title, description?, assignee: 'deal_owner' | 'rule_creator', priority, dueInDays }`; defaults are `rule_creator`, `MEDIUM`, 3 days. The database repeats the payload rules in a CHECK constraints, so invalid JSON is refused even by a direct write.
+
 ### OpenAPI
 
 `GET /api/v1/docs` serves an OpenAPI 3.1 document (JSON) generated from the `@atlas/contracts` Zod schemas (D-045), with bearer auth, Problem Details for every error status and an `x-required-capability` per operation. It needs no token and answers `404` when `NODE_ENV=production`. The routes are listed in `apps/api/src/openapi/registry.ts`; a test fails if that list and the real routes ever differ.

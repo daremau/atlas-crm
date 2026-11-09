@@ -125,6 +125,7 @@ export {
   automationStageConditionSchema,
   automationTriggerTypeSchema,
   automationValueConditionSchema,
+  automationVersionRequestSchema,
   createAutomationRuleRequestSchema,
   updateAutomationRuleRequestSchema,
 } from "./automation.js";
@@ -133,6 +134,7 @@ export type {
   AutomationRule,
   AutomationRulePage,
   AutomationListQuery,
+  AutomationVersionRequest,
   CreateAutomationRuleRequest,
   UpdateAutomationRuleRequest,
 } from "./automation.js";

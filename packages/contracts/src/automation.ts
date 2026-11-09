@@ -131,6 +131,14 @@ export const updateAutomationRuleRequestSchema = z
 
 export type UpdateAutomationRuleRequest = z.infer<typeof updateAutomationRuleRequestSchema>;
 
+/** Body of `POST .../automations/:ruleId/enable` and `/disable` (D-044). */
+export const automationVersionRequestSchema = z.strictObject(
+  { expectedVersion: z.number().int().min(1) },
+  { error: "Check the rule version" },
+);
+
+export type AutomationVersionRequest = z.infer<typeof automationVersionRequestSchema>;
+
 export const automationExecutionStatusSchema = z.enum(AUTOMATION_EXECUTION_STATUSES);
 
 export const automationExecutionSchema = z.object({
