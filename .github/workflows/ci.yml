@@ -45,6 +45,17 @@ jobs:
     timeout-minutes: 30
     env:
       TURBO_TELEMETRY_DISABLED: "1"
+    services:
+      # The BullMQ adapter suite (CRM-036) runs against this, like local Redis.
+      redis:
+        image: redis:8.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
