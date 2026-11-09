@@ -72,4 +72,6 @@ export type ComponentName =
   | "ImportJob"
   | "ImportJobPage"
   | "ImportRejectReport"
+  | "AutomationRule"
+  | "AutomationRulePage"
   | "OpenApiDocument";

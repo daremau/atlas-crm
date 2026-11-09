@@ -48,6 +48,7 @@ const no = false;
 const EVERYONE = { OWNER: yes, ADMIN: yes, MANAGER: yes, SALES_REP: yes } as const;
 const MANAGERS_ONLY = { OWNER: yes, ADMIN: yes, MANAGER: no, SALES_REP: no } as const;
 const AUDIT_READERS = { OWNER: yes, ADMIN: yes, MANAGER: yes, SALES_REP: no } as const;
+const AUTOMATION_MANAGERS = { OWNER: yes, ADMIN: yes, MANAGER: no, SALES_REP: no } as const;
 
 let app: NestExpressApplication;
 let orgId: string;
@@ -426,6 +427,84 @@ const PROBES: Probe[] = [
     send: (id, user) =>
       api()
         .get(`${base(id)}/tasks`)
+        .set(bearer(user)),
+  },
+  {
+    name: "GET /organizations/:orgId/automations",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/automations`)
+        .set(bearer(user)),
+  },
+  {
+    name: "POST /organizations/:orgId/automations",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 201,
+    send: (id, user, seq) =>
+      api()
+        .post(`${base(id)}/automations`)
+        .set(bearer(user))
+        .send({
+          name: `Matrix automation ${String(seq)}`,
+          conditions: [{ field: "value", operator: "gt", value: "1000" }],
+          actions: [{ type: "create_task", title: "Review" }],
+        }),
+  },
+  {
+    name: "GET /organizations/:orgId/automations/:ruleId",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/automations/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    name: "PATCH /organizations/:orgId/automations/:ruleId",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .patch(`${base(id)}/automations/${randomUUID()}`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1, enabled: false }),
+  },
+  {
+    name: "POST /organizations/:orgId/automations/:ruleId/enable",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/automations/${randomUUID()}/enable`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "POST /organizations/:orgId/automations/:ruleId/disable",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/automations/${randomUUID()}/disable`)
+        .set(bearer(user))
+        .send({ expectedVersion: 1 }),
+  },
+  {
+    name: "DELETE /organizations/:orgId/automations/:ruleId",
+    capability: "automations.manage",
+    allowed: AUTOMATION_MANAGERS,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .delete(`${base(id)}/automations/${randomUUID()}`)
         .set(bearer(user)),
   },
   {
