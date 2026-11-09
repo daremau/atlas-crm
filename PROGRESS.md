@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-035 Transactional outbox dispatcher
+CRM-037 Worker application
 
 ---
 
@@ -65,7 +65,7 @@ CRM-035 Transactional outbox dispatcher
 
 - [x] CRM-033 Audit infrastructure
 - [x] CRM-034 Audit UI
-- [ ] CRM-035 Transactional outbox dispatcher
+- [x] CRM-035 Transactional outbox dispatcher
 - [x] CRM-036 Redis/BullMQ behind `JobQueue` interface
 - [ ] CRM-037 Worker application
 - [ ] CRM-038 Domain event consumer (`deal.stage_changed`)
@@ -162,7 +162,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-006 Problem Details + error-code registry** live in `packages/contracts` from CRM-010. Postgres RPCs raise stable codes (`raise exception 'CODE' using errcode = 'P0001'`), which the API maps.
 - **D-007 Versions are verified at CRM-001.** The plan names Next.js 16.3.x, React 19, NestJS 12, and Tailwind 4.3. Use the latest stable, patched releases confirmed via the npm registry, and record the actual versions here.
 - **D-008 Supabase CLI is a root devDependency** (`supabase` npm package), invoked via pnpm scripts. It is not installed globally on the dev machine.
-- **D-009 Service-role usage is confined.** It is allowed in `apps/worker`. In `apps/api` it is allowed only for modules listed here (none yet; as of CRM-010 the API has no service-role client at all, only the user-scoped `SupabaseClientFactory`). Every service-role query filters by an explicit, trusted `organization_id`.
+- **D-009 Service-role usage is confined.** It is allowed in `apps/worker`. In `apps/api` it is allowed only for modules listed here: `OutboxModule` (CRM-035, D-077 — the first exception). The claim query is org-agnostic by necessity (one dispatcher serves all tenants), which is safe because outbox rows are system-written, never user input; every event is then handled under its row's `organization_id`, and marking addresses rows by primary key. Every other service-role query filters by an explicit, trusted `organization_id`.
 - **D-010 Tenant-consistent composite FKs.** Parents expose `unique (organization_id, id)`. Children reference them with `(organization_id, <fk>)`, so cross-tenant references are impossible at the schema level.
 - **D-011 Money as decimal strings in API contracts.** The DB uses `numeric(14,2)` + `currency char(3)`. There is no JS float arithmetic on money.
 - **D-012 Verified tool versions (CRM-001, checked against the npm registry 2026-10-01).**
@@ -370,3 +370,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-10-30: CRM-033 implemented on branch `crm-033-audit-infra`: `private.audit_write` definer trigger helper + insert/update triggers on companies/contacts/deals (created/updated/archived/unarchived, stage-move and no-op skips), 6 RPCs extended in place (member/invitation/organization lifecycle), entity vocabulary widened, `GET /organizations/:orgId/audit-events` (`audit.read`, keyset pages, entity/action/actor/time filters). See D-076. Verified: forced 32/32 gates, `db:test` PASS, integration 29 files / 588 tests, no web changes (UI is CRM-034).
 - 2026-10-30: CRM-034 implemented on branch `crm-034-audit-ui` (web-only; API landed in CRM-033): `/app/audit` URL-driven list (entity/actor/action/UTC-day filters, keyset pages, canonical-URL redirects), TanStack table + mobile cards with expandable before/after diffs, `audit.read` page gate with access panel, Audit log nav item, `audit.spec.ts` (6/6 across repeats: filters, diffs, rep denial, empty/mobile states, axe + console/5xx). Small shared change: `OwnerFilter` takes a `label` prop.
 - 2026-10-30: CRM-036 implemented on branch `crm-036-job-queue` (landed before CRM-035, which depends on it): `packages/contracts` job envelope (`jobId`, `requestId`, `organizationId`, `type`, `payload`, `createdAt`) + queue names, new `@atlas/queue` package (`JobQueue` interface, `BullMQJobQueue` adapter with attempts-5 exponential backoff and bounded retention, `jobId` dedup, graceful `close()`), unit + Redis integration suites, Redis service added to the CI integration job. Versions: `bullmq@6.5.2`, `ioredis@6.0.0` (exact), Redis 8.4. Next: CRM-035 (now unblocked).
+- 2026-11-09: CRM-035 implemented on branch `crm-035-outbox-dispatcher`: migration (`next_attempt_at`/`failed_at`, partial dispatch index, `claim_outbox_events` SKIP LOCKED + `fail_outbox_event` with SQL backoff, service-role-only grants), API config gains `SUPABASE_SERVICE_ROLE_KEY` + `REDIS_URL` (env:local, .env.example), `OutboxModule` with confined service-role client + `OutboxDispatcher` (per-row try/catch, envelope validation, overlap guard, graceful stop, started from `main.ts` only), pgTAP `outbox.test.sql`, integration `outbox.int.test.ts` (publish/mark, attempts/backoff, dead, no-double-claim, crash-republish, corrupt payload, start/stop). See D-077. Product fix found by tests: bounded publish timeout (BullMQ rides out initial-connect internally). Next: CRM-037.

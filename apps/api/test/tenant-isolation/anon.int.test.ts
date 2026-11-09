@@ -114,6 +114,8 @@ const RPC_CALLS = {
     }),
   list_tasks: () => anon.rpc("list_tasks", { p_org_id: ZERO, p_limit: 1 }),
   get_dashboard: () => anon.rpc("get_dashboard", { p_org_id: ZERO }),
+  claim_outbox_events: () => anon.rpc("claim_outbox_events", { p_limit: 1 }),
+  fail_outbox_event: () => anon.rpc("fail_outbox_event", { p_id: ZERO, p_error: "x" }),
   complete_task: () =>
     anon.rpc("complete_task", { p_org_id: ZERO, p_task_id: ZERO, p_expected_version: 1 }),
   reopen_task: () =>

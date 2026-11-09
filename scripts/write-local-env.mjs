@@ -60,8 +60,10 @@ const files = [
       "API_PORT=4000",
       "LOG_LEVEL=info",
       "WEB_ORIGIN=http://localhost:3000",
+      "REDIS_URL=redis://localhost:6379",
       `SUPABASE_URL=${supabaseUrl}`,
       `SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
+      `SUPABASE_SERVICE_ROLE_KEY=${serviceRoleKey}`,
     ].join("\n")}\n`,
   },
   {

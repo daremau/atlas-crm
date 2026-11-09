@@ -7,9 +7,12 @@ export const DEFAULT_ATTEMPTS = 5;
 const BACKOFF_DELAY_MS = 1000;
 const REMOVE_ON_COMPLETE = 100;
 const REMOVE_ON_FAIL = 1000;
+/** A publish slower than this is treated as a down Redis (default 10s). */
+export const DEFAULT_PUBLISH_TIMEOUT_MS = 10_000;
 
 export interface BullMQJobQueueOptions {
   redisUrl: string;
+  publishTimeoutMs?: number;
 }
 
 /**
@@ -24,10 +27,20 @@ export interface BullMQJobQueueOptions {
 export class BullMQJobQueue implements JobQueue {
   private readonly connection: Redis;
   private readonly queues: Record<QueueName, Queue>;
+  private readonly publishTimeoutMs: number;
   private closed = false;
 
   constructor(options: BullMQJobQueueOptions) {
-    this.connection = new Redis(options.redisUrl, { maxRetriesPerRequest: null });
+    // `maxRetriesPerRequest: null` is a BullMQ hard requirement (Lua scripts must not be
+    // retried mid-flight). `enableOfflineQueue: false` fails commands fast once disconnected;
+    // the publish timeout below additionally bounds the initial-connect wait, which BullMQ
+    // otherwise rides out internally. Reconnect retries stay at the ioredis default (forever
+    // with backoff), so a restarted Redis is picked back up.
+    this.connection = new Redis(options.redisUrl, {
+      maxRetriesPerRequest: null,
+      enableOfflineQueue: false,
+    });
+    this.publishTimeoutMs = options.publishTimeoutMs ?? DEFAULT_PUBLISH_TIMEOUT_MS;
     const make = (name: QueueName): Queue => new Queue(name, { connection: this.connection });
     // `Record<QueueName, Queue>`: adding a queue name to the contract without wiring it here
     // fails the build.
@@ -41,13 +54,34 @@ export class BullMQJobQueue implements JobQueue {
   async publish(queue: QueueName, envelope: JobEnvelope, options?: PublishOptions): Promise<void> {
     if (this.closed) throw new Error("JobQueue is closed");
     const attempts = options?.attempts ?? DEFAULT_ATTEMPTS;
-    await this.queues[queue].add(envelope.type, envelope, {
+    // Bounded publish: a wedged Redis must surface as a failed attempt (with dispatcher
+    // backoff) rather than stall the dispatch loop forever. The loser is silenced: a late
+    // success after the timeout is harmless under at-least-once delivery with idempotent
+    // consumers.
+    const pending = this.queues[queue].add(envelope.type, envelope, {
       jobId: envelope.jobId,
       attempts,
       backoff: { type: "exponential", delay: BACKOFF_DELAY_MS },
       removeOnComplete: REMOVE_ON_COMPLETE,
       removeOnFail: REMOVE_ON_FAIL,
     });
+    // Silences the loser of the race below: a late success is harmless, and a late
+    // failure is already recorded through the timeout error.
+    void pending.catch(() => undefined);
+    const timeoutMs = this.publishTimeoutMs;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        pending,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`Publish to ${queue} timed out after ${String(timeoutMs)}ms`));
+          }, timeoutMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async close(): Promise<void> {

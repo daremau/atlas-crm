@@ -35,6 +35,9 @@ importers:
       '@atlas/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@atlas/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       '@nestjs/common':
         specifier: 12.1.2
         version: 12.1.2(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -99,9 +102,15 @@ importers:
       '@types/supertest':
         specifier: 7.2.1
         version: 7.2.1
+      bullmq:
+        specifier: 6.5.2
+        version: 6.5.2(ioredis@6.0.0)
       eslint:
         specifier: ^10.11.0
         version: 10.11.0(jiti@2.7.0)
+      ioredis:
+        specifier: 6.0.0
+        version: 6.0.0
       supertest:
         specifier: 7.3.1
         version: 7.3.1

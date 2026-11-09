@@ -6,6 +6,7 @@ import type { ApiConfig } from "@atlas/config";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
 import { configureApp } from "./app.setup.js";
+import { OutboxDispatcher } from "./outbox/outbox-dispatcher.js";
 
 /** Fail fast: an invalid environment stops the process before Nest boots. */
 function loadConfigOrExit(): ApiConfig {
@@ -32,6 +33,9 @@ async function bootstrap(): Promise<void> {
 
   await app.listen(config.port);
   app.get(Logger).log(`API listening on ${await app.getUrl()}`, "Bootstrap");
+  // The outbox dispatcher is a process-level loop, not a route: tests boot AppModule directly
+  // and drive dispatchOnce, so only the real process starts ticking (graceful via shutdown hooks).
+  app.get(OutboxDispatcher).start();
 }
 
 await bootstrap();
