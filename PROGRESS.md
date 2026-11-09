@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-047 Import UI
+CRM-048 Automation model
 
 ---
 
@@ -77,7 +77,7 @@ CRM-047 Import UI
 - [x] CRM-044 Batch persistence
 - [x] CRM-045 Import progress
 - [x] CRM-046 Reject report
-- [ ] CRM-047 Import UI
+- [x] CRM-047 Import UI
 - [ ] CRM-048 Automation model
 - [ ] CRM-049 Automation API
 - [ ] CRM-050 Automation UI
@@ -262,6 +262,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-087 Reject reports stream to Storage with formula-injection escaping (CRM-046).** The worker writes every rejected row (invalid or duplicate, with its file line and reason) into a `PassThrough` uploaded lazily to `<org>/imports/<id>/rejected-rows.csv`: the upload starts with the first reject, so a clean import creates no object, and the reject list never has to fit in memory. Cells whose first character is `=`, `+`, `-`, `@`, tab or CR get a leading `'` before CSV quoting (plan §32), and quotes/commas/newlines are CSV-escaped. `finish()` runs before `markCompleted`, which stores `reject_path`; a report upload failure is transient (retry), and a malformed file aborts the stream, removes any partial object best-effort and marks the job FAILED. The API's `GET /organizations/:orgId/imports/:importId/reject-report` (`imports.read`) loads the job, 404s when there is no path or object, and signs the object for 60 s with the caller's client — so the Storage select policy (CRM-039) is a second membership check and outsiders get 404, not a URL. The URL is a credential and is never logged.
 
+- **D-088 The import UI polls through a read-only BFF route (CRM-047).** `requestApiForm` adds multipart uploads to the web's API client without a manual `Content-Type`; the upload is a Server Action that re-validates the org and file (extension, size, MIME) and forwards a fresh `FormData` (the client pre-check is UX only, the API is authoritative). `/app/imports` is a URL-driven Server Component with keyset paging; `/app/imports/[importId]` renders the initial job on the server and, while it is `PENDING`/`PROCESSING`, a client component polls `GET /app/api/organizations/[orgId]/imports/[importId]` every 2 s with TanStack Query (the BFF validates both ids, answers only the job or `{ error: { code, requestId } }`, and never proxies arbitrary paths). When the status turns terminal the component calls `router.refresh()` so the server renders the result once; the reject report is downloaded through a Server Action that asks the API for the signed URL and redirects. Navigation gains an Imports item. The Playwright spec completes the job through the service role after a real upload because the e2e webServer starts web+API but not the worker (the worker path is covered by its integration suite); it covers the empty list, upload, live refresh to completed, validation, the report download, 390px layout and axe.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -396,3 +398,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-044 implemented on branch `crm-044-batch-persistence`: contracts require an import email; migration `insert_import_contacts` (company resolve/create + conflict-safe batch insert + successful_rows update in one statement); worker `insertBatch`, handler batching (500) with skipped-as-duplicate accounting, large-file test switched to parse+validate (no 136k inserts), persistence + retry integration (company link/create, phone/email normalization, RPC retry returns 0/3), pgTAP `insert_import_contacts.test.sql` (20 assertions), anon drift and RLS audit. See D-085. Verified: db:test 771 PASS, worker unit 47, worker integration 11, api anon suite. Next: CRM-045.
 - 2026-11-09: CRM-045 implemented on branch `crm-045-import-progress`: repository `updateProgress` no longer writes `total_rows` (unknown mid-stream) and gains `markCompleted`; handler publishes cumulative counts every 500 processed rows and completes explicitly; unit coverage for per-batch updates/completion and the no-completion failure paths, integration for final COMPLETED and a gated second batch showing PROCESSING/500 while the API row is polled. See D-086. Verified: worker unit 47, worker integration 12, typecheck. Next: CRM-046.
 - 2026-11-09: CRM-046 implemented on branch `crm-046-reject-report`: worker `reject-report.ts` (lazy streaming upload, formula escaping, CSV quoting, abort), handler writes invalid/duplicate rows with file lines and reasons, race-skipped rows are re-checked and reported, `markCompleted` stores `rejectPath`; API `GET .../reject-report` signs the private object for 60 s with the user's client; contracts/openapi/route audit/authz matrix; unit tests for escaping/quoting/writer, worker integration (real object, formula escaped, 3 rejects + completion), API integration (signed URL download, outsider 404, no-report 404). See D-087. Verified: db:test 771 PASS, worker unit 53, worker integration 13, api imports 10. Next: CRM-047.
+- 2026-11-09: CRM-047 implemented on branch `crm-047-import-ui`: `requestApiForm`/`apiFetchForm` multipart support, `features/imports` (server API helpers, upload Server Action with re-validation, reject-download Server Action, upload form with client pre-check, polling progress via TanStack Query), `/app/imports` list (keyset, empty/running/failed states), `/app/imports/new`, `/app/imports/[importId]` (server result + live refresh + report download), BFF read route for polling, Imports nav item, loading skeletons, unit tests for format/pre-check, and a Playwright spec (2 tests: upload→completed→list, validation→rejected report download→390px/axe). See D-088. Verified: web unit 356, web build, Playwright imports 2/2. Next: CRM-048.

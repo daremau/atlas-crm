@@ -4,6 +4,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import {
   Building2,
   FileClock,
+  FileUp,
   Handshake,
   LayoutDashboard,
   Menu,
@@ -25,6 +26,7 @@ const ICONS: Record<string, typeof Building2> = {
   Companies: Building2,
   Contacts: Users,
   Deals: Handshake,
+  Imports: FileUp,
   "Audit log": FileClock,
   Settings,
 };

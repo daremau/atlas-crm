@@ -41,15 +41,16 @@ const api = () => request(httpServer(app));
 const bearer = (user: TestUser) => ({ Authorization: `Bearer ${user.accessToken}` });
 const base = () => `/api/v1/organizations/${orgId}/imports`;
 
-async function waitForEnvelope(): Promise<JobEnvelope> {
+async function waitForEnvelope(jobId: string): Promise<JobEnvelope> {
+  // The `imports` queue can hold jobs published by earlier runs (the e2e uploads do not start a
+  // worker), so wait for this import's envelope instead of whatever arrives first.
   const deadline = Date.now() + 10_000;
-  while (received.length === 0) {
+  for (;;) {
+    const match = received.find((envelope) => envelope.jobId === jobId);
+    if (match !== undefined) return match;
     if (Date.now() > deadline) throw new Error("timed out waiting for an import job");
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  const first = received[0];
-  if (first === undefined) throw new Error("no envelope");
-  return first;
 }
 
 async function adminCount(): Promise<number> {
@@ -136,7 +137,7 @@ describe("POST /organizations/:orgId/imports", () => {
     expect(object.error).toBeNull();
     expect(await object.data?.text()).toBe(CSV);
 
-    const envelope = await waitForEnvelope();
+    const envelope = await waitForEnvelope(job.id);
     expect(envelope).toMatchObject({
       jobId: job.id,
       requestId: "req_import_test",
