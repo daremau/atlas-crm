@@ -23,6 +23,7 @@ import { MembersModule } from "./members/members.module.js";
 import { MeModule } from "./me/me.module.js";
 import { OpenApiModule } from "./openapi/openapi.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
+import { OutboxModule } from "./outbox/outbox.module.js";
 import { SupabaseModule } from "./supabase/supabase.module.js";
 import { TasksModule } from "./tasks/tasks.module.js";
 
@@ -60,6 +61,7 @@ export class AppModule {
         MembersModule,
         OpenApiModule,
         OrganizationsModule,
+        OutboxModule,
         TasksModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],

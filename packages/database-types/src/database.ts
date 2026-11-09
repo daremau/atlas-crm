@@ -564,8 +564,10 @@ export type Database = {
           attempts: number;
           created_at: string;
           event_type: string;
+          failed_at: string | null;
           id: string;
           last_error: string | null;
+          next_attempt_at: string;
           organization_id: string;
           payload: NonNullable<Json>;
           published_at: string | null;
@@ -576,8 +578,10 @@ export type Database = {
           attempts?: number;
           created_at?: string;
           event_type: string;
+          failed_at?: string | null;
           id?: string;
           last_error?: string | null;
+          next_attempt_at?: string;
           organization_id: string;
           payload: NonNullable<Json>;
           published_at?: string | null;
@@ -588,8 +592,10 @@ export type Database = {
           attempts?: number;
           created_at?: string;
           event_type?: string;
+          failed_at?: string | null;
           id?: string;
           last_error?: string | null;
+          next_attempt_at?: string;
           organization_id?: string;
           payload?: NonNullable<Json>;
           published_at?: string | null;
@@ -827,6 +833,29 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      claim_outbox_events: {
+        Args: { p_limit: number };
+        Returns: {
+          aggregate_id: string;
+          aggregate_type: string;
+          attempts: number;
+          created_at: string;
+          event_type: string;
+          failed_at: string | null;
+          id: string;
+          last_error: string | null;
+          next_attempt_at: string;
+          organization_id: string;
+          payload: NonNullable<Json>;
+          published_at: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "outbox_events";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       complete_task: {
         Args: { p_expected_version: number; p_org_id: string; p_task_id: string };
         Returns: {
@@ -872,6 +901,29 @@ export type Database = {
           to: "organizations";
           isOneToOne: true;
           isSetofReturn: false;
+        };
+      };
+      fail_outbox_event: {
+        Args: { p_error: string; p_id: string };
+        Returns: {
+          aggregate_id: string;
+          aggregate_type: string;
+          attempts: number;
+          created_at: string;
+          event_type: string;
+          failed_at: string | null;
+          id: string;
+          last_error: string | null;
+          next_attempt_at: string;
+          organization_id: string;
+          payload: NonNullable<Json>;
+          published_at: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "outbox_events";
+          isOneToOne: false;
+          isSetofReturn: true;
         };
       };
       get_dashboard: {

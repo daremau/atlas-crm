@@ -30,7 +30,12 @@ export const testConfig: ApiConfig = {
   port: 0,
   logLevel: "debug",
   webOrigin: "http://localhost:3000",
-  supabase: { url: TEST_SUPABASE_URL, publishableKey: "test-publishable-key" },
+  redisUrl: "redis://localhost:6379",
+  supabase: {
+    url: TEST_SUPABASE_URL,
+    publishableKey: "test-publishable-key",
+    serviceRoleKey: "test-service-role-key",
+  },
 };
 
 export interface TestKeys {

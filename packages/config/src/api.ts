@@ -16,9 +16,12 @@ export interface ApiConfig {
   readonly logLevel: LogLevel;
   /** Browser origin allowed by CORS (enforced from CRM-057). */
   readonly webOrigin: string;
+  readonly redisUrl: string;
   readonly supabase: {
     readonly url: string;
     readonly publishableKey: string;
+    /** First API service-role use: the outbox dispatcher (CRM-035, D-009). Nothing else may. */
+    readonly serviceRoleKey: string;
   };
 }
 
@@ -29,8 +32,10 @@ export const apiConfigSchema = z
     API_PORT: portSchema.default(4000),
     LOG_LEVEL: logLevelSchema,
     WEB_ORIGIN: httpUrlSchema.default("http://localhost:3000"),
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     SUPABASE_URL: httpUrlSchema,
     SUPABASE_PUBLISHABLE_KEY: nonEmptySecretSchema,
+    SUPABASE_SERVICE_ROLE_KEY: nonEmptySecretSchema,
   })
   .transform((env): ApiConfig =>
     Object.freeze({
@@ -38,9 +43,11 @@ export const apiConfigSchema = z
       port: env.API_PORT,
       logLevel: env.LOG_LEVEL,
       webOrigin: env.WEB_ORIGIN,
+      redisUrl: env.REDIS_URL,
       supabase: Object.freeze({
         url: env.SUPABASE_URL,
         publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
+        serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
       }),
     }),
   );

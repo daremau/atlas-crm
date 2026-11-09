@@ -14,8 +14,10 @@ import { webConfigSchema } from "./web.js";
 const SECRET = "s3cr3t-value-that-must-never-leak";
 
 const validApiEnv = {
+  REDIS_URL: "redis://localhost:6379",
   SUPABASE_URL: "http://127.0.0.1:54321",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
+  SUPABASE_SERVICE_ROLE_KEY: SECRET,
 };
 
 const validWorkerEnv = {
@@ -55,7 +57,12 @@ describe("loadApiConfig", () => {
       port: 8080,
       logLevel: "debug",
       webOrigin: "https://app.example.com",
-      supabase: { url: "http://127.0.0.1:54321", publishableKey: "sb_publishable_example" },
+      redisUrl: "redis://localhost:6379",
+      supabase: {
+        url: "http://127.0.0.1:54321",
+        publishableKey: "sb_publishable_example",
+        serviceRoleKey: SECRET,
+      },
     });
   });
 
@@ -82,8 +89,10 @@ describe("loadApiConfig", () => {
   it("lists every missing required variable", () => {
     const error = configError(() => loadApiConfig({}));
     expect(error.issues.map((issue) => issue.name)).toEqual([
+      "REDIS_URL",
       "SUPABASE_URL",
       "SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
     ]);
     expect(error.message).toContain("SUPABASE_URL: is required but not set");
     expect(error.message).toContain("SUPABASE_PUBLISHABLE_KEY: is required but not set");
@@ -112,8 +121,10 @@ describe("loadApiConfig", () => {
     expect(error.issues.map((issue) => issue.name)).toEqual([
       "API_PORT",
       "LOG_LEVEL",
+      "REDIS_URL",
       "SUPABASE_URL",
       "SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
     ]);
   });
 
