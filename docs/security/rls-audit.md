@@ -1,6 +1,6 @@
-# RLS audit (CRM-015, updated in CRM-028)
+# RLS audit (CRM-015, updated in CRM-028 and CRM-039)
 
-State of row-level security for every table in `public`, as of CRM-028. The catalog tripwires in
+State of row-level security for every table in `public`, as of CRM-039. The catalog tripwires in
 `supabase/tests/00_catalog.test.sql` (run by `pnpm db:test`, and in CI) keep the structural claims
 below true: RLS on every table, no `FOR ALL` policies, `(select auth.uid())` only, pinned
 `search_path`, no `anon` access, and an exact security-definer allow-list. Behaviour is proven by
@@ -124,6 +124,31 @@ it directly with another tenant's ids. If `audit.read` ever changes roles, repla
 ## Tasks (D-067 to D-069)
 
 `tasks` follows the deals pattern with `assigned_to` as the owner: every member reads, and OWNER/ADMIN/MANAGER (`tasks.write.all`) or the assignee write, in `using` and `with check`, so a sales rep can neither edit a colleague's task, take one over, nor hand their own away. `created_by` is insert-only and the insert policy pins it to `auth.uid()`. Links are composite FKs to `companies`, `contacts` and `deals` (`on delete cascade`) and the assignee is a composite FK to `organization_members` (`on delete set null (assigned_to)`), so a task can never point into another tenant. `status` and `completed_at` have no client grant at all: `complete_task` and `reopen_task` are the only writers. They are definers because they also write `audit_events` (whose `entity_type` check now allows `task`) and, on completion, a SYSTEM activity with `metadata`, neither of which clients can write; the shared `private.lock_task_for_status_change` repeats RLS's checks (membership, org-scoped lookup with a row lock, the write-all roles or the assignee) before the version check. A tripwire in `packages/contracts/src/authz.test.ts` pins `tasks.write.all` to the roles hard-coded in the policies and the helper.
+
+## Storage: the `crm-imports` bucket (CRM-039, D-080)
+
+CSV imports live in a private bucket created by migration (`storage.buckets`): `public = false`,
+`file_size_limit = 10 MiB`, `allowed_mime_types = {text/csv, application/csv,
+application/vnd.ms-excel, text/plain}`. The API re-checks size, extension and content before it
+uploads (CRM-040) and the worker streams the file (CRM-041); the bucket limits are defence in depth.
+
+Object names follow `<organization_id>/imports/<import_id>/<filename>`. The first segment is the
+tenant. `private.storage_org_id(text)` parses it and returns `null` for anything that is not a UUID
+(so a malformed path is a denial, not a `22P02` cast error). Two policies on `storage.objects`,
+`authenticated` only, both scoped to the bucket:
+
+| Policy                      | Command  | Rule                                                  |
+| --------------------------- | -------- | ----------------------------------------------------- |
+| `crm_imports_select_member` | `select` | `private.is_org_member(private.storage_org_id(name))` |
+| `crm_imports_insert_member` | `insert` | the same predicate, in `with check`                   |
+
+There is no client `update` or `delete` policy: objects are immutable and cleanup is a service-role
+operation (the worker writes `rejected-rows.csv` and may remove files, D-009). The `storage` schema
+is outside the `public`/`private` catalog tripwires, so `supabase/tests/storage.test.sql` pins the
+bucket settings, the two policy commands, the helper's parsing and the cross-tenant denial at SQL
+level, and `apps/api/test/tenant-isolation/storage.int.test.ts` proves the same boundary through the
+real Storage API with signed-in users (upload, list, download, signed URL, MIME and malformed-path
+denials, plus a positive control for each).
 
 ## Findings
 

@@ -68,8 +68,10 @@ jobs:
         run: node scripts/ensure-signing-keys.mjs
       - name: Start local Supabase
         run: |
+          # storage-api stays on (CRM-039): the crm-imports tenant-isolation suite drives the real
+          # Storage API with signed-in users.
           if ! pnpm exec supabase start \
-              -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor,postgres-meta,storage-api \
+              -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor,postgres-meta \
               > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
             grep -viE 'key|secret|jwt|token|eyJ' "$RUNNER_TEMP/supabase-start.log" || true
             exit 1
