@@ -10,6 +10,7 @@ import {
   Menu,
   Search,
   Settings,
+  Workflow,
   Users,
   X,
 } from "lucide-react";
@@ -27,16 +28,24 @@ const ICONS: Record<string, typeof Building2> = {
   Contacts: Users,
   Deals: Handshake,
   Imports: FileUp,
+  Automations: Workflow,
   "Audit log": FileClock,
   Settings,
 };
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({
+  onNavigate,
+  canManageAutomations,
+}: {
+  onNavigate?: () => void;
+  canManageAutomations: boolean;
+}) {
   const pathname = usePathname();
+  const items = NAV_ITEMS.filter((item) => item.label !== "Automations" || canManageAutomations);
   return (
     <nav aria-label="Main">
       <ul className="flex flex-col gap-1">
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = isNavActive(pathname, item);
           const Icon = ICONS[item.label] ?? Building2;
           return (
@@ -64,6 +73,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 interface AppShellProps {
   /** Server-rendered org switcher; shown in the sidebar and in the top bar. */
   orgSwitcher: ReactNode;
+  /** Owners/admins only; the Automations link is hidden for everyone else (CRM-050). */
+  canManageAutomations: boolean;
   /** The current organization id, for the command palette's scoped search. */
   orgId: string;
   userEmail: string;
@@ -86,7 +97,14 @@ function Account({ email, signOut }: { email: string; signOut: ReactNode }) {
  * that. The sheet traps focus, closes on Escape and returns focus to the menu button. The `⌘K`
  * command palette is mounted once here; its triggers live in the sidebar and the top bar.
  */
-export function AppShell({ orgSwitcher, orgId, userEmail, signOut, children }: AppShellProps) {
+export function AppShell({
+  orgSwitcher,
+  canManageAutomations,
+  orgId,
+  userEmail,
+  signOut,
+  children,
+}: AppShellProps) {
   const [open, setOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -110,7 +128,7 @@ export function AppShell({ orgSwitcher, orgId, userEmail, signOut, children }: A
           Atlas CRM
         </Link>
         {orgSwitcher}
-        <NavLinks />
+        <NavLinks canManageAutomations={canManageAutomations} />
         <button
           type="button"
           onClick={() => {
@@ -151,6 +169,7 @@ export function AppShell({ orgSwitcher, orgId, userEmail, signOut, children }: A
                   </Dialog.Close>
                 </div>
                 <NavLinks
+                  canManageAutomations={canManageAutomations}
                   onNavigate={() => {
                     setOpen(false);
                   }}

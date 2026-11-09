@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-050 Automation UI
+CRM-051 Automation evaluator
 
 ---
 
@@ -80,7 +80,7 @@ CRM-050 Automation UI
 - [x] CRM-047 Import UI
 - [x] CRM-048 Automation model
 - [x] CRM-049 Automation API
-- [ ] CRM-050 Automation UI
+- [x] CRM-050 Automation UI
 - [ ] CRM-051 Automation evaluator
 - [ ] CRM-052 Automation idempotency
 - [ ] CRM-053 Create-task action
@@ -268,6 +268,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-090 Automation API mirrors the capability map and keeps version semantics (CRM-049).** Every `/organizations/:orgId/automations` route requires `automations.manage` (OWNER/ADMIN; MANAGER/SALES_REP 403, outsiders 404). The list is newest-first keyset on `(created_at, id)`; create/update validate through the contracts and always stamp `organization_id` from the route and `created_by` from `auth.uid()`. Updates are version-checked with the shared pattern (zero rows → re-select → `NOT_FOUND` or `409 VERSION_CONFLICT`). Enable/disable are explicit endpoints with `{ expectedVersion }` and are idempotent when the rule is already in the requested state (no version bump), matching archive elsewhere; delete is a hard delete of configuration (executions cascade) answering 204. Reads map rows through `automationRuleSchema`, so a row that no longer matches the contract is an internal error rather than leaked data. OpenAPI, the route audit snapshot and the endpoint x role matrix all cover the seven routes.
 
+- **D-091 Automation UI is gated in both the shell and the page (CRM-050).** The `/app` layout now keeps the membership it already fetched and passes `canManageAutomations` to the shell, which drops the Automations nav item for everyone without `automations.manage`; the page and both form pages repeat the capability gate and render an access panel, so a direct URL is safe too. The list shows a plain-language summary built from the rule conditions, the stage names fetched with `listPipelines`, and the action titles, plus an enabled badge and version. One client form serves create and edit: WHEN is fixed, IF is an optional stage and value threshold (at least one, validated with `moneyAmountSchema` before the API), THEN builds a single `create_task` action with the documented defaults; the Server Action re-validates with `createAutomationRuleRequestSchema`/`updateAutomationRuleRequestSchema`, maps Zod issues back to fields, sends `expectedVersion` on edit and on `409` explains the conflict with a reload action (no silent overwrite). Enable/disable and delete are client controls calling Server Actions; delete uses the shared confirm dialog and redirects with a notice. The Playwright spec covers create → list summary → disable → edit → delete, the access panel/no-nav path for a seeded manager, 390 px and axe.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -405,3 +407,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-047 implemented on branch `crm-047-import-ui`: `requestApiForm`/`apiFetchForm` multipart support, `features/imports` (server API helpers, upload Server Action with re-validation, reject-download Server Action, upload form with client pre-check, polling progress via TanStack Query), `/app/imports` list (keyset, empty/running/failed states), `/app/imports/new`, `/app/imports/[importId]` (server result + live refresh + report download), BFF read route for polling, Imports nav item, loading skeletons, unit tests for format/pre-check, and a Playwright spec (2 tests: upload→completed→list, validation→rejected report download→390px/axe). See D-088. Verified: web unit 356, web build, Playwright imports 2/2. Next: CRM-048.
 - 2026-11-09: CRM-048 implemented on branch `crm-048-automation-model`: contracts `automation.ts` (conditions/actions/rule/create/update/execution + tests), migration `automations` (`automation_rules` with RLS/grants/version, `private.automation_rule_payloads_valid` CHECK, `automation_executions` service-role-only with unique (rule,event)), pgTAP `automations.test.sql` (25 assertions: structure, owner/admin vs manager/rep/outsider, every invalid payload family, execution uniqueness/FK/isolation/cascade), authz tripwire, regenerated types, RLS audit. See D-089. Verified: db:test 796 PASS, contracts 291. Next: CRM-049.
 - 2026-11-09: CRM-049 implemented on branch `crm-049-automation-api`: `automationVersionRequestSchema`; `AutomationsModule` (controller with list/create/get/patch/enable/disable/delete all under `automations.manage`, service with cursor + idempotent toggles + logging, repository with explicit org filters, Zod-parsed reads and version-checked updates), OpenAPI entries/components, route-audit snapshot, authz-matrix probes (OWNER/ADMIN only), integration `automations.int.test.ts` (9 tests: defaults, list/get, version conflict, invalid payloads, idempotent toggles, 404s, manager/rep 403, outsider 404, admin, delete, paging), README API section. See D-090. Verified: authz matrix 327, automations 9, openapi suite. Next: CRM-050.
+- 2026-11-09: CRM-050 implemented on branch `crm-050-automation-ui`: `features/automations` (server API helpers, form builder/format helpers with tests, Server Actions for create/update/toggle/delete), `/app/automations` list with summaries/toggle/delete/confirm/paging, `/app/automations/new` and `/[ruleId]` sharing `RuleForm`, capability-gated nav item and page access panels, loading skeleton, Playwright `automations.spec.ts` (2 tests: full CRUD UI + manager denial; axe/390px). See D-091. Verified: web unit 363, web build, Playwright automations 2/2. Next: CRM-051.

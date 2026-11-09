@@ -130,6 +130,8 @@ export {
   updateAutomationRuleRequestSchema,
 } from "./automation.js";
 export type {
+  AutomationAction,
+  AutomationCondition,
   AutomationExecution,
   AutomationRule,
   AutomationRulePage,

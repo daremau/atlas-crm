@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { can } from "@atlas/contracts";
 import { signOut } from "@/features/auth/actions";
 import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getCurrentMembership, getOrganizationContext } from "@/features/organizations/api";
@@ -28,8 +29,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   }
   // A signed-in user without any organization must create one first.
   if (context.current === null) redirect("/onboarding");
+  let membership: Awaited<ReturnType<typeof getCurrentMembership>>;
   try {
-    await getCurrentMembership();
+    membership = await getCurrentMembership();
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.status === 401) redirect("/sign-in");
@@ -45,6 +47,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     <Providers>
       <AppShell
         orgSwitcher={<OrgSwitcher orgs={context.orgs} currentId={context.current.id} />}
+        canManageAutomations={
+          membership !== null && can(membership.capabilities, "automations.manage")
+        }
         orgId={context.current.id}
         userEmail={email}
         signOut={

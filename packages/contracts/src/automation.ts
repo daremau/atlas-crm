@@ -40,6 +40,9 @@ export const automationConditionSchema = z.discriminatedUnion("field", [
   automationValueConditionSchema,
 ]);
 
+export type AutomationCondition = z.infer<typeof automationConditionSchema>;
+export type AutomationAction = z.infer<typeof automationActionSchema>;
+
 export const automationConditionsSchema = z
   .array(automationConditionSchema, { error: "Add at least one condition" })
   .min(1, "Add at least one condition")
