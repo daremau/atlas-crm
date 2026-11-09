@@ -25,6 +25,8 @@ const ALLOWED: Record<Capability, Role[]> = {
   "companies.write": ALL4,
   "contacts.read": ALL4,
   "contacts.write": ALL4,
+  "imports.read": ALL4,
+  "imports.write": ALL4,
   "activities.read": ALL4,
   "activities.write": ALL4,
   "deals.read.all": ALL4,

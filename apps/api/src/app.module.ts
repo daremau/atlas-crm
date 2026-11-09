@@ -18,6 +18,7 @@ import { SearchModule } from "./search/search.module.js";
 import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { HealthModule } from "./health/health.module.js";
+import { ImportsModule } from "./imports/imports.module.js";
 import { InvitationsModule } from "./invitations/invitations.module.js";
 import { MembersModule } from "./members/members.module.js";
 import { MeModule } from "./me/me.module.js";
@@ -56,6 +57,7 @@ export class AppModule {
         PipelinesModule,
         SearchModule,
         HealthModule,
+        ImportsModule,
         InvitationsModule,
         MeModule,
         MembersModule,

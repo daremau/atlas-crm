@@ -126,6 +126,9 @@ select is(
     'public.create_invitation',
     -- Callers have no insert rights on organizations/members; only ever makes the caller OWNER.
     'public.create_organization',
+    -- No client update grant on import_jobs.status; the API marks an unstartable import FAILED,
+    -- authorizing the creator itself (D-081).
+    'public.fail_import_job',
     -- The invitee is not a member yet; reveals limited fields only to the holder of the token hash.
     'public.get_invitation_preview',
     -- No client write grants on deals.pipeline_stage_id, history, audit or outbox (D-052); the RPC is the

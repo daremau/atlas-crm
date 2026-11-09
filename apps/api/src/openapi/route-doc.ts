@@ -69,4 +69,6 @@ export type ComponentName =
   | "Dashboard"
   | "Task"
   | "TaskPage"
+  | "ImportJob"
+  | "ImportJobPage"
   | "OpenApiDocument";

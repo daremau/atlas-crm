@@ -92,6 +92,25 @@ export type {
   UpdateContactRequest,
 } from "./contact.js";
 export {
+  IMPORT_EXTENSION,
+  IMPORT_JOB_TYPE,
+  IMPORT_MAX_FILE_BYTES,
+  IMPORT_MIME_TYPES,
+  IMPORT_STATUSES,
+  importJobPageSchema,
+  importJobPayloadSchema,
+  importJobSchema,
+  importListQuerySchema,
+  importStatusSchema,
+} from "./import.js";
+export type {
+  ImportJob,
+  ImportJobPage,
+  ImportJobPayload,
+  ImportListQuery,
+  ImportStatus,
+} from "./import.js";
+export {
   STAGE_TYPES,
   pipelinePageSchema,
   pipelineSchema,
