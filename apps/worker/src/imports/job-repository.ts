@@ -55,11 +55,19 @@ export class ImportJobRepository {
     if (error) throw new Error(`Failed to mark import processing: ${error.message}`);
   }
 
-  /** Records the parsed row count; completion arrives with batch persistence (CRM-044/045). */
-  async updateProgress(organizationId: string, importId: string, rows: number): Promise<void> {
+  /** Records the parsed and rejected row counts; completion arrives with persistence (CRM-044/045). */
+  async updateProgress(
+    organizationId: string,
+    importId: string,
+    progress: { rows: number; failed: number },
+  ): Promise<void> {
     const { error } = await this.client
       .from("import_jobs")
-      .update({ total_rows: rows, processed_rows: rows })
+      .update({
+        total_rows: progress.rows,
+        processed_rows: progress.rows,
+        failed_rows: progress.failed,
+      })
       .eq("organization_id", organizationId)
       .eq("id", importId);
     if (error) throw new Error(`Failed to update import progress: ${error.message}`);

@@ -18,14 +18,17 @@ import { pageSchema } from "./pagination.js";
 
 const NAME_MESSAGE = "Enter a first or last name";
 
-const nameField = (label: string) => nullableText({ label, max: 100 });
+/** Shared with the CSV import row schema (CRM-042): trimmed, blank → null, at most 100. */
+export function contactNameSchema(label: string) {
+  return nullableText({ label, max: 100 });
+}
 
 // Mirrors the `contacts.email` check. Trimmed but NOT lowercased: the database matches on a
-// normalized copy and the display keeps the user's casing.
+// normalized copy and the display keeps the user's casing. The import schema lowercases after it.
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const EMAIL_MESSAGE = "Enter a valid email address";
 
-const emailField = z
+export const contactEmailSchema = z
   .string({ error: EMAIL_MESSAGE })
   .trim()
   .transform(blankToNull)
@@ -36,16 +39,20 @@ const emailField = z
   )
   .nullable();
 
+export const contactPhoneSchema = nullableText({ label: "Phone", min: 3, max: 50 });
+
+export const contactJobTitleSchema = nullableText({ label: "Job title", min: 1, max: 150 });
+
 const companyIdField = z.uuid({ error: "Choose a valid company" }).nullable();
 
 const fieldShape = {
   companyId: companyIdField.optional(),
   ownerId: ownerIdField.optional(),
-  firstName: nameField("First name").optional(),
-  lastName: nameField("Last name").optional(),
-  email: emailField.optional(),
-  phone: nullableText({ label: "Phone", min: 3, max: 50 }).optional(),
-  jobTitle: nullableText({ label: "Job title", min: 1, max: 150 }).optional(),
+  firstName: contactNameSchema("First name").optional(),
+  lastName: contactNameSchema("Last name").optional(),
+  email: contactEmailSchema.optional(),
+  phone: contactPhoneSchema.optional(),
+  jobTitle: contactJobTitleSchema.optional(),
   notes: nullableText({ label: "Notes", max: 10000 }).optional(),
 };
 

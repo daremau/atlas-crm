@@ -355,7 +355,7 @@ The record is created first, then the file is uploaded to `<organizationId>/impo
 
 A job is `{ id, organizationId, createdBy, filename, status, totalRows, processedRows, successfulRows, failedRows, rejectPath, error, createdAt, startedAt, completedAt }`. `status` moves `PENDING` → `PROCESSING` → `COMPLETED` or `FAILED`; the counters and timestamps are the worker's (CRM-045) and are never client-writable. `rejectPath` is the private path of `rejected-rows.csv` once one exists (CRM-046).
 
-**Streaming parser (CRM-041).** The worker downloads the object through a short-lived signed URL and parses it with `csv-parse` in stream mode, row by row — it never holds the file or the row list in memory (measured: a 9.5 MB file parses with a ~20 MiB peak heap delta, and a synthetic 20 MB stream adds none; see `PROGRESS.md` D-082). Header cells are case-insensitive and ignore `_`, `-` and extra spaces; the accepted spellings are:
+**Streaming parser (CRM-041).** The worker downloads the object through a short-lived signed URL and parses it with `csv-parse` in stream mode, row by row — it never holds the file or the row list in memory (measured: a 9.5 MB file retains +0.3 MiB after an explicit GC, and a synthetic 20 MB stream adds none; the pre-GC peak is V8 heap growth, not retention — see `PROGRESS.md` D-083). Header cells are case-insensitive and ignore `_`, `-` and extra spaces; the accepted spellings are:
 
 | Canonical column | Aliases                                                                                             |
 | ---------------- | --------------------------------------------------------------------------------------------------- |
@@ -367,6 +367,8 @@ A job is `{ id, organizationId, createdBy, filename, status, totalRows, processe
 | `companyName`    | `company_name`, `companyname`, `company name`, `company`, `organization`, `organisation`, `account` |
 
 Unknown columns are ignored; a header with none of these or a duplicate canonical column is an error. A malformed file (unclosed quote, inconsistent column count, empty file) marks the job `FAILED` with a message naming the line and is not retried. Until persistence lands (CRM-042 to CRM-044), a parsed job stays `PROCESSING` with `totalRows`/`processedRows` set.
+
+**Row validation (CRM-042).** Every data row is normalised and validated independently with the same field schemas as the contacts API: names are trimmed (at most 100 characters, at least one present), the email is trimmed, format-checked and lowercased, the phone is compacted to `+`/digits when it consists only of phone formatting, the job title is at most 150 characters and the company name at most 200. An invalid row is counted in `failedRows` with the reasons collected (the reject report in CRM-046 names the row and the reasons); it never fails the whole import. A header row with no data, or an empty file, is handled by the parser (`0` rows versus a clear error).
 
 ### Pipelines (API)
 

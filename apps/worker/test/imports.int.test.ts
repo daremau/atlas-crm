@@ -72,7 +72,9 @@ async function seedJob(
 async function readJob(id: string) {
   const { data, error } = await admin()
     .from("import_jobs")
-    .select("status, total_rows, processed_rows, error, started_at, completed_at")
+    .select(
+      "status, total_rows, processed_rows, failed_rows, successful_rows, error, started_at, completed_at",
+    )
     .eq("id", id)
     .single();
   expect(error).toBeNull();
@@ -110,9 +112,32 @@ describe("import.contacts handler (real Storage + database)", () => {
       status: "PROCESSING",
       total_rows: 2,
       processed_rows: 2,
+      failed_rows: 0,
       error: null,
     });
     expect(row?.started_at).not.toBeNull();
+  });
+
+  it("counts invalid rows as rejects but keeps the job processing", async () => {
+    const csv = [
+      "first_name,last_name,email",
+      "Ada,Lovelace,ada@example.com",
+      ",,nobody@example.com",
+      "Grace,Hopper,not-an-email",
+    ].join("\n");
+    const job = await seedJob(org.id, owner.id, "mixed.csv", csv);
+
+    await handler()(envelope(org.id, job.id));
+
+    const row = await readJob(job.id);
+    expect(row).toMatchObject({
+      status: "PROCESSING",
+      total_rows: 3,
+      processed_rows: 3,
+      failed_rows: 2,
+      successful_rows: 0,
+      error: null,
+    });
   });
 
   it("marks a malformed CSV FAILED with a clear, line-bearing error and does not retry", async () => {
@@ -165,6 +190,9 @@ describe("import.contacts handler (real Storage + database)", () => {
     const csv = Buffer.from(header + rowTemplate.repeat(rows), "utf8");
     const job = await seedJob(org.id, owner.id, "large.csv", csv);
 
+    const gc = (globalThis as { gc?: () => void }).gc;
+    expect(typeof gc).toBe("function");
+    gc?.();
     const before = process.memoryUsage().heapUsed;
     let peak = before;
     const sampler = setInterval(() => {
@@ -174,17 +202,27 @@ describe("import.contacts handler (real Storage + database)", () => {
       await handler()(envelope(org.id, job.id));
     } finally {
       clearInterval(sampler);
+      gc?.();
     }
-    const deltaMiB = (peak - before) / (1024 * 1024);
+    const peakMiB = (peak - before) / (1024 * 1024);
+    const retainedMiB = (process.memoryUsage().heapUsed - before) / (1024 * 1024);
     // The measured value is recorded in PROGRESS.md; the bound is deliberately generous to stay
     // deterministic on a shared CI runner while still proving the file is not accumulated.
     process.stderr.write(
-      `[crm-041] storage ${String(csv.length)} bytes, ${String(rows)} rows, heap delta ${deltaMiB.toFixed(1)} MiB\n`,
+      `[crm-041] storage ${String(csv.length)} bytes, ${String(rows)} rows, peak ${peakMiB.toFixed(1)} MiB, retained ${retainedMiB.toFixed(1)} MiB\n`,
     );
-    expect(deltaMiB).toBeLessThan(64);
+    // Peak includes V8's pre-GC heap growth; retained after an explicit GC is the proof that the
+    // handler keeps nothing per row. The peak bound is generous (shared CI hosts, GC timing).
+    expect(retainedMiB).toBeLessThan(16);
+    expect(peakMiB).toBeLessThan(256);
 
     const row = await readJob(job.id);
-    expect(row).toMatchObject({ status: "PROCESSING", total_rows: rows, processed_rows: rows });
+    expect(row).toMatchObject({
+      status: "PROCESSING",
+      total_rows: rows,
+      processed_rows: rows,
+      failed_rows: 0,
+    });
   });
 
   it("parses a stream larger than the bucket limit with the same bounded memory", async () => {

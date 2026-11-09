@@ -66,9 +66,29 @@ describe("import.contacts handler", () => {
 
     expect(store.find).toHaveBeenCalledWith(ORG, IMPORT);
     expect(store.markProcessing).toHaveBeenCalledWith(ORG, IMPORT);
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, 2);
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 2, failed: 0 });
     expect(store.markFailed).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledOnce();
+  });
+
+  it("counts rows that fail row validation without failing the whole import", async () => {
+    const { store, logger } = setup();
+    const csv = [
+      "first_name,last_name,email",
+      "Ada,Lovelace,ada@example.com",
+      ",,nobody@example.com",
+      "Grace,Hopper,not-an-email",
+      "Alan,Turing,alan@example.com",
+    ].join("\n");
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(csv, "utf8")])),
+      logger,
+    );
+    await handler(envelope());
+
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, { rows: 4, failed: 2 });
+    expect(store.markFailed).not.toHaveBeenCalled();
   });
 
   it("rejects a corrupt payload as permanent without touching the database", async () => {

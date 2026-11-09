@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { pageQuerySchema, pageSchema } from "./pagination.js";
 import type { PageQuery } from "./pagination.js";
+import { nullableText } from "./company.js";
+import {
+  contactEmailSchema,
+  contactJobTitleSchema,
+  contactNameSchema,
+  contactPhoneSchema,
+} from "./contact.js";
 
 /**
  * CSV import jobs (CRM-040, D-081). The API creates a job, uploads the file to the private
@@ -61,3 +68,46 @@ export const IMPORT_JOB_TYPE = "import.contacts" as const;
 export const importJobPayloadSchema = z.strictObject({ importId: z.uuid() });
 
 export type ImportJobPayload = z.infer<typeof importJobPayloadSchema>;
+
+/**
+ * Phone normalisation for imports (CRM-042). Values made only of phone punctuation are compacted
+ * to an optional leading `+` plus digits (`+1 (555) 010-0100` → `+15550100100`); anything else
+ * (for example "ext. 5") is kept as trimmed text. Blank becomes null.
+ */
+const PHONE_FORMATTING = /^[+()\-.\s0-9]+$/;
+
+export function normalizeImportedPhone(value: string | null): string | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (!PHONE_FORMATTING.test(trimmed)) return trimmed;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits === "") return null;
+  return `${trimmed.startsWith("+") ? "+" : ""}${digits}`;
+}
+
+const importedPhoneSchema = contactPhoneSchema
+  .transform(normalizeImportedPhone)
+  .refine((value) => value === null || value.length >= 3, "Phone must be 3–50 characters");
+
+/**
+ * One CSV data row after normalisation (CRM-042). It reuses the contacts API field schemas, so an
+ * imported contact obeys exactly the same limits and messages; the only difference is that the
+ * import lowercases the email (the API keeps the display casing). Every key is present because
+ * the parser maps missing columns to null.
+ */
+export const importContactRowSchema = z
+  .strictObject({
+    firstName: contactNameSchema("First name"),
+    lastName: contactNameSchema("Last name"),
+    email: contactEmailSchema.transform((value) => value?.toLowerCase() ?? null),
+    phone: importedPhoneSchema,
+    jobTitle: contactJobTitleSchema,
+    companyName: nullableText({ label: "Company name", max: 200 }),
+  })
+  .refine((row) => (row.firstName ?? null) !== null || (row.lastName ?? null) !== null, {
+    message: "Enter a first or last name",
+    path: ["firstName"],
+  });
+
+export type ImportContactRow = z.infer<typeof importContactRowSchema>;
