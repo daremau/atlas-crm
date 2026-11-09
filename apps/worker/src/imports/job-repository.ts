@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { IMPORT_STATUSES } from "@atlas/contracts";
-import type { ImportStatus } from "@atlas/contracts";
+import type { ImportContactRow, ImportStatus } from "@atlas/contracts";
 import type { Database } from "@atlas/database-types";
 
 /** The columns the worker needs; `storage_path` is generated and never client-supplied. */
@@ -55,11 +55,11 @@ export class ImportJobRepository {
     if (error) throw new Error(`Failed to mark import processing: ${error.message}`);
   }
 
-  /** Records the parsed and rejected row counts; completion arrives with persistence (CRM-044/045). */
+  /** Records the parsed, rejected and inserted row counts (CRM-044/045). */
   async updateProgress(
     organizationId: string,
     importId: string,
-    progress: { rows: number; failed: number },
+    progress: { rows: number; failed: number; successful: number },
   ): Promise<void> {
     const { error } = await this.client
       .from("import_jobs")
@@ -67,10 +67,40 @@ export class ImportJobRepository {
         total_rows: progress.rows,
         processed_rows: progress.rows,
         failed_rows: progress.failed,
+        successful_rows: progress.successful,
       })
       .eq("organization_id", organizationId)
       .eq("id", importId);
     if (error) throw new Error(`Failed to update import progress: ${error.message}`);
+  }
+
+  /**
+   * Persists one accepted batch (CRM-044): one RPC for the whole batch. Contacts are inserted with
+   * `on conflict` against the active-email unique index, so retrying a batch inserts nothing new;
+   * `skipped` counts those rows. Companies are linked or created by name inside the same statement.
+   */
+  async insertBatch(
+    organizationId: string,
+    importId: string,
+    rows: ImportContactRow[],
+  ): Promise<{ inserted: number; skipped: number }> {
+    if (rows.length === 0) return { inserted: 0, skipped: 0 };
+    const payload = rows.map((row) => ({
+      first_name: row.firstName,
+      last_name: row.lastName,
+      email: row.email,
+      phone: row.phone,
+      job_title: row.jobTitle,
+      company_name: row.companyName,
+    }));
+    const { data, error } = await this.client.rpc("insert_import_contacts", {
+      p_org_id: organizationId,
+      p_import_id: importId,
+      p_rows: payload,
+    });
+    if (error) throw new Error(`Failed to insert an import batch: ${error.message}`);
+    const result = data[0];
+    return { inserted: result?.inserted ?? 0, skipped: result?.skipped ?? 0 };
   }
 
   /**

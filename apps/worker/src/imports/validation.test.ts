@@ -54,17 +54,22 @@ describe("validateContactRow", () => {
     }
   });
 
-  it("accepts a minimal row (one name, no other fields)", () => {
+  it("accepts a minimal row (one name and an email)", () => {
     const result = validateContactRow(
       row({
         lastName: null,
-        email: null,
         phone: null,
         jobTitle: null,
         companyName: null,
       }),
     );
     expect(result.ok).toBe(true);
+  });
+
+  it("rejects a row without an email (imports need a key)", () => {
+    const result = validateContactRow(row({ email: null }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("Enter an email address");
   });
 
   it("deduplicates repeated messages", () => {

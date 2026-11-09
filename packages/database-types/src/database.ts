@@ -1072,6 +1072,13 @@ export type Database = {
           status: string;
         }[];
       };
+      insert_import_contacts: {
+        Args: { p_import_id: string; p_org_id: string; p_rows: Json };
+        Returns: {
+          inserted: number;
+          skipped: number;
+        }[];
+      };
       list_companies: {
         Args: {
           p_after_id?: string;
