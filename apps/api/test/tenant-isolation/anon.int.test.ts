@@ -26,6 +26,8 @@ const TABLES = [
   "audit_events",
   "outbox_events",
   "import_jobs",
+  "automation_rules",
+  "automation_executions",
 ] as const;
 
 const INSERTS = {
@@ -84,6 +86,17 @@ const INSERTS = {
       payload: {},
     }),
   import_jobs: () => anon.from("import_jobs").insert({ organization_id: ZERO, filename: "x.csv" }),
+  automation_rules: () =>
+    anon.from("automation_rules").insert({
+      organization_id: ZERO,
+      name: "x",
+      conditions: [{ field: "stage", operator: "equals", value: ZERO }],
+      actions: [{ type: "create_task", title: "x" }],
+    }),
+  automation_executions: () =>
+    anon
+      .from("automation_executions")
+      .insert({ organization_id: ZERO, rule_id: ZERO, event_id: ZERO }),
 } as const;
 
 /** One anonymous call per public RPC. A new RPC fails the drift test below until it is added. */

@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-048 Automation model
+CRM-049 Automation API
 
 ---
 
@@ -78,7 +78,7 @@ CRM-048 Automation model
 - [x] CRM-045 Import progress
 - [x] CRM-046 Reject report
 - [x] CRM-047 Import UI
-- [ ] CRM-048 Automation model
+- [x] CRM-048 Automation model
 - [ ] CRM-049 Automation API
 - [ ] CRM-050 Automation UI
 - [ ] CRM-051 Automation evaluator
@@ -264,6 +264,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-088 The import UI polls through a read-only BFF route (CRM-047).** `requestApiForm` adds multipart uploads to the web's API client without a manual `Content-Type`; the upload is a Server Action that re-validates the org and file (extension, size, MIME) and forwards a fresh `FormData` (the client pre-check is UX only, the API is authoritative). `/app/imports` is a URL-driven Server Component with keyset paging; `/app/imports/[importId]` renders the initial job on the server and, while it is `PENDING`/`PROCESSING`, a client component polls `GET /app/api/organizations/[orgId]/imports/[importId]` every 2 s with TanStack Query (the BFF validates both ids, answers only the job or `{ error: { code, requestId } }`, and never proxies arbitrary paths). When the status turns terminal the component calls `router.refresh()` so the server renders the result once; the reject report is downloaded through a Server Action that asks the API for the signed URL and redirects. Navigation gains an Imports item. The Playwright spec completes the job through the service role after a real upload because the e2e webServer starts web+API but not the worker (the worker path is covered by its integration suite); it covers the empty list, upload, live refresh to completed, validation, the report download, 390px layout and axe.
 
+- **D-089 Automation rules are OWNER/ADMIN configuration with a DB-mirrored payload contract (CRM-048).** `automation_rules` (name, enabled, `trigger_type = deal.stage_changed`, `conditions`, `actions`, `created_by default auth.uid()`, `version`) is editable only by OWNER/ADMIN, mirroring `automations.manage`; per-command RLS policies, column grants that exclude ids/timestamps/`organization_id`/`trigger_type` on update, a version/updated_at trigger pair, and a delete policy because rules are configuration (executions cascade). Conditions are an AND list of `{field: 'stage', operator: 'equals', value: stage uuid}` (the stage the deal moved to) and `{field: 'value', operator: 'gt'|'gte', value: money string}`; actions are `{type: 'create_task', title, description?, assignee: 'deal_owner'|'rule_creator', priority, dueInDays}`. `private.automation_rule_payloads_valid` mirrors the Zod schema in SQL and backs a CHECK, so invalid payloads are rejected by direct writes too, not just the API; the contracts also define the full rule, create/update request and execution shapes and unit-test every invalid family. `automation_executions` (`PENDING|COMPLETED|FAILED`, unique `(rule_id, event_id)`, composite rule FK) is service-role only and is the worker's idempotency log for CRM-052. The authz tripwire pins `rolesWith('automations.manage')` to OWNER/ADMIN.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -399,3 +401,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-045 implemented on branch `crm-045-import-progress`: repository `updateProgress` no longer writes `total_rows` (unknown mid-stream) and gains `markCompleted`; handler publishes cumulative counts every 500 processed rows and completes explicitly; unit coverage for per-batch updates/completion and the no-completion failure paths, integration for final COMPLETED and a gated second batch showing PROCESSING/500 while the API row is polled. See D-086. Verified: worker unit 47, worker integration 12, typecheck. Next: CRM-046.
 - 2026-11-09: CRM-046 implemented on branch `crm-046-reject-report`: worker `reject-report.ts` (lazy streaming upload, formula escaping, CSV quoting, abort), handler writes invalid/duplicate rows with file lines and reasons, race-skipped rows are re-checked and reported, `markCompleted` stores `rejectPath`; API `GET .../reject-report` signs the private object for 60 s with the user's client; contracts/openapi/route audit/authz matrix; unit tests for escaping/quoting/writer, worker integration (real object, formula escaped, 3 rejects + completion), API integration (signed URL download, outsider 404, no-report 404). See D-087. Verified: db:test 771 PASS, worker unit 53, worker integration 13, api imports 10. Next: CRM-047.
 - 2026-11-09: CRM-047 implemented on branch `crm-047-import-ui`: `requestApiForm`/`apiFetchForm` multipart support, `features/imports` (server API helpers, upload Server Action with re-validation, reject-download Server Action, upload form with client pre-check, polling progress via TanStack Query), `/app/imports` list (keyset, empty/running/failed states), `/app/imports/new`, `/app/imports/[importId]` (server result + live refresh + report download), BFF read route for polling, Imports nav item, loading skeletons, unit tests for format/pre-check, and a Playwright spec (2 tests: upload→completed→list, validation→rejected report download→390px/axe). See D-088. Verified: web unit 356, web build, Playwright imports 2/2. Next: CRM-048.
+- 2026-11-09: CRM-048 implemented on branch `crm-048-automation-model`: contracts `automation.ts` (conditions/actions/rule/create/update/execution + tests), migration `automations` (`automation_rules` with RLS/grants/version, `private.automation_rule_payloads_valid` CHECK, `automation_executions` service-role-only with unique (rule,event)), pgTAP `automations.test.sql` (25 assertions: structure, owner/admin vs manager/rep/outsider, every invalid payload family, execution uniqueness/FK/isolation/cascade), authz tripwire, regenerated types, RLS audit. See D-089. Verified: db:test 796 PASS, contracts 291. Next: CRM-049.

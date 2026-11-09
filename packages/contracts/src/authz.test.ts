@@ -121,6 +121,11 @@ describe("DB mirror tripwire", () => {
     expect(rolesWith("members.manage_owners")).toEqual(["OWNER"]);
   });
 
+  // CRM-048 (D-089): every automation_rules policy hard-codes array['OWNER', 'ADMIN'].
+  it("only OWNER and ADMIN manage automation rules, as the RLS policies assume", () => {
+    expect(rolesWith("automations.manage")).toEqual(["OWNER", "ADMIN"]);
+  });
+
   it("every role may read and write companies, as the companies RLS policies assume", () => {
     expect(rolesWith("companies.read")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
     expect(rolesWith("companies.write")).toEqual(["OWNER", "ADMIN", "MANAGER", "SALES_REP"]);
