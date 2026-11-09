@@ -355,6 +355,19 @@ The record is created first, then the file is uploaded to `<organizationId>/impo
 
 A job is `{ id, organizationId, createdBy, filename, status, totalRows, processedRows, successfulRows, failedRows, rejectPath, error, createdAt, startedAt, completedAt }`. `status` moves `PENDING` → `PROCESSING` → `COMPLETED` or `FAILED`; the counters and timestamps are the worker's (CRM-045) and are never client-writable. `rejectPath` is the private path of `rejected-rows.csv` once one exists (CRM-046).
 
+**Streaming parser (CRM-041).** The worker downloads the object through a short-lived signed URL and parses it with `csv-parse` in stream mode, row by row — it never holds the file or the row list in memory (measured: a 9.5 MB file parses with a ~20 MiB peak heap delta, and a synthetic 20 MB stream adds none; see `PROGRESS.md` D-082). Header cells are case-insensitive and ignore `_`, `-` and extra spaces; the accepted spellings are:
+
+| Canonical column | Aliases                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `firstName`      | `first_name`, `firstname`, `first name`, `given name`, `given_name`                                 |
+| `lastName`       | `last_name`, `lastname`, `last name`, `surname`, `family name`, `family_name`                       |
+| `email`          | `email`, `e-mail`, `email address`, `email_address`, `mail`                                         |
+| `phone`          | `phone`, `phone number`, `phone_number`, `telephone`, `tel`, `mobile`                               |
+| `jobTitle`       | `job_title`, `jobtitle`, `job title`, `title`, `position`, `role`                                   |
+| `companyName`    | `company_name`, `companyname`, `company name`, `company`, `organization`, `organisation`, `account` |
+
+Unknown columns are ignored; a header with none of these or a duplicate canonical column is an error. A malformed file (unclosed quote, inconsistent column count, empty file) marks the job `FAILED` with a message naming the line and is not retried. Until persistence lands (CRM-042 to CRM-044), a parsed job stays `PROCESSING` with `totalRows`/`processedRows` set.
+
 ### Pipelines (API)
 
 | Method and path                                          | Capability          | Description                                                                         |

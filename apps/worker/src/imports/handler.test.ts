@@ -1,0 +1,169 @@
+import { Readable } from "node:stream";
+import { randomUUID } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import type { Logger } from "@atlas/logger";
+import type { JobEnvelope } from "@atlas/contracts";
+import { PermanentError } from "@atlas/queue";
+import { ImportCsvError } from "./csv.js";
+import { makeImportContactsHandler } from "./handler.js";
+import type { ImportJobStore } from "./handler.js";
+import type { ImportJobRecord } from "./job-repository.js";
+import { ImportFileMissingError } from "./storage.js";
+
+const ORG = "11111111-1111-4111-8111-111111111111";
+const IMPORT = "22222222-2222-4222-8222-222222222222";
+
+function job(overrides: Partial<ImportJobRecord> = {}): ImportJobRecord {
+  return {
+    id: IMPORT,
+    organizationId: ORG,
+    status: "PENDING",
+    storagePath: `${ORG}/imports/${IMPORT}/source.csv`,
+    filename: "contacts.csv",
+    ...overrides,
+  };
+}
+
+function envelope(payload: unknown = { importId: IMPORT }, organizationId = ORG): JobEnvelope {
+  return {
+    jobId: randomUUID(),
+    requestId: "req_test",
+    organizationId,
+    type: "import.contacts",
+    payload: payload as Record<string, unknown>,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function setup(options: { found?: ImportJobRecord | null } = {}) {
+  const found = "found" in options ? (options.found ?? null) : job();
+  const store = {
+    find: vi.fn<ImportJobStore["find"]>(() => Promise.resolve(found)),
+    markProcessing: vi.fn<ImportJobStore["markProcessing"]>(() => Promise.resolve()),
+    updateProgress: vi.fn<ImportJobStore["updateProgress"]>(() => Promise.resolve()),
+    markFailed: vi.fn<ImportJobStore["markFailed"]>(() => Promise.resolve()),
+  };
+  const logger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  } as unknown as Logger;
+  return { store, logger };
+}
+
+const CSV = "first_name,email\nAda,ada@example.com\nGrace,grace@example.com\n";
+
+describe("import.contacts handler", () => {
+  it("streams a valid file, counts its rows and records progress", async () => {
+    const { store, logger } = setup();
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(CSV, "utf8")])),
+      logger,
+    );
+    await handler(envelope());
+
+    expect(store.find).toHaveBeenCalledWith(ORG, IMPORT);
+    expect(store.markProcessing).toHaveBeenCalledWith(ORG, IMPORT);
+    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, 2);
+    expect(store.markFailed).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a corrupt payload as permanent without touching the database", async () => {
+    const { store, logger } = setup();
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([])),
+      logger,
+    );
+    await expect(handler(envelope({ importId: "not-a-uuid" }))).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    expect(store.find).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges a missing job (the organization or import is gone)", async () => {
+    const { store, logger } = setup({ found: null });
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([])),
+      logger,
+    );
+    await handler(envelope());
+    expect(store.markProcessing).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it("acknowledges an already finished job without parsing again", async () => {
+    for (const status of ["COMPLETED", "FAILED"] as const) {
+      const { store, logger } = setup({ found: job({ status }) });
+      const handler = makeImportContactsHandler(
+        store,
+        () => Promise.resolve(Readable.from([Buffer.from(CSV, "utf8")])),
+        logger,
+      );
+      await handler(envelope());
+      expect(store.markProcessing).not.toHaveBeenCalled();
+      expect(store.updateProgress).not.toHaveBeenCalled();
+    }
+  });
+
+  it("marks a malformed CSV FAILED and throws PermanentError with the line", async () => {
+    const { store, logger } = setup();
+    const malformed = 'first_name,email\n"Ada,ada@example.com\n';
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(malformed, "utf8")])),
+      logger,
+    );
+    await expect(handler(envelope())).rejects.toBeInstanceOf(PermanentError);
+    expect(store.markFailed).toHaveBeenCalledOnce();
+    const message = store.markFailed.mock.calls[0]?.[2] ?? "";
+    expect(message).toContain("Malformed CSV");
+    expect(message).toContain("line");
+  });
+
+  it("marks a missing storage object FAILED and throws PermanentError", async () => {
+    const { store, logger } = setup();
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.reject(new ImportFileMissingError("gone")),
+      logger,
+    );
+    await expect(handler(envelope())).rejects.toBeInstanceOf(PermanentError);
+    expect(store.markFailed).toHaveBeenCalledWith(ORG, IMPORT, "gone");
+  });
+
+  it("lets transient download failures retry instead of failing the job", async () => {
+    const { store, logger } = setup();
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.reject(new Error("storage 503")),
+      logger,
+    );
+    await expect(handler(envelope())).rejects.toThrow("storage 503");
+    await expect(handler(envelope())).rejects.not.toBeInstanceOf(PermanentError);
+    expect(store.markFailed).not.toHaveBeenCalled();
+  });
+
+  it("propagates a mid-stream failure so BullMQ retries", async () => {
+    const { store, logger } = setup();
+    function* failing(): Generator<Buffer> {
+      yield Buffer.from("first_name,email\n");
+      throw new Error("connection reset");
+    }
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from(failing())),
+      logger,
+    );
+    await expect(handler(envelope())).rejects.toThrow();
+    expect(store.markFailed).not.toHaveBeenCalled();
+  });
+
+  it("uses a parser error class for user-correctable problems", () => {
+    expect(new ImportCsvError("bad")).toBeInstanceOf(Error);
+  });
+});

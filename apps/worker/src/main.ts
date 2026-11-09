@@ -6,6 +6,9 @@ import { startWorkerApp } from "./worker-app.js";
 import { EventDeliveryRepository } from "./events/deliveries.js";
 import { createEventHandlers } from "./events/registry.js";
 import { createServiceRoleClient } from "./events/service-client.js";
+import { ImportJobRepository } from "./imports/job-repository.js";
+import { createImportHandlers } from "./imports/registry.js";
+import { openImportCsv } from "./imports/storage.js";
 
 /** Fail fast: an invalid environment stops the process before any work starts. */
 function loadConfigOrExit(): WorkerConfig {
@@ -26,10 +29,20 @@ async function main(): Promise<void> {
   const logger = createLogger({ level: config.logLevel, name: "atlas-worker" });
   // The registry is built on the service-role client (D-009): every consumer query carries the
   // envelope's explicit organization_id.
-  const deliveries = new EventDeliveryRepository(createServiceRoleClient(config));
+  const supabase = createServiceRoleClient(config);
+  const deliveries = new EventDeliveryRepository(supabase);
   const app = await startWorkerApp(config, {
     logger,
-    handlers: createEventHandlers(deliveries, logger),
+    handlers: {
+      ...createEventHandlers(deliveries, logger),
+      ...createImportHandlers(
+        {
+          jobs: new ImportJobRepository(supabase),
+          openCsv: (storagePath) => openImportCsv(supabase, storagePath),
+        },
+        logger,
+      ),
+    },
   });
   startLifecycle({
     log: (message) => {
