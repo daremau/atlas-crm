@@ -75,7 +75,7 @@ async function readJob(id: string) {
   const { data, error } = await admin()
     .from("import_jobs")
     .select(
-      "status, total_rows, processed_rows, failed_rows, successful_rows, error, started_at, completed_at",
+      "status, total_rows, processed_rows, failed_rows, successful_rows, reject_path, error, started_at, completed_at",
     )
     .eq("id", id)
     .single();
@@ -316,6 +316,10 @@ describe("import.contacts handler (real Storage + database)", () => {
         real.findExistingEmails(organizationId, emails),
       markFailed: (organizationId, importId, message) =>
         real.markFailed(organizationId, importId, message),
+      uploadRejectReport: (organizationId, importId, body) =>
+        real.uploadRejectReport(organizationId, importId, body),
+      removeRejectReport: (organizationId, importId) =>
+        real.removeRejectReport(organizationId, importId),
       insertBatch: async (organizationId, importId, rows) => {
         batchCalls += 1;
         if (batchCalls === 2) {
@@ -361,6 +365,47 @@ describe("import.contacts handler (real Storage + database)", () => {
       failed_rows: 0,
     });
     expect(done?.completed_at).not.toBeNull();
+  });
+
+  it("writes rejected-rows.csv with reasons and formula escaping, then completes", async () => {
+    const seeded = await admin()
+      .from("contacts")
+      .insert({ organization_id: org.id, first_name: "Dup", email: "report-dup@example.com" });
+    expect(seeded.error).toBeNull();
+
+    const csv = [
+      "first_name,last_name,email,company_name",
+      "Ada,Lovelace,report-ada@example.com,",
+      '"=HYPERLINK(""x"")",Bad,,',
+      "Bad,Row,not-an-email,",
+      "Dup,Row,report-dup@example.com,",
+    ].join("\n");
+    const job = await seedJob(org.id, owner.id, "rejects.csv", csv);
+
+    await handler()(envelope(org.id, job.id));
+
+    const expectedPath = `${org.id}/imports/${job.id}/rejected-rows.csv`;
+    const row = await readJob(job.id);
+    expect(row).toMatchObject({
+      status: "COMPLETED",
+      total_rows: 4,
+      processed_rows: 4,
+      failed_rows: 3,
+      successful_rows: 1,
+      reject_path: expectedPath,
+      error: null,
+    });
+    uploaded.push(expectedPath);
+
+    const report = await admin().storage.from(IMPORT_BUCKET).download(expectedPath);
+    expect(report.error).toBeNull();
+    const text = await report.data?.text();
+    expect(text?.startsWith("row,reason,first_name,last_name")).toBe(true);
+    expect(text).toContain("'=HYPERLINK");
+    expect(text).toContain("Enter an email address");
+    expect(text).toContain("Enter a valid email address");
+    expect(text).toContain("duplicate email");
+    expect(text?.split("\n").filter((line) => line !== "")).toHaveLength(4);
   });
 
   it("marks a malformed CSV FAILED with a clear, line-bearing error and does not retry", async () => {

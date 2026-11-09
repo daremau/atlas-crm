@@ -52,6 +52,7 @@ import {
   importJobPageSchema,
   importJobSchema,
   importListQuerySchema,
+  importRejectReportSchema,
   taskListQuerySchema,
   taskPageSchema,
   taskSchema,
@@ -91,6 +92,7 @@ export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   TaskPage: taskPageSchema,
   ImportJob: importJobSchema,
   ImportJobPage: importJobPageSchema,
+  ImportRejectReport: importRejectReportSchema,
   GlobalSearchResults: globalSearchResponseSchema,
   Dashboard: dashboardSchema,
   OpenApiDocument: z.object({ openapi: z.string() }).loose(),
@@ -653,5 +655,17 @@ export const ROUTES: readonly RouteDoc[] = [
     tag: "Imports",
     capability: "imports.read",
     success: { status: 200, description: "The import job", schema: "ImportJob" },
+  },
+  {
+    method: "get",
+    path: "/organizations/{orgId}/imports/{importId}/reject-report",
+    summary: "A 60-second signed download URL for rejected-rows.csv (members only)",
+    tag: "Imports",
+    capability: "imports.read",
+    success: {
+      status: 200,
+      description: "Signed download URL",
+      schema: "ImportRejectReport",
+    },
   },
 ];

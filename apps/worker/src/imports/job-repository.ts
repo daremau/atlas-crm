@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Readable } from "node:stream";
 import { IMPORT_STATUSES } from "@atlas/contracts";
 import type { ImportContactRow, ImportStatus } from "@atlas/contracts";
 import type { Database } from "@atlas/database-types";
+import { IMPORT_BUCKET } from "./storage.js";
 
 /** The columns the worker needs; `storage_path` is generated and never client-supplied. */
 export interface ImportJobRecord {
@@ -73,11 +75,16 @@ export class ImportJobRepository {
     if (error) throw new Error(`Failed to update import progress: ${error.message}`);
   }
 
-  /** Final state: also fixes `total_rows` and stamps `completed_at` (CRM-045). */
+  /** Final state: also fixes `total_rows`, the reject path and `completed_at` (CRM-045/046). */
   async markCompleted(
     organizationId: string,
     importId: string,
-    progress: { rows: number; failed: number; successful: number },
+    progress: {
+      rows: number;
+      failed: number;
+      successful: number;
+      rejectPath: string | null;
+    },
   ): Promise<void> {
     const { error } = await this.client
       .from("import_jobs")
@@ -87,11 +94,36 @@ export class ImportJobRepository {
         processed_rows: progress.rows,
         failed_rows: progress.failed,
         successful_rows: progress.successful,
+        reject_path: progress.rejectPath,
         completed_at: new Date().toISOString(),
       })
       .eq("organization_id", organizationId)
       .eq("id", importId);
     if (error) throw new Error(`Failed to complete the import: ${error.message}`);
+  }
+
+  /** Streams the reject report to the job's private folder (CRM-046); overwrites on retry. */
+  async uploadRejectReport(
+    organizationId: string,
+    importId: string,
+    body: Readable,
+  ): Promise<void> {
+    const { error } = await this.client.storage
+      .from(IMPORT_BUCKET)
+      .upload(rejectReportPath(organizationId, importId), body, {
+        contentType: "text/csv",
+        upsert: true,
+        duplex: "half",
+      });
+    if (error) throw new Error(`Failed to upload the reject report: ${error.message}`);
+  }
+
+  /** Best-effort cleanup after a malformed file aborted a partially written report. */
+  async removeRejectReport(organizationId: string, importId: string): Promise<void> {
+    const { error } = await this.client.storage
+      .from(IMPORT_BUCKET)
+      .remove([rejectReportPath(organizationId, importId)]);
+    if (error) throw new Error(`Failed to remove the reject report: ${error.message}`);
   }
 
   /**
@@ -149,4 +181,9 @@ export class ImportJobRepository {
       .eq("id", importId);
     if (error) throw new Error(`Failed to mark import failed: ${error.message}`);
   }
+}
+
+/** The only location a reject report may live (the `import_jobs.reject_path` check enforces it). */
+export function rejectReportPath(organizationId: string, importId: string): string {
+  return `${organizationId}/imports/${importId}/rejected-rows.csv`;
 }

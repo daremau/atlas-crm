@@ -72,6 +72,7 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "GET /organizations/:orgId/deals/:dealId :: auth + membership + deals.read.all",
         "GET /organizations/:orgId/imports :: auth + membership + imports.read",
         "GET /organizations/:orgId/imports/:importId :: auth + membership + imports.read",
+        "GET /organizations/:orgId/imports/:importId/reject-report :: auth + membership + imports.read",
         "GET /organizations/:orgId/invitations :: auth + membership + members.manage",
         "GET /organizations/:orgId/me :: auth + membership + organization.read",
         "GET /organizations/:orgId/members :: auth + membership + members.read",

@@ -1,9 +1,12 @@
+import type { Readable } from "node:stream";
 import type { Logger } from "@atlas/logger";
 import type { ImportContactRow, JobEnvelope } from "@atlas/contracts";
 import { importJobPayloadSchema } from "@atlas/contracts";
 import { PermanentError } from "@atlas/queue";
 import { ImportCsvError, parseContactCsv } from "./csv.js";
 import type { ImportJobRecord } from "./job-repository.js";
+import { rejectReportPath } from "./job-repository.js";
+import { createRejectReportWriter } from "./reject-report.js";
 import { ImportFileMissingError } from "./storage.js";
 import { validateContactRow } from "./validation.js";
 
@@ -19,7 +22,12 @@ export interface ImportJobStore {
   markCompleted(
     organizationId: string,
     importId: string,
-    progress: { rows: number; failed: number; successful: number },
+    progress: {
+      rows: number;
+      failed: number;
+      successful: number;
+      rejectPath: string | null;
+    },
   ): Promise<void>;
   findExistingEmails(organizationId: string, emails: string[]): Promise<Set<string>>;
   insertBatch(
@@ -28,6 +36,8 @@ export interface ImportJobStore {
     rows: ImportContactRow[],
   ): Promise<{ inserted: number; skipped: number }>;
   markFailed(organizationId: string, importId: string, message: string): Promise<void>;
+  uploadRejectReport(organizationId: string, importId: string, body: Readable): Promise<void>;
+  removeRejectReport(organizationId: string, importId: string): Promise<void>;
 }
 
 export type OpenImportCsv = (storagePath: string) => Promise<AsyncIterable<Buffer | string>>;
@@ -97,6 +107,9 @@ export function makeImportContactsHandler(
 
     await store.markProcessing(organizationId, importId);
     const startedAt = Date.now();
+    const report = createRejectReportWriter({
+      upload: (body) => store.uploadRejectReport(organizationId, importId, body),
+    });
     try {
       const source = await openCsv(job.storagePath);
       let rows = 0;
@@ -105,31 +118,60 @@ export function makeImportContactsHandler(
       let sinceYield = 0;
       let sinceProgress = 0;
       const seenEmails = new Set<string>();
-      let pending: ImportContactRow[] = [];
+      let pending: { line: number; value: ImportContactRow }[] = [];
 
       const flush = async (): Promise<void> => {
         if (pending.length === 0) return;
-        const emails = pending.flatMap((row) => (row.email === null ? [] : [row.email]));
+        const emails = pending.flatMap((row) =>
+          row.value.email === null ? [] : [row.value.email],
+        );
         const existing =
           emails.length === 0
             ? new Set<string>()
             : await store.findExistingEmails(organizationId, emails);
-        const accepted: ImportContactRow[] = [];
+        const accepted: { line: number; value: ImportContactRow }[] = [];
         for (const row of pending) {
-          if (row.email !== null && existing.has(row.email)) {
-            // Reject reason DUPLICATE_EMAIL_REASON; never overwrite an existing contact.
+          if (row.value.email !== null && existing.has(row.value.email)) {
+            // Never overwrite an existing contact; the report records the line and reason.
             failed += 1;
+            report.add({
+              row: row.line,
+              reason: DUPLICATE_EMAIL_REASON,
+              values: row.value,
+            });
           } else {
             accepted.push(row);
           }
         }
         pending = [];
         if (accepted.length > 0) {
-          const result = await store.insertBatch(organizationId, importId, accepted);
+          const result = await store.insertBatch(
+            organizationId,
+            importId,
+            accepted.map((row) => row.value),
+          );
           successful += result.inserted;
           // A row that raced in after our lookup is skipped by the unique index; count it as a
-          // duplicate rejection rather than silently losing it.
+          // duplicate rejection and record it in the report (re-check only when it happened).
           failed += result.skipped;
+          if (result.skipped > 0) {
+            const racedEmails = accepted.flatMap((row) =>
+              row.value.email === null ? [] : [row.value.email],
+            );
+            const nowExisting =
+              racedEmails.length === 0
+                ? new Set<string>()
+                : await store.findExistingEmails(organizationId, racedEmails);
+            for (const row of accepted) {
+              if (row.value.email !== null && nowExisting.has(row.value.email)) {
+                report.add({
+                  row: row.line,
+                  reason: DUPLICATE_EMAIL_REASON,
+                  values: row.value,
+                });
+              }
+            }
+          }
         }
       };
 
@@ -138,11 +180,17 @@ export function makeImportContactsHandler(
         const validated = validateContactRow(record);
         if (!validated.ok) {
           failed += 1;
+          report.add({ row: record.row, reason: validated.reason, values: record.values });
         } else if (validated.value.email !== null && seenEmails.has(validated.value.email)) {
           failed += 1; // duplicate within the file, before it ever reaches the database
+          report.add({
+            row: record.row,
+            reason: DUPLICATE_EMAIL_REASON,
+            values: validated.value,
+          });
         } else {
           if (validated.value.email !== null) seenEmails.add(validated.value.email);
-          pending.push(validated.value);
+          pending.push({ line: record.row, value: validated.value });
           if (pending.length >= IMPORT_BATCH_SIZE) await flush();
         }
         sinceYield += 1;
@@ -160,14 +208,26 @@ export function makeImportContactsHandler(
         }
       }
       await flush();
-      await store.markCompleted(organizationId, importId, { rows, failed, successful });
+      const wroteReport = await report.finish();
+      await store.markCompleted(organizationId, importId, {
+        rows,
+        failed,
+        successful,
+        rejectPath: wroteReport ? rejectReportPath(organizationId, importId) : null,
+      });
       logger.info(
         { ...fields, rows, failed, successful, durationMs: Date.now() - startedAt },
         "Import parsed",
       );
     } catch (error) {
+      await report.abort();
       if (error instanceof ImportCsvError || error instanceof ImportFileMissingError) {
         await store.markFailed(organizationId, importId, error.message);
+        try {
+          await store.removeRejectReport(organizationId, importId);
+        } catch (cleanupError) {
+          logger.warn({ ...fields, err: cleanupError }, "Failed to remove a partial reject report");
+        }
         logger.warn({ ...fields, err: error }, "Import failed");
         throw new PermanentError(error.message);
       }

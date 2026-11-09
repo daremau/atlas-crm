@@ -69,6 +69,14 @@ export const importJobPayloadSchema = z.strictObject({ importId: z.uuid() });
 
 export type ImportJobPayload = z.infer<typeof importJobPayloadSchema>;
 
+/** Signed download for `rejected-rows.csv` (CRM-046); the URL is a short-lived credential. */
+export const importRejectReportSchema = z.object({
+  url: z.url(),
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+
+export type ImportRejectReport = z.infer<typeof importRejectReportSchema>;
+
 /**
  * Phone normalisation for imports (CRM-042). Values made only of phone punctuation are compacted
  * to an optional leading `+` plus digits (`+1 (555) 010-0100` → `+15550100100`); anything else

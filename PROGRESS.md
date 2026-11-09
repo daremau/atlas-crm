@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-046 Reject report
+CRM-047 Import UI
 
 ---
 
@@ -76,7 +76,7 @@ CRM-046 Reject report
 - [x] CRM-043 Duplicate handling
 - [x] CRM-044 Batch persistence
 - [x] CRM-045 Import progress
-- [ ] CRM-046 Reject report
+- [x] CRM-046 Reject report
 - [ ] CRM-047 Import UI
 - [ ] CRM-048 Automation model
 - [ ] CRM-049 Automation API
@@ -260,6 +260,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-086 Progress is published per 500-row batch and the job completes explicitly (CRM-045).** The worker flushes pending inserts and writes cumulative `processed_rows`/`successful_rows`/`failed_rows` every 500 processed rows (not only accepted rows), so `GET /organizations/:orgId/imports/:importId` — which reads these columns — shows live progress; `total_rows` stays null while streaming because it is not known until the end. `markCompleted` sets `status = COMPLETED`, `total_rows`, the final counters and `completed_at` in one update; malformed/missing input still goes through `markFailed` with `completed_at`, and a redelivery of a terminal job is acknowledged. Documented caveat: at-least-once redelivery after a partial run reprocesses the file from the start (contacts are idempotent via the unique index, but the counters are recomputed and already-inserted rows may be counted as rejected); crash-consistent counters need per-batch provenance, which is future work and is not claimed here. The integration suite proves a poll during the run sees `PROCESSING` with 500 processed, then `COMPLETED` with the final counts.
 
+- **D-087 Reject reports stream to Storage with formula-injection escaping (CRM-046).** The worker writes every rejected row (invalid or duplicate, with its file line and reason) into a `PassThrough` uploaded lazily to `<org>/imports/<id>/rejected-rows.csv`: the upload starts with the first reject, so a clean import creates no object, and the reject list never has to fit in memory. Cells whose first character is `=`, `+`, `-`, `@`, tab or CR get a leading `'` before CSV quoting (plan §32), and quotes/commas/newlines are CSV-escaped. `finish()` runs before `markCompleted`, which stores `reject_path`; a report upload failure is transient (retry), and a malformed file aborts the stream, removes any partial object best-effort and marks the job FAILED. The API's `GET /organizations/:orgId/imports/:importId/reject-report` (`imports.read`) loads the job, 404s when there is no path or object, and signs the object for 60 s with the caller's client — so the Storage select policy (CRM-039) is a second membership check and outsiders get 404, not a URL. The URL is a credential and is never logged.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -393,3 +395,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-043 implemented on branch `crm-043-duplicates` (stacked on CRM-042 because the GitHub Actions incident blocked merging): migration `find_import_duplicates` (service-role-only invoker, active contacts only, tenant-scoped), worker `ImportJobRepository.findExistingEmails` (one RPC per 500-row batch), handler in-file `Set` + batch lookup, both reject kinds counted in `failed_rows` with `duplicate email`, unit tests (in-file, existing, no-email, invalid-then-valid, one batch call), pgTAP `import_duplicates.test.sql` (8 assertions), integration with a real active duplicate + archived contact + in-file pair, anon drift entry. See D-084. Verified: db:test 751 PASS, worker unit 44, worker integration 10 (retained 0.8 MiB on the 9 MB measurement). Next: CRM-044.
 - 2026-11-09: CRM-044 implemented on branch `crm-044-batch-persistence`: contracts require an import email; migration `insert_import_contacts` (company resolve/create + conflict-safe batch insert + successful_rows update in one statement); worker `insertBatch`, handler batching (500) with skipped-as-duplicate accounting, large-file test switched to parse+validate (no 136k inserts), persistence + retry integration (company link/create, phone/email normalization, RPC retry returns 0/3), pgTAP `insert_import_contacts.test.sql` (20 assertions), anon drift and RLS audit. See D-085. Verified: db:test 771 PASS, worker unit 47, worker integration 11, api anon suite. Next: CRM-045.
 - 2026-11-09: CRM-045 implemented on branch `crm-045-import-progress`: repository `updateProgress` no longer writes `total_rows` (unknown mid-stream) and gains `markCompleted`; handler publishes cumulative counts every 500 processed rows and completes explicitly; unit coverage for per-batch updates/completion and the no-completion failure paths, integration for final COMPLETED and a gated second batch showing PROCESSING/500 while the API row is polled. See D-086. Verified: worker unit 47, worker integration 12, typecheck. Next: CRM-046.
+- 2026-11-09: CRM-046 implemented on branch `crm-046-reject-report`: worker `reject-report.ts` (lazy streaming upload, formula escaping, CSV quoting, abort), handler writes invalid/duplicate rows with file lines and reasons, race-skipped rows are re-checked and reported, `markCompleted` stores `rejectPath`; API `GET .../reject-report` signs the private object for 60 s with the user's client; contracts/openapi/route audit/authz matrix; unit tests for escaping/quoting/writer, worker integration (real object, formula escaped, 3 rejects + completion), API integration (signed URL download, outsider 404, no-report 404). See D-087. Verified: db:test 771 PASS, worker unit 53, worker integration 13, api imports 10. Next: CRM-047.

@@ -11,6 +11,7 @@ import type { UserSupabaseClient } from "../supabase/supabase-client.factory.js"
 
 export const IMPORT_BUCKET = "crm-imports";
 export const IMPORT_OBJECT_CONTENT_TYPE = "text/csv";
+export const REJECT_REPORT_TTL_SECONDS = 60;
 
 type ImportRow = Database["public"]["Tables"]["import_jobs"]["Row"];
 
@@ -139,6 +140,29 @@ export class ImportsRepository {
     if (error) {
       throw new Error(`storage upload failed: ${error.message}`);
     }
+  }
+
+  /**
+   * Short-lived download URL for the reject report (CRM-046). The user-scoped client means the
+   * Storage select policy runs as the caller; a missing object is a 404, not an error to leak.
+   */
+  async signRejectReport(
+    client: UserSupabaseClient,
+    storagePath: string,
+  ): Promise<{ url: string; expiresAt: string } | null> {
+    const { data, error } = await client.storage
+      .from(IMPORT_BUCKET)
+      .createSignedUrl(storagePath, REJECT_REPORT_TTL_SECONDS);
+    if (error !== null) {
+      if (error.statusCode === "404") return null;
+      throw new DomainError("INTERNAL_ERROR", {
+        detail: "Could not create a download link for the reject report.",
+      });
+    }
+    return {
+      url: data.signedUrl,
+      expiresAt: new Date(Date.now() + REJECT_REPORT_TTL_SECONDS * 1000).toISOString(),
+    };
   }
 
   private mapError(error: PostgrestError, operation: string): DomainError {

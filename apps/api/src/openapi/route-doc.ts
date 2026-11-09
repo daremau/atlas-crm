@@ -71,4 +71,5 @@ export type ComponentName =
   | "TaskPage"
   | "ImportJob"
   | "ImportJobPage"
+  | "ImportRejectReport"
   | "OpenApiDocument";
