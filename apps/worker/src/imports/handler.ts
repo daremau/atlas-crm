@@ -5,16 +5,28 @@ import { PermanentError } from "@atlas/queue";
 import { ImportCsvError, parseContactCsv } from "./csv.js";
 import type { ImportJobRecord } from "./job-repository.js";
 import { ImportFileMissingError } from "./storage.js";
+import { validateContactRow } from "./validation.js";
 
 /** The subset of `ImportJobRepository` the handler needs (tests use a fake). */
 export interface ImportJobStore {
   find(organizationId: string, importId: string): Promise<ImportJobRecord | null>;
   markProcessing(organizationId: string, importId: string): Promise<void>;
-  updateProgress(organizationId: string, importId: string, rows: number): Promise<void>;
+  updateProgress(
+    organizationId: string,
+    importId: string,
+    progress: { rows: number; failed: number },
+  ): Promise<void>;
   markFailed(organizationId: string, importId: string, message: string): Promise<void>;
 }
 
 export type OpenImportCsv = (storagePath: string) => Promise<AsyncIterable<Buffer | string>>;
+
+/** Let the event loop (and V8's incremental GC) run between row batches (CRM-042 measurement). */
+const YIELD_EVERY_ROWS = 1000;
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
 
 interface LogFields {
   operation: "worker.import";
@@ -69,12 +81,20 @@ export function makeImportContactsHandler(
     try {
       const source = await openCsv(job.storagePath);
       let rows = 0;
+      let failed = 0;
+      let sinceYield = 0;
       for await (const record of parseContactCsv(source)) {
-        // Validation and persistence attach here in CRM-042 to CRM-044.
         rows = record.index;
+        // Valid rows are persisted in CRM-044; meanwhile only the counts are recorded.
+        if (!validateContactRow(record).ok) failed += 1;
+        sinceYield += 1;
+        if (sinceYield === YIELD_EVERY_ROWS) {
+          sinceYield = 0;
+          await yieldToEventLoop();
+        }
       }
-      await store.updateProgress(envelope.organizationId, importId, rows);
-      logger.info({ ...fields, rows, durationMs: Date.now() - startedAt }, "Import parsed");
+      await store.updateProgress(envelope.organizationId, importId, { rows, failed });
+      logger.info({ ...fields, rows, failed, durationMs: Date.now() - startedAt }, "Import parsed");
     } catch (error) {
       if (error instanceof ImportCsvError || error instanceof ImportFileMissingError) {
         await store.markFailed(envelope.organizationId, importId, error.message);

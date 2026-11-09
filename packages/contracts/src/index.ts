@@ -97,13 +97,16 @@ export {
   IMPORT_MAX_FILE_BYTES,
   IMPORT_MIME_TYPES,
   IMPORT_STATUSES,
+  importContactRowSchema,
   importJobPageSchema,
   importJobPayloadSchema,
   importJobSchema,
   importListQuerySchema,
   importStatusSchema,
+  normalizeImportedPhone,
 } from "./import.js";
 export type {
+  ImportContactRow,
   ImportJob,
   ImportJobPage,
   ImportJobPayload,
