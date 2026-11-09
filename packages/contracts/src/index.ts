@@ -106,6 +106,36 @@ export {
   importStatusSchema,
   normalizeImportedPhone,
 } from "./import.js";
+export {
+  AUTOMATION_ACTION_TYPES,
+  AUTOMATION_ASSIGNEES,
+  AUTOMATION_CONDITION_FIELDS,
+  AUTOMATION_EXECUTION_STATUSES,
+  AUTOMATION_TRIGGER_TYPES,
+  AUTOMATION_VALUE_OPERATORS,
+  automationActionSchema,
+  automationActionsSchema,
+  automationConditionSchema,
+  automationConditionsSchema,
+  automationExecutionSchema,
+  automationExecutionStatusSchema,
+  automationListQuerySchema,
+  automationRulePageSchema,
+  automationRuleSchema,
+  automationStageConditionSchema,
+  automationTriggerTypeSchema,
+  automationValueConditionSchema,
+  createAutomationRuleRequestSchema,
+  updateAutomationRuleRequestSchema,
+} from "./automation.js";
+export type {
+  AutomationExecution,
+  AutomationRule,
+  AutomationRulePage,
+  AutomationListQuery,
+  CreateAutomationRuleRequest,
+  UpdateAutomationRuleRequest,
+} from "./automation.js";
 export type {
   ImportContactRow,
   ImportJob,

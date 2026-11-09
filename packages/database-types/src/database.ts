@@ -123,6 +123,104 @@ export type Database = {
           },
         ];
       };
+      automation_executions: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          error: string | null;
+          event_id: string;
+          id: string;
+          organization_id: string;
+          rule_id: string;
+          status: string;
+        };
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          error?: string | null;
+          event_id: string;
+          id?: string;
+          organization_id: string;
+          rule_id: string;
+          status?: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          error?: string | null;
+          event_id?: string;
+          id?: string;
+          organization_id?: string;
+          rule_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "automation_executions_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "automation_executions_rule_fkey";
+            columns: ["organization_id", "rule_id"];
+            isOneToOne: false;
+            referencedRelation: "automation_rules";
+            referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      automation_rules: {
+        Row: {
+          actions: NonNullable<Json>;
+          conditions: NonNullable<Json>;
+          created_at: string;
+          created_by: string | null;
+          enabled: boolean;
+          id: string;
+          name: string;
+          organization_id: string;
+          trigger_type: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          actions: NonNullable<Json>;
+          conditions: NonNullable<Json>;
+          created_at?: string;
+          created_by?: string | null;
+          enabled?: boolean;
+          id?: string;
+          name: string;
+          organization_id: string;
+          trigger_type?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          actions?: NonNullable<Json>;
+          conditions?: NonNullable<Json>;
+          created_at?: string;
+          created_by?: string | null;
+          enabled?: boolean;
+          id?: string;
+          name?: string;
+          organization_id?: string;
+          trigger_type?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "automation_rules_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       companies: {
         Row: {
           archived_at: string | null;
