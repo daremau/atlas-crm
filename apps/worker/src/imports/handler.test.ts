@@ -41,6 +41,7 @@ function setup(options: { found?: ImportJobRecord | null } = {}) {
     find: vi.fn<ImportJobStore["find"]>(() => Promise.resolve(found)),
     markProcessing: vi.fn<ImportJobStore["markProcessing"]>(() => Promise.resolve()),
     updateProgress: vi.fn<ImportJobStore["updateProgress"]>(() => Promise.resolve()),
+    markCompleted: vi.fn<ImportJobStore["markCompleted"]>(() => Promise.resolve()),
     findExistingEmails: vi.fn<ImportJobStore["findExistingEmails"]>(() =>
       Promise.resolve(new Set()),
     ),
@@ -72,7 +73,7 @@ describe("import.contacts handler", () => {
 
     expect(store.find).toHaveBeenCalledWith(ORG, IMPORT);
     expect(store.markProcessing).toHaveBeenCalledWith(ORG, IMPORT);
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 2,
       failed: 0,
       successful: 2,
@@ -97,7 +98,7 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 4,
       failed: 2,
       successful: 2,
@@ -159,7 +160,7 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 3,
       failed: 1,
       successful: 2,
@@ -188,7 +189,7 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 3,
       failed: 1,
       successful: 2,
@@ -211,7 +212,7 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 3,
       failed: 3,
       successful: 0,
@@ -235,7 +236,7 @@ describe("import.contacts handler", () => {
     await handler(envelope());
 
     // One invalid row, then the valid row is the first occurrence of its email.
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 2,
       failed: 1,
       successful: 1,
@@ -260,7 +261,11 @@ describe("import.contacts handler", () => {
     expect(store.insertBatch).toHaveBeenCalledTimes(3);
     expect(store.insertBatch.mock.calls.map((call) => call[2].length)).toEqual([500, 500, 200]);
     expect(store.findExistingEmails).toHaveBeenCalledTimes(3);
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.updateProgress.mock.calls.map((call) => call[2])).toEqual([
+      { rows: 500, failed: 0, successful: 500 },
+      { rows: 1000, failed: 0, successful: 1000 },
+    ]);
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 1200,
       failed: 0,
       successful: 1200,
@@ -278,7 +283,7 @@ describe("import.contacts handler", () => {
     );
     await handler(envelope());
 
-    expect(store.updateProgress).toHaveBeenCalledWith(ORG, IMPORT, {
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
       rows: 2,
       failed: 1,
       successful: 1,

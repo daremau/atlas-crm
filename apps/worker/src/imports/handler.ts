@@ -16,6 +16,11 @@ export interface ImportJobStore {
     importId: string,
     progress: { rows: number; failed: number; successful: number },
   ): Promise<void>;
+  markCompleted(
+    organizationId: string,
+    importId: string,
+    progress: { rows: number; failed: number; successful: number },
+  ): Promise<void>;
   findExistingEmails(organizationId: string, emails: string[]): Promise<Set<string>>;
   insertBatch(
     organizationId: string,
@@ -98,6 +103,7 @@ export function makeImportContactsHandler(
       let failed = 0;
       let successful = 0;
       let sinceYield = 0;
+      let sinceProgress = 0;
       const seenEmails = new Set<string>();
       let pending: ImportContactRow[] = [];
 
@@ -144,9 +150,17 @@ export function makeImportContactsHandler(
           sinceYield = 0;
           await yieldToEventLoop();
         }
+        sinceProgress += 1;
+        if (sinceProgress === IMPORT_BATCH_SIZE) {
+          // Publish cumulative progress every 500 processed rows, after pending inserts land, so
+          // a poll of GET /imports/:id sees a coherent state mid-import (CRM-045).
+          sinceProgress = 0;
+          await flush();
+          await store.updateProgress(organizationId, importId, { rows, failed, successful });
+        }
       }
       await flush();
-      await store.updateProgress(organizationId, importId, { rows, failed, successful });
+      await store.markCompleted(organizationId, importId, { rows, failed, successful });
       logger.info(
         { ...fields, rows, failed, successful, durationMs: Date.now() - startedAt },
         "Import parsed",
