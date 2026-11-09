@@ -459,6 +459,68 @@ export type Database = {
           },
         ];
       };
+      import_jobs: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          error: string | null;
+          failed_rows: number;
+          filename: string;
+          id: string;
+          organization_id: string;
+          processed_rows: number;
+          reject_path: string | null;
+          started_at: string | null;
+          status: string;
+          storage_path: string | null;
+          successful_rows: number;
+          total_rows: number | null;
+        };
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          error?: string | null;
+          failed_rows?: number;
+          filename: string;
+          id?: string;
+          organization_id: string;
+          processed_rows?: number;
+          reject_path?: string | null;
+          started_at?: string | null;
+          status?: string;
+          storage_path?: never;
+          successful_rows?: number;
+          total_rows?: number | null;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          error?: string | null;
+          failed_rows?: number;
+          filename?: string;
+          id?: string;
+          organization_id?: string;
+          processed_rows?: number;
+          reject_path?: string | null;
+          started_at?: string | null;
+          status?: string;
+          storage_path?: never;
+          successful_rows?: number;
+          total_rows?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_jobs_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organization_invitations: {
         Row: {
           accepted_at: string | null;
@@ -928,6 +990,32 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "organizations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      fail_import_job: {
+        Args: { p_error: string; p_import_id: string; p_org_id: string };
+        Returns: {
+          completed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          error: string | null;
+          failed_rows: number;
+          filename: string;
+          id: string;
+          organization_id: string;
+          processed_rows: number;
+          reject_path: string | null;
+          started_at: string | null;
+          status: string;
+          storage_path: string | null;
+          successful_rows: number;
+          total_rows: number | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "import_jobs";
           isOneToOne: true;
           isSetofReturn: false;
         };

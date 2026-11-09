@@ -25,6 +25,7 @@ const TABLES = [
   "deal_stage_history",
   "audit_events",
   "outbox_events",
+  "import_jobs",
 ] as const;
 
 const INSERTS = {
@@ -82,6 +83,7 @@ const INSERTS = {
       event_type: "x",
       payload: {},
     }),
+  import_jobs: () => anon.from("import_jobs").insert({ organization_id: ZERO, filename: "x.csv" }),
 } as const;
 
 /** One anonymous call per public RPC. A new RPC fails the drift test below until it is added. */
@@ -116,6 +118,8 @@ const RPC_CALLS = {
   get_dashboard: () => anon.rpc("get_dashboard", { p_org_id: ZERO }),
   claim_outbox_events: () => anon.rpc("claim_outbox_events", { p_limit: 1 }),
   fail_outbox_event: () => anon.rpc("fail_outbox_event", { p_id: ZERO, p_error: "x" }),
+  fail_import_job: () =>
+    anon.rpc("fail_import_job", { p_org_id: ZERO, p_import_id: ZERO, p_error: "x" }),
   complete_task: () =>
     anon.rpc("complete_task", { p_org_id: ZERO, p_task_id: ZERO, p_expected_version: 1 }),
   reopen_task: () =>

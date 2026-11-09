@@ -43,6 +43,8 @@ export const ERROR_CODES = {
   DEAL_ARCHIVED: { status: 409, title: "Archived deals cannot be moved" },
   TASK_ARCHIVED: { status: 409, title: "Archived tasks cannot be completed or reopened" },
   VERSION_CONFLICT: { status: 409, title: "This record changed since you loaded it" },
+  IMPORT_FILE_INVALID: { status: 400, title: "Upload a non-empty CSV file" },
+  IMPORT_START_FAILED: { status: 502, title: "The import could not be started" },
   PAYLOAD_TOO_LARGE: { status: 413, title: "Payload too large" },
   INTERNAL_ERROR: { status: 500, title: "Internal server error" },
 } as const;

@@ -429,6 +429,39 @@ const PROBES: Probe[] = [
         .set(bearer(user)),
   },
   {
+    name: "GET /organizations/:orgId/imports",
+    capability: "imports.read",
+    allowed: EVERYONE,
+    allowedStatus: 200,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/imports`)
+        .set(bearer(user)),
+  },
+  {
+    name: "GET /organizations/:orgId/imports/:importId",
+    capability: "imports.read",
+    allowed: EVERYONE,
+    allowedStatus: 404,
+    send: (id, user) =>
+      api()
+        .get(`${base(id)}/imports/${randomUUID()}`)
+        .set(bearer(user)),
+  },
+  {
+    // No file: admitted callers reach the handler and get IMPORT_FILE_INVALID (400), so the probe
+    // creates no row, no object and no queue job.
+    name: "POST /organizations/:orgId/imports",
+    capability: "imports.write",
+    allowed: EVERYONE,
+    allowedStatus: 400,
+    send: (id, user) =>
+      api()
+        .post(`${base(id)}/imports`)
+        .set(bearer(user))
+        .send({}),
+  },
+  {
     // Any-of (D-069): MANAGER holds only .all, SALES_REP only .own, and both are admitted.
     name: "POST /organizations/:orgId/tasks",
     capability: ["tasks.write.all", "tasks.write.own"],

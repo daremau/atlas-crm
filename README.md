@@ -341,6 +341,20 @@ Fields: `title` (required, 1 to 200 characters), `description` (up to 5000), `pr
 
 List query: `limit` (1-100, default 25), `cursor`, `sort` (`dueAt` default | `createdAt` | `updatedAt`), `dir` (default `asc` for `dueAt`, else `desc`), `assignedTo` (`me` | `unassigned` | a member id), `status` (`open` default | `completed` | `all`), `archived` (`active` default | `archived` | `all`), `dueBefore` (exclusive) and `dueAfter` (inclusive) as ISO instants, `overdue=true` (open tasks due before now), `companyId`, `contactId`, `dealId`, `q` (substring of the title; `%`, `_` and `\` are literal). Sorting by `dueAt` puts undated tasks last in both directions. A cursor is only valid for the `sort`/`dir` it came from (`400` otherwise).
 
+### CSV imports (API)
+
+A contact CSV upload becomes an `import_jobs` row, a private object in the `crm-imports` bucket and an `import.contacts` queue job (CRM-040, D-081). The worker that parses it arrives in CRM-041.
+
+| Method and path                                      | Capability      | Description                                                                                    |
+| ---------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------- |
+| `POST /api/v1/organizations/:orgId/imports`          | `imports.write` | `multipart/form-data`, field `file`; `201` with the job. At most 10 MB, `.csv`, CSV MIME types |
+| `GET /api/v1/organizations/:orgId/imports`           | `imports.read`  | Newest first, keyset paginated (`limit`, `cursor`)                                             |
+| `GET /api/v1/organizations/:orgId/imports/:importId` | `imports.read`  | One job; `404` if missing or in another organization                                           |
+
+The record is created first, then the file is uploaded to `<organizationId>/imports/<importId>/source.csv` with the caller's JWT (the Storage policies in CRM-039 apply a second tenant check), then the job is enqueued with the full envelope (`jobId` is the import id, so a redelivery is idempotent). If the upload or the enqueue fails, the API marks the job `FAILED` through `fail_import_job` and answers `502 IMPORT_START_FAILED`, so there is no PENDING job with no file and no work. Validation happens before anything is stored: extension, MIME type, non-empty content and NUL-free bytes; multer enforces the 10 MB limit before the handler runs (`413 PAYLOAD_TOO_LARGE`), and the rest answers `400 IMPORT_FILE_INVALID`. The display filename is sanitized (last path segment, control characters removed, 200 characters); the storage key never includes it.
+
+A job is `{ id, organizationId, createdBy, filename, status, totalRows, processedRows, successfulRows, failedRows, rejectPath, error, createdAt, startedAt, completedAt }`. `status` moves `PENDING` → `PROCESSING` → `COMPLETED` or `FAILED`; the counters and timestamps are the worker's (CRM-045) and are never client-writable. `rejectPath` is the private path of `rejected-rows.csv` once one exists (CRM-046).
+
 ### Pipelines (API)
 
 | Method and path                                          | Capability          | Description                                                                         |
