@@ -4,6 +4,7 @@ import { Redis } from "ioredis";
 import type { JobEnvelope, QueueName } from "@atlas/contracts";
 import { jobEnvelopeSchema } from "@atlas/contracts";
 import type { ConsumeOptions, JobConsumer, JobHandler, JobQueue, PublishOptions } from "./queue.js";
+import { PermanentError } from "./queue.js";
 
 export const DEFAULT_ATTEMPTS = 5;
 const BACKOFF_DELAY_MS = 1000;
@@ -17,6 +18,12 @@ export const DEFAULT_PUBLISH_TIMEOUT_MS = 10_000;
 export interface BullMQJobQueueOptions {
   redisUrl: string;
   publishTimeoutMs?: number;
+  /**
+   * BullMQ key prefix (CRM-038): isolates a keyspace on shared Redis. Production uses the
+   * default; integration suites pass their own so parallel consumers never steal each
+   * other's jobs.
+   */
+  prefix?: string;
 }
 
 /**
@@ -32,6 +39,7 @@ export class BullMQJobQueue implements JobQueue {
   private readonly connection: Redis;
   private readonly queues: Record<QueueName, Queue>;
   private readonly publishTimeoutMs: number;
+  private readonly prefix: string | undefined;
   private closed = false;
 
   constructor(options: BullMQJobQueueOptions) {
@@ -45,7 +53,9 @@ export class BullMQJobQueue implements JobQueue {
       enableOfflineQueue: false,
     });
     this.publishTimeoutMs = options.publishTimeoutMs ?? DEFAULT_PUBLISH_TIMEOUT_MS;
-    const make = (name: QueueName): Queue => new Queue(name, { connection: this.connection });
+    const prefix = options.prefix;
+    const make = (name: QueueName): Queue =>
+      new Queue(name, { connection: this.connection, ...(prefix === undefined ? {} : { prefix }) });
     // `Record<QueueName, Queue>`: adding a queue name to the contract without wiring it here
     // fails the build.
     this.queues = {
@@ -53,6 +63,7 @@ export class BullMQJobQueue implements JobQueue {
       "domain-events": make("domain-events"),
       maintenance: make("maintenance"),
     };
+    this.prefix = prefix;
   }
 
   async publish(queue: QueueName, envelope: JobEnvelope, options?: PublishOptions): Promise<void> {
@@ -100,12 +111,14 @@ export class BullMQJobQueue implements JobQueue {
     options?: ConsumeOptions,
   ): Promise<JobConsumer> {
     if (this.closed) throw new Error("JobQueue is closed");
+    const prefix = this.prefix;
     const worker = new Worker<JobEnvelope>(
       queue,
       (job: Job<JobEnvelope>) => this.run(job, handler),
       {
         connection: this.connection.duplicate(),
         concurrency: options?.concurrency ?? DEFAULT_CONCURRENCY,
+        ...(prefix === undefined ? {} : { prefix }),
       },
     );
     await worker.waitUntilReady();
@@ -118,13 +131,20 @@ export class BullMQJobQueue implements JobQueue {
    * One delivery: the envelope is re-validated at the boundary (a corrupt row in Redis must
    * not poison the handler — `UnrecoverableError` skips retries because retrying cannot fix
    * it). A handler throw is an ordinary failure: BullMQ retries it under the job's
-   * attempts/backoff.
+   * attempts/backoff, unless it is a `PermanentError`, which also skips retries.
    */
   private async run(job: Job<JobEnvelope>, handler: JobHandler): Promise<void> {
     const parsed = jobEnvelopeSchema.safeParse(job.data);
     if (!parsed.success) {
       throw new UnrecoverableError("Job envelope failed contract validation");
     }
-    await handler(parsed.data);
+    try {
+      await handler(parsed.data);
+    } catch (error) {
+      if (error instanceof PermanentError) {
+        throw new UnrecoverableError(error.message);
+      }
+      throw error;
+    }
   }
 }

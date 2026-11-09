@@ -2,8 +2,7 @@ import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { PinoLogger } from "nestjs-pino";
 import { JOB_QUEUE } from "@atlas/queue";
 import type { JobQueue } from "@atlas/queue";
-import { jobEnvelopeSchema } from "@atlas/contracts";
-import type { JobEnvelope } from "@atlas/contracts";
+import { outboxRowToEnvelope } from "@atlas/contracts";
 import { generateRequestId } from "../common/request-id/request-id.js";
 import { OutboxRepository } from "./outbox.repository.js";
 import type { OutboxClaim } from "./outbox.repository.js";
@@ -86,18 +85,9 @@ export class OutboxDispatcher implements OnApplicationShutdown {
   }
 
   private async publish(row: OutboxClaim): Promise<void> {
-    const parsed = jobEnvelopeSchema.safeParse({
-      jobId: row.id,
-      requestId: generateRequestId(),
-      organizationId: row.organization_id,
-      type: row.event_type,
-      payload: row.payload,
-      createdAt: new Date().toISOString(),
-    });
-    if (!parsed.success) {
-      throw new Error("Outbox payload failed contract validation");
-    }
-    const envelope: JobEnvelope = parsed.data;
+    // One shared helper builds the envelope (CRM-038); a row that cannot form one throws and
+    // burns an attempt through the per-row catch in dispatchOnce, like any publish failure.
+    const envelope = outboxRowToEnvelope(row, generateRequestId());
     await this.queue.publish("domain-events", envelope);
     const marked = await this.outbox.markPublished(row.id);
     if (!marked) {

@@ -3,6 +3,9 @@ import type { WorkerConfig } from "@atlas/config";
 import { createLogger } from "@atlas/logger";
 import { startLifecycle } from "./lifecycle.js";
 import { startWorkerApp } from "./worker-app.js";
+import { EventDeliveryRepository } from "./events/deliveries.js";
+import { createEventHandlers } from "./events/registry.js";
+import { createServiceRoleClient } from "./events/service-client.js";
 
 /** Fail fast: an invalid environment stops the process before any work starts. */
 function loadConfigOrExit(): WorkerConfig {
@@ -21,9 +24,13 @@ function loadConfigOrExit(): WorkerConfig {
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
   const logger = createLogger({ level: config.logLevel, name: "atlas-worker" });
-  // No domain handlers yet (CRM-038 registers the first); the app consumes every queue and
-  // acknowledges unknown types with a warning until then.
-  const app = await startWorkerApp(config, { logger });
+  // The registry is built on the service-role client (D-009): every consumer query carries the
+  // envelope's explicit organization_id.
+  const deliveries = new EventDeliveryRepository(createServiceRoleClient(config));
+  const app = await startWorkerApp(config, {
+    logger,
+    handlers: createEventHandlers(deliveries, logger),
+  });
   startLifecycle({
     log: (message) => {
       logger.info({ operation: "worker.lifecycle" }, message);

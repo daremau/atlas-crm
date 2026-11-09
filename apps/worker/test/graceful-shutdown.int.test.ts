@@ -16,6 +16,10 @@ import type { WorkerApp } from "../src/worker-app.js";
 // so the suite obliterates its queue first.
 const REDIS_URL = process.env["REDIS_URL"] ?? "redis://localhost:6379";
 
+// Isolated BullMQ prefix (CRM-038): turbo runs the API, queue and worker suites in parallel
+// and they share Redis — without this, the API drain worker and this app steal each other's jobs.
+const PREFIX = "w37";
+
 function testConnection(): Redis {
   return new Redis(REDIS_URL, {
     maxRetriesPerRequest: null,
@@ -66,9 +70,9 @@ let publisher: BullMQJobQueue;
 beforeAll(async () => {
   loadEnvFileIfPresent();
   config = loadWorkerConfig();
-  control = new Queue("domain-events", { connection: testConnection() });
+  control = new Queue("domain-events", { connection: testConnection(), prefix: PREFIX });
   await control.obliterate({ force: true });
-  publisher = new BullMQJobQueue({ redisUrl: REDIS_URL });
+  publisher = new BullMQJobQueue({ redisUrl: REDIS_URL, prefix: PREFIX });
 }, 30_000);
 
 afterAll(async () => {
@@ -87,6 +91,7 @@ describe("worker graceful shutdown", () => {
     });
 
     const app: WorkerApp = await startWorkerApp(config, {
+      queue: new BullMQJobQueue({ redisUrl: REDIS_URL, prefix: PREFIX }),
       logger,
       handlers: {
         "test.blocking": () => {

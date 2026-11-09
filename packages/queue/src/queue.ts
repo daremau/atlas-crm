@@ -36,6 +36,15 @@ export interface PublishOptions {
 /** Runs one delivered envelope. Throw to retry under the job's attempts/backoff. */
 export type JobHandler = (envelope: JobEnvelope) => Promise<void>;
 
+/**
+ * A handler throws this when the delivery can never succeed (CRM-038): corrupt payloads,
+ * tenant mismatches, unknown invariants. Retrying cannot fix them, so the adapter fails the
+ * job without consuming its attempts. Domain code throws this instead of importing BullMQ.
+ */
+export class PermanentError extends Error {
+  override readonly name = "PermanentError";
+}
+
 export interface ConsumeOptions {
   /** Jobs processed concurrently on this queue (adapter default when omitted). */
   concurrency?: number;

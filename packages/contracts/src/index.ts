@@ -170,8 +170,8 @@ export {
   AUDIT_ENTITY_TYPES,
 } from "./audit.js";
 export type { AuditEntityType, AuditEvent, AuditListQuery, AuditPage } from "./audit.js";
-export { jobEnvelopeSchema, QUEUE_NAMES } from "./job.js";
-export type { JobEnvelope, QueueName } from "./job.js";
+export { jobEnvelopeSchema, QUEUE_NAMES, outboxRowToEnvelope } from "./job.js";
+export type { JobEnvelope, OutboxRow, QueueName } from "./job.js";
 export { DOMAIN_EVENT_TYPES, dealStageChangedEventSchema } from "./events.js";
 export type { DealStageChangedEvent, DomainEventType } from "./events.js";
 export {
