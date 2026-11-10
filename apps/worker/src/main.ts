@@ -4,6 +4,7 @@ import { createLogger } from "@atlas/logger";
 import { startLifecycle } from "./lifecycle.js";
 import { startWorkerApp } from "./worker-app.js";
 import { EventDeliveryRepository } from "./events/deliveries.js";
+import { AutomationRepository } from "./automations/repository.js";
 import { createEventHandlers } from "./events/registry.js";
 import { createServiceRoleClient } from "./events/service-client.js";
 import { ImportJobRepository } from "./imports/job-repository.js";
@@ -31,10 +32,11 @@ async function main(): Promise<void> {
   // envelope's explicit organization_id.
   const supabase = createServiceRoleClient(config);
   const deliveries = new EventDeliveryRepository(supabase);
+  const automations = new AutomationRepository(supabase, logger);
   const app = await startWorkerApp(config, {
     logger,
     handlers: {
-      ...createEventHandlers(deliveries, logger),
+      ...createEventHandlers(deliveries, automations, logger),
       ...createImportHandlers(
         {
           jobs: new ImportJobRepository(supabase),

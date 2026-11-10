@@ -3,15 +3,18 @@ import type { JobEnvelope } from "@atlas/contracts";
 import { dealStageChangedEventSchema } from "@atlas/contracts";
 import { PermanentError } from "@atlas/queue";
 import type { EventDeliveryRepository } from "./deliveries.js";
+import type { AutomationRepository } from "../automations/repository.js";
+import { evaluateDealStageChanged } from "../automations/evaluator.js";
 
 /**
  * `deal.stage_changed` consumer (CRM-038): idempotent on the outbox id (`jobId`, D-058).
  * The delivery is recorded before anything else; a redelivery finds the row and acknowledges
- * without a second side effect. Until automations attach (CRM-051+), the side effect is the
- * structured handling log — the observable proof the event was consumed.
+ * without a second side effect. After validation, enabled automation rules are evaluated
+ * (CRM-051) and matches recorded as PENDING executions; performing them is CRM-053.
  */
 export function makeDealStageChangedHandler(
   deliveries: EventDeliveryRepository,
+  automations: AutomationRepository,
   logger: Logger,
 ): (envelope: JobEnvelope) => Promise<void> {
   return async (envelope: JobEnvelope): Promise<void> => {
@@ -43,6 +46,8 @@ export function makeDealStageChangedHandler(
     if (event.organizationId !== envelope.organizationId) {
       throw new PermanentError("deal.stage_changed organizationId mismatches the envelope");
     }
+
+    await evaluateDealStageChanged(envelope, event, automations, logger);
 
     logger.info(
       {

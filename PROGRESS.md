@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-051 Automation evaluator
+CRM-052 Automation idempotency
 
 ---
 
@@ -81,7 +81,7 @@ CRM-051 Automation evaluator
 - [x] CRM-048 Automation model
 - [x] CRM-049 Automation API
 - [x] CRM-050 Automation UI
-- [ ] CRM-051 Automation evaluator
+- [x] CRM-051 Automation evaluator
 - [ ] CRM-052 Automation idempotency
 - [ ] CRM-053 Create-task action
 - [ ] CRM-054 Full RLS audit
@@ -270,6 +270,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-091 Automation UI is gated in both the shell and the page (CRM-050).** The `/app` layout now keeps the membership it already fetched and passes `canManageAutomations` to the shell, which drops the Automations nav item for everyone without `automations.manage`; the page and both form pages repeat the capability gate and render an access panel, so a direct URL is safe too. The list shows a plain-language summary built from the rule conditions, the stage names fetched with `listPipelines`, and the action titles, plus an enabled badge and version. One client form serves create and edit: WHEN is fixed, IF is an optional stage and value threshold (at least one, validated with `moneyAmountSchema` before the API), THEN builds a single `create_task` action with the documented defaults; the Server Action re-validates with `createAutomationRuleRequestSchema`/`updateAutomationRuleRequestSchema`, maps Zod issues back to fields, sends `expectedVersion` on edit and on `409` explains the conflict with a reload action (no silent overwrite). Enable/disable and delete are client controls calling Server Actions; delete uses the shared confirm dialog and redirects with a notice. The Playwright spec covers create → list summary → disable → edit → delete, the access panel/no-nav path for a seeded manager, 390 px and axe.
 
+- **D-092 The evaluator records the trigger; claiming and effects come later (CRM-051).** Evaluating `deal.stage_changed` loads enabled rules for the event org, evaluates pure predicates (`evaluateConditions`: stage-equals case-insensitive, value gt/gte via `compareMoney`, AND), and writes one PENDING `automation_executions` row per match with an ignore-conflict upsert on `(rule_id, event_id)` — so redelivery creates nothing even before the delivery-dedupe acks it. Performing actions is CRM-053 and idempotent claiming is CRM-052. The payload carries no amount (D-058), so the evaluator loads the deal value itself and bridges PostgREST's JSON number to a decimal string with `dealValueToMoney` (finite non-negative plain-decimal number → `normalizeMoney(String(n))`; exact for all `numeric(14,2)` values, no float arithmetic, anything else → `PermanentError`). A deal gone mid-flight warns + skips (CRM-035 precedent); an unparsable rule row fails loudly (`PermanentError` naming the rule) instead of silently disabling owner configuration.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -408,3 +410,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-048 implemented on branch `crm-048-automation-model`: contracts `automation.ts` (conditions/actions/rule/create/update/execution + tests), migration `automations` (`automation_rules` with RLS/grants/version, `private.automation_rule_payloads_valid` CHECK, `automation_executions` service-role-only with unique (rule,event)), pgTAP `automations.test.sql` (25 assertions: structure, owner/admin vs manager/rep/outsider, every invalid payload family, execution uniqueness/FK/isolation/cascade), authz tripwire, regenerated types, RLS audit. See D-089. Verified: db:test 796 PASS, contracts 291. Next: CRM-049.
 - 2026-11-09: CRM-049 implemented on branch `crm-049-automation-api`: `automationVersionRequestSchema`; `AutomationsModule` (controller with list/create/get/patch/enable/disable/delete all under `automations.manage`, service with cursor + idempotent toggles + logging, repository with explicit org filters, Zod-parsed reads and version-checked updates), OpenAPI entries/components, route-audit snapshot, authz-matrix probes (OWNER/ADMIN only), integration `automations.int.test.ts` (9 tests: defaults, list/get, version conflict, invalid payloads, idempotent toggles, 404s, manager/rep 403, outsider 404, admin, delete, paging), README API section. See D-090. Verified: authz matrix 327, automations 9, openapi suite. Next: CRM-050.
 - 2026-11-09: CRM-050 implemented on branch `crm-050-automation-ui`: `features/automations` (server API helpers, form builder/format helpers with tests, Server Actions for create/update/toggle/delete), `/app/automations` list with summaries/toggle/delete/confirm/paging, `/app/automations/new` and `/[ruleId]` sharing `RuleForm`, capability-gated nav item and page access panels, loading skeleton, Playwright `automations.spec.ts` (2 tests: full CRUD UI + manager denial; axe/390px). See D-091. Verified: web unit 363, web build, Playwright automations 2/2. Next: CRM-051.
+- 2026-11-10: CRM-051 implemented on branch `crm-051-automation-evaluator`: worker `automations/` (pure `evaluateConditions`, `dealValueToMoney` bridge, `AutomationRepository` with strict row parsing + org-scoped rule/deal/execution queries, `evaluateDealStageChanged` orchestration), `deal.stage_changed` handler evaluates after validation with PENDING execution writes, registry/main wiring, unit tests (predicates/boundaries/AND/case, money bridge, evaluator match/no-match/deal-gone, row-schema negatives), worker integration `automations.int.test.ts` (prefix `w51`: real move → PENDING exactly for the matching enabled rule, redelivery creates nothing, disabled/non-matching gain none; rules created as the owner through RLS since the CHECK helper is `authenticated`-only). See D-092. Verified: forced 36/36 gates, full `test:integration` (queue 6/6, worker 17/17, api 714/714). Next: CRM-052.
