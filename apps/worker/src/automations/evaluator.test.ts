@@ -72,7 +72,9 @@ function setup(repo: Partial<AutomationRepository>): {
 describe("evaluateDealStageChanged", () => {
   it("records a PENDING execution for each matching rule", async () => {
     const matched = rule();
-    const createPendingExecutions = vi.fn((): Promise<{ created: number }> => Promise.resolve({ created: 2 }));
+    const createPendingExecutions = vi.fn((): Promise<{ created: number }> =>
+      Promise.resolve({ created: 2 }),
+    );
     const { repository, logger } = setup({
       listEnabledRules: (): Promise<AutomationRuleRecord[]> => Promise.resolve([matched, rule()]),
       getDealValue: (): Promise<string | null> => Promise.resolve("25000.00"),
@@ -88,7 +90,9 @@ describe("evaluateDealStageChanged", () => {
   });
 
   it("triggers nothing when no rule matches", async () => {
-    const createPendingExecutions = vi.fn((): Promise<{ created: number }> => Promise.resolve({ created: 0 }));
+    const createPendingExecutions = vi.fn((): Promise<{ created: number }> =>
+      Promise.resolve({ created: 0 }),
+    );
     const { repository, logger } = setup({
       listEnabledRules: (): Promise<AutomationRuleRecord[]> => Promise.resolve([rule()]),
       getDealValue: (): Promise<string | null> => Promise.resolve("100.00"),
@@ -104,7 +108,9 @@ describe("evaluateDealStageChanged", () => {
   });
 
   it("skips evaluation when the deal is gone", async () => {
-    const createPendingExecutions = vi.fn((): Promise<{ created: number }> => Promise.resolve({ created: 0 }));
+    const createPendingExecutions = vi.fn((): Promise<{ created: number }> =>
+      Promise.resolve({ created: 0 }),
+    );
     const { repository, lines, logger } = setup({
       listEnabledRules: (): Promise<AutomationRuleRecord[]> => Promise.resolve([rule()]),
       getDealValue: (): Promise<string | null> => Promise.resolve(null),
