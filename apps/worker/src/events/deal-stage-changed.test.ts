@@ -5,6 +5,7 @@ import type { Logger } from "@atlas/logger";
 import type { DealStageChangedEvent, JobEnvelope } from "@atlas/contracts";
 import { PermanentError } from "@atlas/queue";
 import { makeDealStageChangedHandler } from "./deal-stage-changed.js";
+import type { AutomationRepository } from "../automations/repository.js";
 import type { EventDeliveryRepository } from "./deliveries.js";
 
 const ORG = randomUUID();
@@ -55,7 +56,17 @@ function setup(first: boolean): {
   });
   const recordDelivery = vi.fn((): Promise<{ first: boolean }> => Promise.resolve({ first }));
   const repo = { recordDelivery } as unknown as EventDeliveryRepository;
-  return { handler: makeDealStageChangedHandler(repo, logger), lines, logger, recordDelivery };
+  const automations = {
+    listEnabledRules: () => Promise.resolve([]),
+    getDealValue: () => Promise.resolve("10.00"),
+    createPendingExecutions: () => Promise.resolve({ created: 0 }),
+  } as unknown as AutomationRepository;
+  return {
+    handler: makeDealStageChangedHandler(repo, automations, logger),
+    lines,
+    logger,
+    recordDelivery,
+  };
 }
 
 describe("deal.stage_changed handler", () => {

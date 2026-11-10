@@ -14,6 +14,7 @@ import type { TestOrg, TestUser } from "@atlas/testing";
 import { startWorkerApp } from "../src/worker-app.js";
 import type { WorkerApp } from "../src/worker-app.js";
 import { EventDeliveryRepository } from "../src/events/deliveries.js";
+import { AutomationRepository } from "../src/automations/repository.js";
 import { createEventHandlers } from "../src/events/registry.js";
 import { createServiceRoleClient } from "../src/events/service-client.js";
 
@@ -158,10 +159,11 @@ beforeAll(async () => {
   logger = captured.logger;
   lines = captured.lines;
   const deliveries = new EventDeliveryRepository(createServiceRoleClient(config));
+  const automations = new AutomationRepository(createServiceRoleClient(config), logger);
   app = await startWorkerApp(config, {
     queue: new BullMQJobQueue({ redisUrl: REDIS_URL, prefix: PREFIX }),
     logger,
-    handlers: createEventHandlers(deliveries, logger),
+    handlers: createEventHandlers(deliveries, automations, logger),
   });
 }, 30_000);
 
