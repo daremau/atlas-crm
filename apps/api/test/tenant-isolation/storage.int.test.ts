@@ -105,6 +105,106 @@ describe("crm-imports storage: tenant isolation through the Storage API", () => 
     expect(await folderNames(t.orgB.id, t.b)).toEqual(["contacts.csv"]);
   });
 
+  it("an outsider cannot overwrite, and the original bytes survive", async () => {
+    // RLS denies before the uniqueness check, so an outsider learns nothing about the object.
+    const plain = await bucket(t.b).upload(objectA, "id,name\n9,Overwrite\n", {
+      contentType: "text/csv",
+    });
+    expect(plain.error?.statusCode).toBe("403");
+
+    const upsert = await bucket(t.b).upload(objectA, "id,name\n9,Overwrite\n", {
+      contentType: "text/csv",
+      upsert: true,
+    });
+    expect(upsert.error?.statusCode).toBe("403");
+
+    const download = await bucket(t.a).download(objectA);
+    expect(download.error).toBeNull();
+    expect(await download.data?.text()).toBe(CSV);
+  });
+
+  it("objects are immutable even for the owner, and deletes are silent no-ops", async () => {
+    const plain = await bucket(t.a).upload(objectA, "id,name\n9,Overwrite\n", {
+      contentType: "text/csv",
+    });
+    expect(plain.error?.statusCode).toBe("409");
+
+    const upsert = await bucket(t.a).upload(objectA, "id,name\n9,Overwrite\n", {
+      contentType: "text/csv",
+      upsert: true,
+    });
+    expect(upsert.error?.statusCode).toBe("403");
+
+    const update = await bucket(t.a).update(objectA, "id,name\n9,Overwrite\n", {
+      contentType: "text/csv",
+    });
+    expect(update.error?.statusCode).toBe("403");
+
+    // `remove` answers success with an empty list even for the owner: RLS filters the delete
+    // set to zero rows, so assert the object is intact instead of trusting the response.
+    const removed = await bucket(t.a).remove([objectA]);
+    expect(removed.error).toBeNull();
+    expect(removed.data).toEqual([]);
+    const download = await bucket(t.a).download(objectA);
+    expect(download.error).toBeNull();
+    expect(await download.data?.text()).toBe(CSV);
+    expect(await folderNames(t.orgA.id, t.a)).toEqual(["contacts.csv"]);
+  });
+
+  it("an outsider cannot delete another organization's objects", async () => {
+    const removed = await bucket(t.b).remove([objectA]);
+    expect(removed.error).toBeNull();
+    expect(removed.data).toEqual([]);
+    const download = await bucket(t.a).download(objectA);
+    expect(download.error).toBeNull();
+    expect(await download.data?.text()).toBe(CSV);
+  });
+
+  it("path traversal stays contained in the uploader's prefix", async () => {
+    // Whatever the server does with these names, neither victim prefix changes and neither
+    // victim can fetch the other's dotted object. Strays are removed before the next exact
+    // folder assertion, since a name starting with the listed prefix may surface there.
+    const traversal = `${t.orgB.id}/imports/${importId}/../../${t.orgA.id}/imports/${importId}/evil.csv`;
+    await bucket(t.b).upload(traversal, "id,name\n9,Evil\n", {
+      contentType: "text/csv",
+    });
+    expect(await folderNames(t.orgA.id, t.a)).toEqual(["contacts.csv"]);
+    const victimFetch = await bucket(t.a).download(traversal);
+    expect(victimFetch.error).not.toBeNull();
+    expect(victimFetch.data).toBeNull();
+    await getAdminClient().storage.from("crm-imports").remove([traversal]);
+
+    const reverse = `${t.orgA.id}/imports/${importId}/../../${t.orgB.id}/imports/${importId}/evil.csv`;
+    await bucket(t.a).upload(reverse, "id,name\n9,Evil\n", {
+      contentType: "text/csv",
+    });
+    expect(await folderNames(t.orgB.id, t.b)).toEqual(["contacts.csv"]);
+    const reverseFetch = await bucket(t.b).download(reverse);
+    expect(reverseFetch.error).not.toBeNull();
+    expect(reverseFetch.data).toBeNull();
+    await getAdminClient().storage.from("crm-imports").remove([reverse]);
+
+    expect(await folderNames(t.orgA.id, t.a)).toEqual(["contacts.csv"]);
+    expect(await folderNames(t.orgB.id, t.b)).toEqual(["contacts.csv"]);
+  });
+
+  it("signed URLs are bearer-scoped to the exact object", async () => {
+    const signed = await bucket(t.a).createSignedUrl(objectA, 60);
+    expect(signed.error).toBeNull();
+    const url = signed.data?.signedUrl ?? "";
+    expect(url).toContain(`/storage/v1/object/sign/${BUCKET}/`);
+
+    // Anyone holding the URL downloads the exact bytes: that is what signed URLs are for.
+    const fetched = await fetch(url);
+    expect(fetched.status).toBe(200);
+    expect(await fetched.text()).toBe(CSV);
+
+    // The signature does not transfer to another path.
+    const swapped = url.replace("contacts.csv", "other.csv");
+    expect(swapped).not.toBe(url);
+    expect((await fetch(swapped)).ok).toBe(false);
+  });
+
   it("an unauthenticated caller cannot upload, download or sign", async () => {
     const anon = createAnonClient().storage.from(BUCKET);
 

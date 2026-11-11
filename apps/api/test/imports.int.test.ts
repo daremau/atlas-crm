@@ -187,6 +187,30 @@ describe("POST /organizations/:orgId/imports", () => {
     expect(res.status).toBe(404);
     expect((res.body as { code: string }).code).toBe("NOT_FOUND");
   });
+
+  it("neutralizes a hostile filename: the object lands at the generated path", async () => {
+    // `sanitizeImportFilename` keeps the last segment and the storage path is generated from
+    // the job id, so traversal is impossible by construction — this proves it end to end.
+    const res = await upload(owner, "../../../evil.csv");
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const job = importJobSchema.parse(res.body);
+    expect(job.filename).toBe("evil.csv");
+
+    const storagePath = `${orgId}/imports/${job.id}/source.csv`;
+    const object = await getAdminClient().storage.from(IMPORT_BUCKET).download(storagePath);
+    expect(object.error).toBeNull();
+    expect(await object.data?.text()).toBe(CSV);
+
+    const stray = await getAdminClient()
+      .storage.from(IMPORT_BUCKET)
+      .list(`${orgId}/imports`, { search: "evil" });
+    expect(stray.error).toBeNull();
+    expect(stray.data).toEqual([]);
+
+    // Remove this test's job and object so later listing tests keep exact expectations.
+    await getAdminClient().storage.from(IMPORT_BUCKET).remove([storagePath]);
+    await getAdminClient().from("import_jobs").delete().eq("id", job.id);
+  });
 });
 
 describe("GET /organizations/:orgId/imports", () => {

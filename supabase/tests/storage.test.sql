@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(25);
 
 -- Storage policies for the private CSV bucket (CRM-039). Fixtures mirror the other pgTAP suites:
 -- org X (A owner, B manager), org Y (C owner, outsider to X). `set local role authenticated` plus
@@ -139,6 +139,40 @@ select throws_ok(
   '42501',
   'Direct deletion from storage tables is not allowed. Use the Storage API instead.',
   'direct deletion is refused by Storage itself'
+);
+
+-- CRM-058 (D-099): traversal in later segments stays contained — the policy keys on the first
+-- segment, so a `/../` cannot escape the uploader's tenant at rest.
+select lives_ok(
+  format($$insert into storage.objects (bucket_id, name) values ('crm-imports', %L)$$,
+    current_setting('test.org_x') || '/imports/44444444-4444-4444-4444-444444444444/../../' ||
+    current_setting('test.org_y') || '/imports/44444444-4444-4444-4444-444444444444/evil.csv'),
+  'a member stores a dotted path under their own first segment'
+);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c3');
+select is(
+  (select count(*) from storage.objects
+    where bucket_id = 'crm-imports' and name not like current_setting('test.org_y') || '/%'),
+  0::bigint,
+  'nothing outside the outsider tenant is visible, dotted name included'
+);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+select is(
+  (select count(*) from storage.objects
+    where bucket_id = 'crm-imports' and name like '%evil.csv'
+      and name like current_setting('test.org_x') || '/%'),
+  1::bigint,
+  'the dotted name stays under the uploader tenant prefix'
+);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+
+-- The same name cannot be stored twice: uniqueness backs immutability at rest.
+select throws_ok(
+  format($$insert into storage.objects (bucket_id, name) values ('crm-imports', %L)$$,
+    current_setting('test.org_x') || '/imports/11111111-1111-1111-1111-111111111111/contacts.csv'),
+  '23505',
+  'duplicate key value violates unique constraint "objects_bucket_id_name_version_key"',
+  're-inserting an existing name conflicts instead of overwriting'
 );
 
 select * from finish();
