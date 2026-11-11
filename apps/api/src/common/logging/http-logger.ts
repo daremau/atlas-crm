@@ -18,6 +18,9 @@ export function createHttpLoggerOptions(
   const logger = createLogger({
     level: config.logLevel,
     name: "atlas-api",
+    // Pretty single-line logs for local dev; JSON in production and plain JSON under tests
+    // (a destination is always injected there). See @atlas/logger.
+    pretty: destination === undefined && config.nodeEnv !== "production",
     ...(destination === undefined ? {} : { destination }),
   });
   return {

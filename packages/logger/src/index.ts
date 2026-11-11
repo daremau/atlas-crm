@@ -35,6 +35,12 @@ export interface CreateLoggerOptions {
   name?: string;
   /** Where log lines go. Defaults to stdout; tests inject an in-memory stream. */
   destination?: DestinationStream;
+  /**
+   * Human-readable single-line output for local dev (CRM-062). Only applies without an
+   * injected `destination` (tests always inject one, so they never spawn the pretty worker
+   * thread); production stays JSON.
+   */
+  pretty?: boolean;
 }
 
 export function createLogger(options: CreateLoggerOptions): Logger {
@@ -45,9 +51,19 @@ export function createLogger(options: CreateLoggerOptions): Logger {
   if (options.name !== undefined) {
     loggerOptions.name = options.name;
   }
-  return options.destination === undefined
-    ? pino(loggerOptions)
-    : pino(loggerOptions, options.destination);
+  if (options.destination !== undefined) {
+    return pino(loggerOptions, options.destination);
+  }
+  if (options.pretty === true) {
+    return pino({
+      ...loggerOptions,
+      transport: {
+        target: "pino-pretty",
+        options: { colorize: true, singleLine: true },
+      },
+    });
+  }
+  return pino(loggerOptions);
 }
 
 export type { Logger } from "pino";
