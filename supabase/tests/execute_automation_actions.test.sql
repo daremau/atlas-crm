@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(14);
 
 -- CRM-052 (D-093): the atomic perform-and-complete RPC. Fixtures run as the table owner;
 -- caller-behavior tests switch role explicitly.
@@ -95,6 +95,21 @@ select throws_ok(
     '[]'::jsonb, null)$$,
   'P0001', 'AUTOMATION_EXECUTION_NOT_FOUND',
   'another tenant cannot complete the execution');
+
+-- CRM-054 (F-054-1): a non-member assignee fails closed on the composite FK instead of dangling.
+-- Fresh execution so the claim runs against PENDING.
+insert into public.automation_executions (id, organization_id, rule_id, event_id) values
+  ('00000000-0000-0000-0000-000000000042', current_setting('test.org_z')::uuid,
+   '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000052');
+select throws_ok(
+  $$select public.execute_automation_actions(
+    current_setting('test.org_z')::uuid, '00000000-0000-0000-0000-000000000042',
+    '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000052',
+    '[{"title": "Stale assignee", "description": null, "assigned_to": "00000000-0000-0000-0000-000000000099", "created_by": null, "priority": "MEDIUM", "due_in_days": null}]'::jsonb,
+    '00000000-0000-0000-0000-000000000061')$$,
+  '23503', 'insert or update on table "tasks" violates foreign key constraint "tasks_assignee_fkey"',
+  'a non-member assignee violates the composite FK');
+select is((select status::text from public.automation_executions where id = '00000000-0000-0000-0000-000000000042'), 'PENDING', 'the failed claim leaves the execution PENDING');
 
 select * from finish();
 rollback;

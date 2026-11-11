@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-054 Full RLS audit
+CRM-055 Authorization audit
 
 ---
 
@@ -84,7 +84,7 @@ CRM-054 Full RLS audit
 - [x] CRM-051 Automation evaluator
 - [x] CRM-052 Automation idempotency
 - [x] CRM-053 Create-task action
-- [ ] CRM-054 Full RLS audit
+- [x] CRM-054 Full RLS audit
 - [ ] CRM-055 Authorization audit
 - [ ] CRM-056 Rate limits
 - [ ] CRM-057 HTTP hardening
@@ -276,6 +276,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-094 Automation-created tasks arrive with audit and timeline entries (CRM-053).** `execute_automation_actions` was extended in place (same signature/grants) to write, per action in the same transaction: a `task.created` audit row (actor = the action's `created_by`, before null, after `{title, status, priority, assignedTo, dealId}`, never the description) and a SYSTEM activity on the triggering deal (`{kind: task.created, taskId, title, ruleId}`). Assignees resolve at execution time (`deal_owner` = current deal owner, `rule_creator` = rule creator; null either way means unassigned) and double as the audit/activity actor. No `task.created` rows exist for API-created tasks — out of scope.
 
+- **D-095 Full RLS audit method and corrections (CRM-054).** Audited live (`pg_policies`, grants, indexes, function volatility/grants), not the docs. Findings F-054-1 to F-054-5 in `docs/security.md`: (1) D-093 mis-stated the assignee FK — `tasks_assignee_fkey` exists (composite, `ON DELETE SET NULL`), so stale assignees fail closed with 23503 (new pgTAP proof), superseding that sentence; (2) rls-audit.md mislabeled three invoker functions as definers (fixed); (3) rls-audit.md drift fixed (`get_dashboard` row, SYSTEM-writer claims, header); (4) new `automation_executions_org_event_idx` migration for the executor sweep (the only missing policy/query index); (5) `activities` org-scan indexing deferred to CRM-075/076. Coverage map and enforcement layers now live in `docs/security.md` (the issue's acceptance artifact).
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -417,3 +419,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-10: CRM-051 implemented on branch `crm-051-automation-evaluator`: worker `automations/` (pure `evaluateConditions`, `dealValueToMoney` bridge, `AutomationRepository` with strict row parsing + org-scoped rule/deal/execution queries, `evaluateDealStageChanged` orchestration), `deal.stage_changed` handler evaluates after validation with PENDING execution writes, registry/main wiring, unit tests (predicates/boundaries/AND/case, money bridge, evaluator match/no-match/deal-gone, row-schema negatives), worker integration `automations.int.test.ts` (prefix `w51`: real move → PENDING exactly for the matching enabled rule, redelivery creates nothing, disabled/non-matching gain none; rules created as the owner through RLS since the CHECK helper is `authenticated`-only). See D-092. Verified: forced 36/36 gates, full `test:integration` (queue 6/6, worker 17/17, api 714/714). Next: CRM-052.
 - 2026-11-11: CRM-052 implemented on branch `crm-052-automation-idempotency`: migration `execute_automation_actions` (row lock + multi-action task inserts + COMPLETED in one transaction, explicit tenant check, service-role-only grant) + pgTAP (atomicity, idempotent re-run, missing-row skip, cross-tenant raise, grants), `AUTOMATION_EXECUTION_NOT_FOUND` registry code, worker `AutomationExecutor` (PENDING sweep with rule join, assignee resolution, per-execution isolation, FAILED mapping, codeless rethrow) with unit tests, handler duplicate-path sweep + executor wiring, `automation-execution.int.test.ts` (prefix `w52`: one task + COMPLETED, redelivery and concurrent sweeps create nothing, deal-gone FAILED), anon drift entry, rls-audit row. Test-found fixes: `removeFinished` helper (remove raced the worker's active lock now that handlers do more), CRM-051 test updated to COMPLETED expectations, PENDING-vs-COMPLETED race made eventual. See D-093. Verified: forced 36/36 gates, `db:test` PASS, full `test:integration` (queue 6/6, worker 20/20, api 715/715). Next: CRM-053.
 - 2026-11-11: CRM-053 implemented on branch `crm-053-create-task-action`: migration replacing `execute_automation_actions` (per-action task + `task.created` audit + SYSTEM `task.created` activity in one transaction, guarded deal link), pgTAP extended to 12 (audit/activity shape, none on re-run), README execution paragraph with assignee semantics, worker E2E `automation-execution.int.test.ts` (Proposal + gt 20000 on a 25001 deal → task with config/assignee/deal link + audit + activity). See D-094. No Playwright spec: the e2e stack runs no worker. Verified: `db:test` PASS, no `db:types` diff. Next: CRM-054.
+- 2026-11-11: CRM-054 implemented on branch `crm-054-full-rls-audit`: live-DB audit of all 18 public tables (policies, grants, indexes, helper volatility, definer allow-list, storage bucket/policies) against `docs/security/rls-audit.md`; new `docs/security.md` (layers, coverage map, findings F-054-1–F-054-5); drift fixes in rls-audit.md; migration `automation_executions_org_event_idx`; pgTAP fail-closed assignee proof (14 assertions); anon drift untouched (no new RPC). See D-095. Verified: `db:test` PASS. Next: CRM-055.
