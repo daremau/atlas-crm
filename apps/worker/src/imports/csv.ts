@@ -111,6 +111,11 @@ export async function* parseContactCsv(
     info: true,
     // Inconsistent field counts are a malformed file, not something to guess around.
     relax_column_count: false,
+    // One record may buffer up to this many bytes (CRM-059, D-100): ~50x any legitimate row
+    // (six short fields) while far below the 10 MiB file cap, so a multi-megabyte field fails
+    // fast with a user-fixable error instead of ballooning per-record memory. Exceeding raises
+    // CsvError, which `malformed()` below turns into ImportCsvError (FAILED, no retry).
+    max_record_size: 1048576,
   });
   const input = source instanceof Readable ? source : Readable.from(source);
   // `pipe` does not forward source errors; without this a download/generator failure would emit

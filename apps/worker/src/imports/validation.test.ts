@@ -72,6 +72,21 @@ describe("validateContactRow", () => {
     if (!result.ok) expect(result.reason).toBe("Enter an email address");
   });
 
+  it("stores formula-looking values verbatim (output layers escape, not the import)", () => {
+    // `=1+1` is a legal name: React escapes it in the UI and the reject report prefixes it on
+    // write (CRM-046), and no export feature exists to re-arm it — so the import keeps what the
+    // user gave instead of corrupting data by guessing intent.
+    const result = validateContactRow(row({ firstName: "=1+1", email: "a@x.com" }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.firstName).toBe("=1+1");
+  });
+
+  it("rejects an over-long field with the column reason", () => {
+    const result = validateContactRow(row({ firstName: "A".repeat(300), email: "a@x.com" }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain("First name must be 100 characters or fewer");
+  });
+
   it("deduplicates repeated messages", () => {
     const result = validateContactRow(
       row({ firstName: "a".repeat(101), lastName: "b".repeat(101) }),

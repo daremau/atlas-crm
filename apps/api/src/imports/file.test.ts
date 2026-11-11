@@ -100,6 +100,30 @@ describe("validateImportFile", () => {
     );
   });
 
+  it("rejects non-UTF8 bytes instead of storing mojibake", () => {
+    // latin-1 `caf\xe9`: 0xe9 alone is not valid UTF-8.
+    const buffer = Buffer.concat([
+      Buffer.from("first_name,email\nAda,", "utf8"),
+      Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]),
+    ]);
+    try {
+      validateImportFile(upload({ buffer, size: buffer.length }));
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError);
+      expect((error as DomainError).code).toBe("IMPORT_FILE_INVALID");
+      expect((error as DomainError).detail).toContain("UTF-8");
+      return;
+    }
+    throw new Error("expected DomainError IMPORT_FILE_INVALID");
+  });
+
+  it("accepts multibyte UTF-8 text", () => {
+    const buffer = Buffer.from("first_name,email\nZoë,zoe@example.com\n", "utf8");
+    expect(validateImportFile(upload({ buffer, size: buffer.length })).filename).toBe(
+      "contacts.csv",
+    );
+  });
+
   it("rejects anything over the 10 MiB bucket limit", () => {
     expectCode(
       () =>
