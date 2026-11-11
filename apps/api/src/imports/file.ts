@@ -69,6 +69,13 @@ export function validateImportFile(file: UploadedFileLike | undefined): Validate
   if (file.size === 0 || file.buffer.length === 0) {
     throw invalid("The file is empty.");
   }
+  // Strict UTF-8 (CRM-059): anything else would decode to replacement characters and store
+  // mojibake. Transcoding would mean guessing the source encoding, so a clear rejection wins.
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(file.buffer);
+  } catch {
+    throw invalid("The file must be UTF-8 encoded.");
+  }
   if (file.buffer.includes(0)) {
     throw invalid("The file does not look like text CSV.");
   }

@@ -115,4 +115,24 @@ describe("parseContactCsv", () => {
     const error = await errorOf('first_name,email\n"Ada,ada@example.com\n');
     expect(error.message).toContain("Malformed CSV");
   });
+
+  it("rejects a record over the 1 MiB bound instead of buffering it", async () => {
+    const error = await errorOf(`first_name,email\n${"A".repeat(2 * 1048576)},a@x.com\n`);
+    expect(error.message).toContain("Malformed CSV");
+  });
+
+  it("streams a very long field that still parses, for validation to judge", async () => {
+    const long = "A".repeat(100000);
+    const rows = await collect(`first_name,email\n${long},a@x.com\n`);
+    expect(rows[0]?.values.firstName).toBe(long);
+  });
+
+  it("ignores hundreds of unknown columns and imports the known one", async () => {
+    const header = ["email", ...Array.from({ length: 200 }, (_, i) => `extra_${String(i)}`)].join(
+      ",",
+    );
+    const values = ["a@x.com", ...Array.from({ length: 200 }, () => "x")].join(",");
+    const rows = await collect(`${header}\n${values}\n`);
+    expect(rows[0]?.values).toMatchObject({ email: "a@x.com" });
+  });
 });

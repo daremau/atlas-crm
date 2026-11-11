@@ -170,6 +170,22 @@ describe("POST /organizations/:orgId/imports", () => {
     expect(await adminCount()).toBe(before);
   });
 
+  it("rejects non-UTF8 bytes before creating a record", async () => {
+    const before = await adminCount();
+    const buffer = Buffer.concat([
+      Buffer.from("first_name,email\nAda,", "utf8"),
+      Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]),
+    ]);
+    const res = await api()
+      .post(base())
+      .set(bearer(owner))
+      .set("X-Request-ID", "req_import_test")
+      .attach("file", buffer, { filename: "contacts.csv", contentType: "text/csv" });
+    expect(res.status).toBe(400);
+    expect((res.body as { code: string }).code).toBe("IMPORT_FILE_INVALID");
+    expect(await adminCount()).toBe(before);
+  });
+
   it("rejects a non-CSV extension", async () => {
     const res = await upload(owner, "contacts.txt", "text/csv");
     expect(res.status).toBe(400);
