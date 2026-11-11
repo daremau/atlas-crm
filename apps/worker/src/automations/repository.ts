@@ -15,6 +15,8 @@ export interface AutomationRuleRecord {
   id: string;
   organizationId: string;
   name: string;
+  enabled: boolean;
+  createdBy: string | null;
   conditions: AutomationCondition[];
   actions: AutomationAction[];
 }
@@ -38,6 +40,10 @@ export function parseAutomationRuleRow(row: unknown): AutomationRuleRecord {
   if (typeof record["id"] !== "string") throw fail("id is not a string");
   if (typeof record["organization_id"] !== "string") throw fail("organization_id is not a string");
   if (typeof record["name"] !== "string") throw fail("name is not a string");
+  if (typeof record["enabled"] !== "boolean") throw fail("enabled is not a boolean");
+  if (record["created_by"] !== null && typeof record["created_by"] !== "string") {
+    throw fail("created_by is neither null nor a string");
+  }
   const trigger = automationTriggerTypeSchema.safeParse(record["trigger_type"]);
   if (!trigger.success) throw fail("trigger_type is not supported");
   const conditions = automationConditionsSchema.safeParse(record["conditions"]);
@@ -48,6 +54,8 @@ export function parseAutomationRuleRow(row: unknown): AutomationRuleRecord {
     id: record["id"],
     organizationId: record["organization_id"],
     name: record["name"],
+    enabled: record["enabled"],
+    createdBy: record["created_by"],
     conditions: conditions.data,
     actions: actions.data,
   };
@@ -68,7 +76,7 @@ export class AutomationRepository {
   async listEnabledRules(organizationId: string): Promise<AutomationRuleRecord[]> {
     const { data, error } = await this.client
       .from("automation_rules")
-      .select("id, organization_id, name, trigger_type, conditions, actions")
+      .select("id, organization_id, name, enabled, created_by, trigger_type, conditions, actions")
       .eq("organization_id", organizationId)
       .eq("enabled", true)
       .eq("trigger_type", "deal.stage_changed")

@@ -1,0 +1,76 @@
+begin;
+select plan(8);
+
+-- CRM-052 (D-093): the atomic perform-and-complete RPC. Fixtures run as the table owner;
+-- caller-behavior tests switch role explicitly.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'c@example.com', now());
+
+create function pg_temp.act_as(p_user uuid) returns void language sql as
+$$ select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true) $$;
+
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
+select public.create_organization('Org Z', 'org-z-exec');
+reset role;
+select set_config('test.org_z', (select id::text from public.organizations where slug = 'org-z-exec'), true);
+select set_config('test.user_z', '00000000-0000-0000-0000-0000000000c1', true);
+
+-- A rule with one action, an event, and its PENDING execution.
+insert into public.automation_rules (id, organization_id, name, conditions, actions) values
+  ('00000000-0000-0000-0000-000000000021', current_setting('test.org_z')::uuid, 'Review',
+   '[{"field": "stage", "operator": "equals", "value": "00000000-0000-0000-0000-000000000031"}]',
+   '[{"type": "create_task", "title": "Manager review required", "assignee": "rule_creator"}]');
+insert into public.automation_executions (id, organization_id, rule_id, event_id) values
+  ('00000000-0000-0000-0000-000000000041', current_setting('test.org_z')::uuid,
+   '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000051');
+
+-- Only service_role executes the function.
+select is(has_function_privilege('anon', 'public.execute_automation_actions(uuid, uuid, uuid, uuid, jsonb, uuid)', 'execute'), false, 'anon cannot execute execute_automation_actions');
+select is(has_function_privilege('authenticated', 'public.execute_automation_actions(uuid, uuid, uuid, uuid, jsonb, uuid)', 'execute'), false, 'authenticated cannot execute execute_automation_actions');
+
+-- Happy path: one task linked to the deal plus a COMPLETED execution, atomically.
+select results_eq(
+  $$select out_completed from public.execute_automation_actions(
+    current_setting('test.org_z')::uuid, '00000000-0000-0000-0000-000000000041',
+    '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000051',
+    '[{"title": "Manager review required", "description": null, "assigned_to": null, "created_by": null, "priority": "HIGH", "due_in_days": 3}]'::jsonb,
+    null)$$,
+  $$values (true)$$,
+  'first claim completes');
+select results_eq(
+  $$select title, e.status from public.tasks t join public.automation_executions e on e.organization_id = t.organization_id where e.id = '00000000-0000-0000-0000-000000000041'$$,
+  $$values ('Manager review required'::text, 'COMPLETED'::text)$$,
+  'the task and the completion land together');
+
+-- Re-running is a no-op, not a second task.
+select results_eq(
+  $$select out_completed, out_task_ids from public.execute_automation_actions(
+    current_setting('test.org_z')::uuid, '00000000-0000-0000-0000-000000000041',
+    '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000051',
+    '[{"title": "Manager review required", "description": null, "assigned_to": null, "created_by": null, "priority": "HIGH", "due_in_days": 3}]'::jsonb,
+    null)$$,
+  $$values (false, '{}'::uuid[])$$,
+  'a completed execution is never performed twice');
+select is((select count(*)::int from public.tasks where organization_id = current_setting('test.org_z')::uuid), 1, 'still exactly one task');
+
+-- Unknown execution ids skip quietly (rule deleted mid-flight cascades to this).
+select results_eq(
+  $$select out_completed from public.execute_automation_actions(
+    current_setting('test.org_z')::uuid, gen_random_uuid(),
+    '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000051',
+    '[]'::jsonb, null)$$,
+  $$values (false)$$,
+  'a missing execution completes nothing');
+
+-- Cross-tenant calls raise instead of completing.
+select throws_ok(
+  $$select public.execute_automation_actions(
+    '00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-000000000041',
+    '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000051',
+    '[]'::jsonb, null)$$,
+  'P0001', 'AUTOMATION_EXECUTION_NOT_FOUND',
+  'another tenant cannot complete the execution');
+
+select * from finish();
+rollback;

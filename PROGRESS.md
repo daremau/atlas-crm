@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-052 Automation idempotency
+CRM-053 Create-task action
 
 ---
 
@@ -82,7 +82,7 @@ CRM-052 Automation idempotency
 - [x] CRM-049 Automation API
 - [x] CRM-050 Automation UI
 - [x] CRM-051 Automation evaluator
-- [ ] CRM-052 Automation idempotency
+- [x] CRM-052 Automation idempotency
 - [ ] CRM-053 Create-task action
 - [ ] CRM-054 Full RLS audit
 - [ ] CRM-055 Authorization audit
@@ -272,6 +272,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-092 The evaluator records the trigger; claiming and effects come later (CRM-051).** Evaluating `deal.stage_changed` loads enabled rules for the event org, evaluates pure predicates (`evaluateConditions`: stage-equals case-insensitive, value gt/gte via `compareMoney`, AND), and writes one PENDING `automation_executions` row per match with an ignore-conflict upsert on `(rule_id, event_id)` — so redelivery creates nothing even before the delivery-dedupe acks it. Performing actions is CRM-053 and idempotent claiming is CRM-052. The payload carries no amount (D-058), so the evaluator loads the deal value itself and bridges PostgREST's JSON number to a decimal string with `dealValueToMoney` (finite non-negative plain-decimal number → `normalizeMoney(String(n))`; exact for all `numeric(14,2)` values, no float arithmetic, anything else → `PermanentError`). A deal gone mid-flight warns + skips (CRM-035 precedent); an unparsable rule row fails loudly (`PermanentError` naming the rule) instead of silently disabling owner configuration.
 
+- **D-093 Exactly-once execution is the claim inside the perform transaction (CRM-052).** `execute_automation_actions` locks the execution row and performs every action of the rule plus COMPLETED in one transaction: missing rows (rule deleted → cascade) and non-PENDING rows (a concurrent claimer won) return `completed=false` instead of a second set of tasks, and the tenant is checked explicitly since the service role bypasses RLS. Coded failures (domain codes, constraint violations) mark FAILED with the message; only codeless errors (the database itself unreachable) propagate for BullMQ retry. The handler sweeps pending executions after evaluation AND on the duplicate-delivery path, so a crash between PENDING-insert and execution can never orphan work. Disabled rules are left PENDING with a warning (latest owner intent wins). CRM-053 owns audit/activity entries and the production E2E.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -411,3 +413,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-09: CRM-049 implemented on branch `crm-049-automation-api`: `automationVersionRequestSchema`; `AutomationsModule` (controller with list/create/get/patch/enable/disable/delete all under `automations.manage`, service with cursor + idempotent toggles + logging, repository with explicit org filters, Zod-parsed reads and version-checked updates), OpenAPI entries/components, route-audit snapshot, authz-matrix probes (OWNER/ADMIN only), integration `automations.int.test.ts` (9 tests: defaults, list/get, version conflict, invalid payloads, idempotent toggles, 404s, manager/rep 403, outsider 404, admin, delete, paging), README API section. See D-090. Verified: authz matrix 327, automations 9, openapi suite. Next: CRM-050.
 - 2026-11-09: CRM-050 implemented on branch `crm-050-automation-ui`: `features/automations` (server API helpers, form builder/format helpers with tests, Server Actions for create/update/toggle/delete), `/app/automations` list with summaries/toggle/delete/confirm/paging, `/app/automations/new` and `/[ruleId]` sharing `RuleForm`, capability-gated nav item and page access panels, loading skeleton, Playwright `automations.spec.ts` (2 tests: full CRUD UI + manager denial; axe/390px). See D-091. Verified: web unit 363, web build, Playwright automations 2/2. Next: CRM-051.
 - 2026-11-10: CRM-051 implemented on branch `crm-051-automation-evaluator`: worker `automations/` (pure `evaluateConditions`, `dealValueToMoney` bridge, `AutomationRepository` with strict row parsing + org-scoped rule/deal/execution queries, `evaluateDealStageChanged` orchestration), `deal.stage_changed` handler evaluates after validation with PENDING execution writes, registry/main wiring, unit tests (predicates/boundaries/AND/case, money bridge, evaluator match/no-match/deal-gone, row-schema negatives), worker integration `automations.int.test.ts` (prefix `w51`: real move → PENDING exactly for the matching enabled rule, redelivery creates nothing, disabled/non-matching gain none; rules created as the owner through RLS since the CHECK helper is `authenticated`-only). See D-092. Verified: forced 36/36 gates, full `test:integration` (queue 6/6, worker 17/17, api 714/714). Next: CRM-052.
+- 2026-11-11: CRM-052 implemented on branch `crm-052-automation-idempotency`: migration `execute_automation_actions` (row lock + multi-action task inserts + COMPLETED in one transaction, explicit tenant check, service-role-only grant) + pgTAP (atomicity, idempotent re-run, missing-row skip, cross-tenant raise, grants), `AUTOMATION_EXECUTION_NOT_FOUND` registry code, worker `AutomationExecutor` (PENDING sweep with rule join, assignee resolution, per-execution isolation, FAILED mapping, codeless rethrow) with unit tests, handler duplicate-path sweep + executor wiring, `automation-execution.int.test.ts` (prefix `w52`: one task + COMPLETED, redelivery and concurrent sweeps create nothing, deal-gone FAILED), anon drift entry, rls-audit row. Test-found fixes: `removeFinished` helper (remove raced the worker's active lock now that handlers do more), CRM-051 test updated to COMPLETED expectations, PENDING-vs-COMPLETED race made eventual. See D-093. Verified: forced 36/36 gates, `db:test` PASS, full `test:integration` (queue 6/6, worker 20/20, api 715/715). Next: CRM-053.

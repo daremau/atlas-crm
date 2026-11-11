@@ -5,6 +5,7 @@ import type { Logger } from "@atlas/logger";
 import type { DealStageChangedEvent, JobEnvelope } from "@atlas/contracts";
 import { PermanentError } from "@atlas/queue";
 import { makeDealStageChangedHandler } from "./deal-stage-changed.js";
+import type { AutomationExecutor } from "../automations/executor.js";
 import type { AutomationRepository } from "../automations/repository.js";
 import type { EventDeliveryRepository } from "./deliveries.js";
 
@@ -61,8 +62,11 @@ function setup(first: boolean): {
     getDealValue: () => Promise.resolve("10.00"),
     createPendingExecutions: () => Promise.resolve({ created: 0 }),
   } as unknown as AutomationRepository;
+  const executor = {
+    executeDue: () => Promise.resolve({ executed: 0, skipped: 0, failed: 0 }),
+  } as unknown as AutomationExecutor;
   return {
-    handler: makeDealStageChangedHandler(repo, automations, logger),
+    handler: makeDealStageChangedHandler(repo, automations, executor, logger),
     lines,
     logger,
     recordDelivery,

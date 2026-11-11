@@ -41,6 +41,7 @@ export const ERROR_CODES = {
   LAST_OWNER: { status: 409, title: "An organization must keep at least one owner" },
   ORGANIZATION_SLUG_TAKEN: { status: 409, title: "Organization slug already taken" },
   DEAL_ARCHIVED: { status: 409, title: "Archived deals cannot be moved" },
+  AUTOMATION_EXECUTION_NOT_FOUND: { status: 404, title: "Automation execution not found" },
   TASK_ARCHIVED: { status: 409, title: "Archived tasks cannot be completed or reopened" },
   VERSION_CONFLICT: { status: 409, title: "This record changed since you loaded it" },
   IMPORT_FILE_INVALID: { status: 400, title: "Upload a non-empty CSV file" },

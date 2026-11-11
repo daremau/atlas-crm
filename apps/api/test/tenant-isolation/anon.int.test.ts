@@ -131,6 +131,15 @@ const RPC_CALLS = {
   get_dashboard: () => anon.rpc("get_dashboard", { p_org_id: ZERO }),
   claim_outbox_events: () => anon.rpc("claim_outbox_events", { p_limit: 1 }),
   fail_outbox_event: () => anon.rpc("fail_outbox_event", { p_id: ZERO, p_error: "x" }),
+  execute_automation_actions: () =>
+    anon.rpc("execute_automation_actions", {
+      p_org_id: ZERO,
+      p_execution_id: ZERO,
+      p_rule_id: ZERO,
+      p_event_id: ZERO,
+      p_actions: [],
+      p_deal_id: ZERO,
+    }),
   fail_import_job: () =>
     anon.rpc("fail_import_job", { p_org_id: ZERO, p_import_id: ZERO, p_error: "x" }),
   find_import_duplicates: () =>

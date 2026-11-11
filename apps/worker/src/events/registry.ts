@@ -1,5 +1,6 @@
 import type { Logger } from "@atlas/logger";
 import { makeDealStageChangedHandler } from "./deal-stage-changed.js";
+import type { AutomationExecutor } from "../automations/executor.js";
 import type { AutomationRepository } from "../automations/repository.js";
 import type { EventDeliveryRepository } from "./deliveries.js";
 import type { HandlerRegistry } from "../dispatcher.js";
@@ -11,9 +12,10 @@ import type { HandlerRegistry } from "../dispatcher.js";
 export function createEventHandlers(
   deliveries: EventDeliveryRepository,
   automations: AutomationRepository,
+  executor: AutomationExecutor,
   logger: Logger,
 ): HandlerRegistry {
   return {
-    "deal.stage_changed": makeDealStageChangedHandler(deliveries, automations, logger),
+    "deal.stage_changed": makeDealStageChangedHandler(deliveries, automations, executor, logger),
   };
 }

@@ -15,6 +15,7 @@ import { startWorkerApp } from "../src/worker-app.js";
 import type { WorkerApp } from "../src/worker-app.js";
 import { EventDeliveryRepository } from "../src/events/deliveries.js";
 import { AutomationRepository } from "../src/automations/repository.js";
+import { AutomationExecutor } from "../src/automations/executor.js";
 import { createEventHandlers } from "../src/events/registry.js";
 import { createServiceRoleClient } from "../src/events/service-client.js";
 
@@ -61,6 +62,27 @@ async function waitFor(predicate: () => boolean): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
+/**
+ * Removes a finished job so the same envelope can be published again (CRM-052): BullMQ
+ * dedupes a retained jobId without a new delivery, and removing while the worker still holds
+ * the lock races — so this waits for a terminal state first. Models the dispatcher's
+ * publish-then-crash redelivery window.
+ */
+async function removeFinished(jobId: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const job = await control.getJob(jobId);
+    if (job === undefined) return;
+    const state = await job.getState();
+    if (state === "completed" || state === "failed") {
+      await job.remove();
+      return;
+    }
+    if (Date.now() > deadline) throw new Error("timed out waiting for job completion");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 
 let config: WorkerConfig;
 let control: Queue;
@@ -158,12 +180,14 @@ beforeAll(async () => {
   const captured = memoryLogger();
   logger = captured.logger;
   lines = captured.lines;
-  const deliveries = new EventDeliveryRepository(createServiceRoleClient(config));
-  const automations = new AutomationRepository(createServiceRoleClient(config), logger);
+  const serviceClient = createServiceRoleClient(config);
+  const deliveries = new EventDeliveryRepository(serviceClient);
+  const automations = new AutomationRepository(serviceClient, logger);
+  const executor = new AutomationExecutor(serviceClient, logger);
   app = await startWorkerApp(config, {
     queue: new BullMQJobQueue({ redisUrl: REDIS_URL, prefix: PREFIX }),
     logger,
-    handlers: createEventHandlers(deliveries, automations, logger),
+    handlers: createEventHandlers(deliveries, automations, executor, logger),
   });
 }, 30_000);
 
@@ -186,7 +210,7 @@ describe("deal.stage_changed end to end", () => {
     // The dispatcher's crash window redelivers the same jobId: acknowledged, never re-handled.
     // (The completed job is removed first: BullMQ dedupes a still-retained jobId without a new
     // delivery, which is queue behavior covered in @atlas/queue — here we model the redelivery.)
-    await control.getJob(envelope.jobId).then((job) => job?.remove());
+    await removeFinished(envelope.jobId);
     await publisher.publish("domain-events", envelope);
     await waitFor(() => duplicateCount(envelope.jobId) === 1);
     await new Promise((resolve) => setTimeout(resolve, 500));

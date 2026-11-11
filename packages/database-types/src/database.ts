@@ -1092,6 +1092,20 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      execute_automation_actions: {
+        Args: {
+          p_actions: Json;
+          p_deal_id: string;
+          p_event_id: string;
+          p_execution_id: string;
+          p_org_id: string;
+          p_rule_id: string;
+        };
+        Returns: {
+          out_completed: boolean;
+          out_task_ids: string[];
+        }[];
+      };
       fail_import_job: {
         Args: { p_error: string; p_import_id: string; p_org_id: string };
         Returns: {
