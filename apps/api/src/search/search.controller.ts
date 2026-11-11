@@ -5,6 +5,7 @@ import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { RequestUser } from "../auth/request-user.js";
 import { ZodValidationPipe } from "../common/errors/zod-validation.pipe.js";
 import { OrgScoped } from "../organizations/membership/org-scoped.decorator.js";
+import { RateLimit } from "../rate-limit/rate-limit.decorator.js";
 import { RequireCapability } from "../organizations/membership/require-capability.decorator.js";
 import { SearchService } from "./search.service.js";
 
@@ -13,6 +14,7 @@ import { SearchService } from "./search.service.js";
 // for an unknown organization. The route audit and the endpoint x role matrix keep this honest.
 @Controller("organizations/:orgId/search")
 @OrgScoped()
+@RateLimit({ limit: 60, windowSec: 60 })
 export class SearchController {
   constructor(private readonly search: SearchService) {}
 

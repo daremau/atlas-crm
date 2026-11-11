@@ -200,6 +200,10 @@ Roles map to capabilities in exactly one place, `authz` in `packages/contracts` 
 
 Three guards keep this honest (D-040): an ESLint rule rejects comparing against role names such as `"OWNER"` outside tests ("Compare capabilities, not roles"), a route-audit test asserts every `:orgId` route declares a known capability, and an endpoint x role integration matrix runs against local Supabase.
 
+### API rate limits
+
+Expensive endpoints are Redis-backed fixed windows (CRM-056, D-097): search and dashboard admit 60 requests per minute per user, import uploads 30 per hour per user. Denials answer `429 RATE_LIMITED` Problem Details with a `Retry-After` header (seconds until reset). Keys are per-user-per-route (client IP for unauthenticated callers); the import polling GETs stay unlimited. A Redis outage fails open with a warning — limits are defence in depth, never availability. Auth endpoints are limited by Supabase itself (`sign_in_sign_ups = 30` per 5 min per IP in `supabase/config.toml`).
+
 ### Members (API)
 
 Organization-scoped routes (`/api/v1/organizations/:orgId/...`) go through `OrganizationMembershipGuard` (malformed id: `400`; non-member: `404`, D-025) and `CapabilityGuard` (member without the capability: `403 FORBIDDEN`, D-032). Roles map to capabilities in one place, `packages/contracts/src/authz.ts`.

@@ -25,6 +25,7 @@ import type { RequestUser } from "../auth/request-user.js";
 import { ZodValidationPipe } from "../common/errors/zod-validation.pipe.js";
 import { getRequestId } from "../common/request-id/request-id.js";
 import { OrgScoped } from "../organizations/membership/org-scoped.decorator.js";
+import { RateLimit } from "../rate-limit/rate-limit.decorator.js";
 import { RequireCapability } from "../organizations/membership/require-capability.decorator.js";
 import type { UploadedFileLike } from "./file.js";
 import { ImportsService } from "./imports.service.js";
@@ -50,6 +51,9 @@ export class ImportsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequireCapability("imports.write")
+  // Uploads are heavyweight (10 MiB parse + queue + worker): 30 per hour per user. The polling
+  // GETs stay unlimited so progress screens keep working under the limit.
+  @RateLimit({ limit: 30, windowSec: 3600 })
   @UseInterceptors(
     FileInterceptor("file", {
       limits: { fileSize: IMPORT_MAX_FILE_BYTES, files: 1 },

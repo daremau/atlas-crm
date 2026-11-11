@@ -46,6 +46,7 @@ export const ERROR_CODES = {
   VERSION_CONFLICT: { status: 409, title: "This record changed since you loaded it" },
   IMPORT_FILE_INVALID: { status: 400, title: "Upload a non-empty CSV file" },
   IMPORT_START_FAILED: { status: 502, title: "The import could not be started" },
+  RATE_LIMITED: { status: 429, title: "Too many requests" },
   PAYLOAD_TOO_LARGE: { status: 413, title: "Payload too large" },
   INTERNAL_ERROR: { status: 500, title: "Internal server error" },
 } as const;

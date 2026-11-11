@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-056 Rate limits
+CRM-057 HTTP hardening
 
 ---
 
@@ -86,7 +86,7 @@ CRM-056 Rate limits
 - [x] CRM-053 Create-task action
 - [x] CRM-054 Full RLS audit
 - [x] CRM-055 Authorization audit
-- [ ] CRM-056 Rate limits
+- [x] CRM-056 Rate limits
 - [ ] CRM-057 HTTP hardening
 - [ ] CRM-058 Storage security tests
 - [ ] CRM-059 CSV security tests
@@ -280,6 +280,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-096 Authorization inventory is generated from the running app (CRM-055).** `docs/authorization.md` carries a route table rendered by `renderInventory` (`test/support/inventory.ts`) from `discoverRoutes` + `rolesWith`; `authz-inventory.test.ts` diffs the committed region and rewrites it under `UPDATE_AUTHZ_INVENTORY=1`. A second test asserts every capability is routed or listed as service-enforced (`members.manage_owners` only) — this would have caught F-055-1, the dead `organization.manage` permission (map-only, OWNER/ADMIN, enforced nowhere) removed in this issue.
 
+- **D-097 API rate limits are fixed windows in Redis with fail-open (CRM-056).** `@RateLimit` declares `{limit, windowSec}` per handler/class; a global guard keys `rl:<method> <path>:user:<id>` (IP fallback, so no guard ordering with AuthGuard) and answers 429 `RATE_LIMITED` Problem Details with `Retry-After`. One Lua script (INCR + EXPIRE-on-first + TTL) keeps the check to one round trip with no leakable keys. Tiers: search/dashboard 60/min, import uploads 30/hour (polling GETs unlimited). Any Redis error warns and allows — limits are defence in depth, and an outage must not take down the API. Auth endpoints stay on Supabase's own limits (`config.toml`). New runtime dep: `ioredis@6.0.0` (exact, already in the tree via the queue).
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -423,3 +425,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-11: CRM-053 implemented on branch `crm-053-create-task-action`: migration replacing `execute_automation_actions` (per-action task + `task.created` audit + SYSTEM `task.created` activity in one transaction, guarded deal link), pgTAP extended to 12 (audit/activity shape, none on re-run), README execution paragraph with assignee semantics, worker E2E `automation-execution.int.test.ts` (Proposal + gt 20000 on a 25001 deal → task with config/assignee/deal link + audit + activity). See D-094. No Playwright spec: the e2e stack runs no worker. Verified: `db:test` PASS, no `db:types` diff. Next: CRM-054.
 - 2026-11-11: CRM-054 implemented on branch `crm-054-full-rls-audit`: live-DB audit of all 18 public tables (policies, grants, indexes, helper volatility, definer allow-list, storage bucket/policies) against `docs/security/rls-audit.md`; new `docs/security.md` (layers, coverage map, findings F-054-1–F-054-5); drift fixes in rls-audit.md; migration `automation_executions_org_event_idx`; pgTAP fail-closed assignee proof (14 assertions); anon drift untouched (no new RPC). See D-095. Verified: `db:test` PASS. Next: CRM-055.
 - 2026-11-11: CRM-055 implemented on branch `crm-055-authorization-audit`: endpoint-by-endpoint review (60 routes; assignments all correct; `*.own` enforced in services + RLS; non-org routes scoped right); removed dead `organization.manage` (F-055-1) from the map + matrix table; new `docs/authorization.md` with review notes and the generated inventory; `renderInventory` + drift test with env-gated rewrite and the routed-or-listed tripwire. See D-096. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 715/715). Next: CRM-056.
+- 2026-11-11: CRM-056 implemented on branch `crm-056-rate-limits`: `RateLimitModule` (decorator, global guard, Redis Lua fixed-window service with fail-open + `ready()` test helper), `RATE_LIMITED` registry code, `@RateLimit` on search/dashboard (60/60s) and import uploads (30/3600s), unit tests (guard keys/skip/429 shape, placement pins, dead-port fail-open), integration `rate-limit.int.test.ts` (windows/TTL/isolation + 61-search 429 journey), README note. Test-found fix: `ready()` awaits the initial connect (first commands failed fast during the connect window). See D-097. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 719/719). Next: CRM-057.
