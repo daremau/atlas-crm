@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-058 Storage security tests
+CRM-059 CSV security tests
 
 ---
 
@@ -88,7 +88,7 @@ CRM-058 Storage security tests
 - [x] CRM-055 Authorization audit
 - [x] CRM-056 Rate limits
 - [x] CRM-057 HTTP hardening
-- [ ] CRM-058 Storage security tests
+- [x] CRM-058 Storage security tests
 - [ ] CRM-059 CSV security tests
 - [ ] CRM-060 Security documentation
 
@@ -284,6 +284,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-098 HTTP hardening is allow-list CORS + default-helmet + script-free headers (CRM-057).** API: `helmet({contentSecurityPolicy: false})` (no documents to protect) and strict single-origin CORS from `config.webOrigin` (Bearer, no credentials; exposes `X-Request-ID`/`Retry-After`), both in `configureApp` via the injected config so tests exercise the real pipeline. `codeForStatus` maps framework 429 to `RATE_LIMITED`. Web: global `DENY`/`nosniff` plus a script/style-free CSP (frame/object/base/form only — hydration untouched; script nonces are future work). JSON 100kb and 10MiB import limits predate this issue with tests (D-030); the filter never echoes internals in any env.
 
+- **D-099 Storage boundaries hold by first-segment containment (CRM-058).** `storage_org_id` keys policies on the path's first segment, so `..` in later segments cannot escape the uploader's tenant: a dotted name is stored literally under the uploader's prefix, invisible and unfetchable under any other prefix (proven at SQL and API level). Deletes via the Storage API are silent RLS no-ops (`{data: [], error: null}` with the object intact — even for the owner), so tests assert post-state, not responses. Re-upload is 409 for the owner (uniqueness) and 403 for outsiders (RLS first, no existence oracle); upsert/update are 403/RLS-denied. Signed URLs are bearer-scoped to the exact object (anonymous download works, path-swapped URLs fail). The API layer cannot traverse at all: the storage path is generated from the job id and only the last filename segment is kept.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -429,3 +431,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-11: CRM-055 implemented on branch `crm-055-authorization-audit`: endpoint-by-endpoint review (60 routes; assignments all correct; `*.own` enforced in services + RLS; non-org routes scoped right); removed dead `organization.manage` (F-055-1) from the map + matrix table; new `docs/authorization.md` with review notes and the generated inventory; `renderInventory` + drift test with env-gated rewrite and the routed-or-listed tripwire. See D-096. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 715/715). Next: CRM-056.
 - 2026-11-11: CRM-056 implemented on branch `crm-056-rate-limits`: `RateLimitModule` (decorator, global guard, Redis Lua fixed-window service with fail-open + `ready()` test helper), `RATE_LIMITED` registry code, `@RateLimit` on search/dashboard (60/60s) and import uploads (30/3600s), unit tests (guard keys/skip/429 shape, placement pins, dead-port fail-open), integration `rate-limit.int.test.ts` (windows/TTL/isolation + 61-search 429 journey), README note. Test-found fix: `ready()` awaits the initial connect (first commands failed fast during the connect window). See D-097. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 719/719). Next: CRM-057.
 - 2026-11-11: CRM-057 implemented on branch `crm-057-http-hardening`: `helmet@8.3.0` (exact, imports clean under NodeNext) + strict CORS in `configureApp`, 429 filter mapping, web global security headers + script-free CSP, API `http-hardening.int.test.ts` (CORS allow/reject/preflight/plain + helmet/error-shape), filter prod-shape unit test, Playwright `security-headers.spec.ts` (headers + clean console). See D-098. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 725/725), web build, new e2e 1/1. Next: CRM-058.
+- 2026-11-11: CRM-058 implemented on branch `crm-058-storage-security-tests`: pgTAP `storage.test.sql` 21→25 (traversal containment at rest, re-insert conflict); `storage.int.test.ts` +5 (outsider/owner overwrite denials with bytes intact, owner+outsider delete no-ops with objects intact, bidirectional traversal containment, signed-URL bearer scope + path-swap failure); `imports.int.test.ts` hostile-filename proof (generated path, sanitized name, no strays, self-cleaning). Live probes first established the exact server semantics (delete no-op, 409/403 split, traversal literal storage). See D-099. Verified: `db:test` PASS, full integration (queue 6/6, worker 21/21, api 731/731). Next: CRM-059.
