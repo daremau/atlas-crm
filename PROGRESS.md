@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-055 Authorization audit
+CRM-056 Rate limits
 
 ---
 
@@ -85,7 +85,7 @@ CRM-055 Authorization audit
 - [x] CRM-052 Automation idempotency
 - [x] CRM-053 Create-task action
 - [x] CRM-054 Full RLS audit
-- [ ] CRM-055 Authorization audit
+- [x] CRM-055 Authorization audit
 - [ ] CRM-056 Rate limits
 - [ ] CRM-057 HTTP hardening
 - [ ] CRM-058 Storage security tests
@@ -278,6 +278,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-095 Full RLS audit method and corrections (CRM-054).** Audited live (`pg_policies`, grants, indexes, function volatility/grants), not the docs. Findings F-054-1 to F-054-5 in `docs/security.md`: (1) D-093 mis-stated the assignee FK — `tasks_assignee_fkey` exists (composite, `ON DELETE SET NULL`), so stale assignees fail closed with 23503 (new pgTAP proof), superseding that sentence; (2) rls-audit.md mislabeled three invoker functions as definers (fixed); (3) rls-audit.md drift fixed (`get_dashboard` row, SYSTEM-writer claims, header); (4) new `automation_executions_org_event_idx` migration for the executor sweep (the only missing policy/query index); (5) `activities` org-scan indexing deferred to CRM-075/076. Coverage map and enforcement layers now live in `docs/security.md` (the issue's acceptance artifact).
 
+- **D-096 Authorization inventory is generated from the running app (CRM-055).** `docs/authorization.md` carries a route table rendered by `renderInventory` (`test/support/inventory.ts`) from `discoverRoutes` + `rolesWith`; `authz-inventory.test.ts` diffs the committed region and rewrites it under `UPDATE_AUTHZ_INVENTORY=1`. A second test asserts every capability is routed or listed as service-enforced (`members.manage_owners` only) — this would have caught F-055-1, the dead `organization.manage` permission (map-only, OWNER/ADMIN, enforced nowhere) removed in this issue.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -420,3 +422,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-11: CRM-052 implemented on branch `crm-052-automation-idempotency`: migration `execute_automation_actions` (row lock + multi-action task inserts + COMPLETED in one transaction, explicit tenant check, service-role-only grant) + pgTAP (atomicity, idempotent re-run, missing-row skip, cross-tenant raise, grants), `AUTOMATION_EXECUTION_NOT_FOUND` registry code, worker `AutomationExecutor` (PENDING sweep with rule join, assignee resolution, per-execution isolation, FAILED mapping, codeless rethrow) with unit tests, handler duplicate-path sweep + executor wiring, `automation-execution.int.test.ts` (prefix `w52`: one task + COMPLETED, redelivery and concurrent sweeps create nothing, deal-gone FAILED), anon drift entry, rls-audit row. Test-found fixes: `removeFinished` helper (remove raced the worker's active lock now that handlers do more), CRM-051 test updated to COMPLETED expectations, PENDING-vs-COMPLETED race made eventual. See D-093. Verified: forced 36/36 gates, `db:test` PASS, full `test:integration` (queue 6/6, worker 20/20, api 715/715). Next: CRM-053.
 - 2026-11-11: CRM-053 implemented on branch `crm-053-create-task-action`: migration replacing `execute_automation_actions` (per-action task + `task.created` audit + SYSTEM `task.created` activity in one transaction, guarded deal link), pgTAP extended to 12 (audit/activity shape, none on re-run), README execution paragraph with assignee semantics, worker E2E `automation-execution.int.test.ts` (Proposal + gt 20000 on a 25001 deal → task with config/assignee/deal link + audit + activity). See D-094. No Playwright spec: the e2e stack runs no worker. Verified: `db:test` PASS, no `db:types` diff. Next: CRM-054.
 - 2026-11-11: CRM-054 implemented on branch `crm-054-full-rls-audit`: live-DB audit of all 18 public tables (policies, grants, indexes, helper volatility, definer allow-list, storage bucket/policies) against `docs/security/rls-audit.md`; new `docs/security.md` (layers, coverage map, findings F-054-1–F-054-5); drift fixes in rls-audit.md; migration `automation_executions_org_event_idx`; pgTAP fail-closed assignee proof (14 assertions); anon drift untouched (no new RPC). See D-095. Verified: `db:test` PASS. Next: CRM-055.
+- 2026-11-11: CRM-055 implemented on branch `crm-055-authorization-audit`: endpoint-by-endpoint review (60 routes; assignments all correct; `*.own` enforced in services + RLS; non-org routes scoped right); removed dead `organization.manage` (F-055-1) from the map + matrix table; new `docs/authorization.md` with review notes and the generated inventory; `renderInventory` + drift test with env-gated rewrite and the routed-or-listed tripwire. See D-096. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 715/715). Next: CRM-056.

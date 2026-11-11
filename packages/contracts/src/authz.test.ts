@@ -17,7 +17,6 @@ const ALL4: Role[] = ["OWNER", "ADMIN", "MANAGER", "SALES_REP"];
 // Explicit expected role x capability table. Any change to the map is a deliberate test change.
 const ALLOWED: Record<Capability, Role[]> = {
   "organization.read": ALL4,
-  "organization.manage": ["OWNER", "ADMIN"],
   "members.read": ALL4,
   "members.manage": ["OWNER", "ADMIN"],
   "members.manage_owners": ["OWNER"],

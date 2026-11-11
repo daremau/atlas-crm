@@ -12,7 +12,6 @@ import type { Role } from "./roles.js";
 
 export const CAPABILITIES = [
   "organization.read",
-  "organization.manage",
   "members.read",
   "members.manage",
   "members.manage_owners",
