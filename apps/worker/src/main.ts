@@ -28,7 +28,11 @@ function loadConfigOrExit(): WorkerConfig {
 
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
-  const logger = createLogger({ level: config.logLevel, name: "atlas-worker" });
+  const logger = createLogger({
+    level: config.logLevel,
+    name: "atlas-worker",
+    pretty: config.nodeEnv !== "production",
+  });
   // The registry is built on the service-role client (D-009): every consumer query carries the
   // envelope's explicit organization_id.
   const supabase = createServiceRoleClient(config);

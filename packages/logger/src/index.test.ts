@@ -60,4 +60,13 @@ describe("createLogger", () => {
     const line = JSON.parse(out.lines()[0] ?? "{}") as Record<string, unknown>;
     expect(line).toMatchObject({ requestId: "r1", name: "test", msg: "kept" });
   });
+
+  it("builds a pretty logger without a destination (dev only, never in tests)", () => {
+    // No writes here: the pretty worker thread starts on use, and this only proves the
+    // plumbing (level/name/transport option) constructs. Visual output is verified by eye in
+    // dev, not asserted.
+    const logger = createLogger({ level: "info", name: "pretty", pretty: true });
+    expect(logger.level).toBe("info");
+    expect(logger.isLevelEnabled("info")).toBe(true);
+  });
 });
