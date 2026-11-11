@@ -265,8 +265,8 @@ describe("automation execution end to end", () => {
     // Two concurrent sweeps race over the same PENDING rows: the row lock admits one claimer.
     const before = await taskCount();
     await Promise.all([
-      executor.executeDue(org.id, envelope.jobId, dealId),
-      executor.executeDue(org.id, envelope.jobId, dealId),
+      executor.executeDue(org.id, envelope.jobId, dealId, envelope.requestId),
+      executor.executeDue(org.id, envelope.jobId, dealId, envelope.requestId),
     ]);
     expect(await taskCount()).toBe(before);
 
@@ -298,7 +298,7 @@ describe("automation execution end to end", () => {
     await getAdminClient().from("deals").delete().eq("id", dealId);
 
     const before = await taskCount();
-    const outcome = await executor.executeDue(org.id, eventId, dealId);
+    const outcome = await executor.executeDue(org.id, eventId, dealId, "req_test");
     expect(outcome).toEqual({ executed: 0, skipped: 0, failed: 1 });
     expect(await executionStatus(eventId)).toBe("FAILED");
     expect(await taskCount()).toBe(before);

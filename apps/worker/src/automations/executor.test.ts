@@ -125,7 +125,7 @@ function setup(options: {
 describe("AutomationExecutor", () => {
   it("does nothing when no executions are pending", async () => {
     const { executor, rpcCalls } = setup({});
-    await expect(executor.executeDue(ORG, EVENT, DEAL)).resolves.toEqual({
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
       executed: 0,
       skipped: 0,
       failed: 0,
@@ -136,7 +136,7 @@ describe("AutomationExecutor", () => {
   it("performs the rule's actions and completes the execution", async () => {
     const execution = dueExecution();
     const { executor, rpcCalls } = setup({ pending: [execution], owner: randomUUID() });
-    await expect(executor.executeDue(ORG, EVENT, DEAL)).resolves.toEqual({
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
       executed: 1,
       skipped: 0,
       failed: 0,
@@ -176,13 +176,13 @@ describe("AutomationExecutor", () => {
       ],
     });
     const owned = setup({ pending: [execution], owner });
-    await owned.executor.executeDue(ORG, EVENT, DEAL);
+    await owned.executor.executeDue(ORG, EVENT, DEAL, "req_test");
     expect((owned.rpcCalls[0] as { args: Record<string, unknown> }).args["p_actions"]).toEqual([
       expect.objectContaining({ assigned_to: owner }),
     ]);
 
     const unowned = setup({ pending: [execution], owner: null });
-    await unowned.executor.executeDue(ORG, EVENT, DEAL);
+    await unowned.executor.executeDue(ORG, EVENT, DEAL, "req_test");
     expect((unowned.rpcCalls[0] as { args: Record<string, unknown> }).args["p_actions"]).toEqual([
       expect.objectContaining({ assigned_to: null }),
     ]);
@@ -194,7 +194,7 @@ describe("AutomationExecutor", () => {
       owner: randomUUID(),
       rpc: () => ({ data: [{ out_task_ids: [], out_completed: false }], error: null }),
     });
-    await expect(executor.executeDue(ORG, EVENT, DEAL)).resolves.toEqual({
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
       executed: 0,
       skipped: 1,
       failed: 0,
@@ -215,7 +215,7 @@ describe("AutomationExecutor", () => {
         return { data: [{ out_task_ids: [randomUUID()], out_completed: true }], error: null };
       },
     });
-    await expect(executor.executeDue(ORG, EVENT, DEAL)).resolves.toEqual({
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
       executed: 1,
       skipped: 0,
       failed: 1,
@@ -228,7 +228,7 @@ describe("AutomationExecutor", () => {
 
   it("marks FAILED when the deal is gone and performs nothing", async () => {
     const { executor, rpcCalls, lines } = setup({ pending: [dueExecution()], owner: undefined });
-    await expect(executor.executeDue(ORG, EVENT, DEAL)).resolves.toEqual({
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
       executed: 0,
       skipped: 0,
       failed: 1,
@@ -239,7 +239,7 @@ describe("AutomationExecutor", () => {
 
   it("skips disabled rules and rethrows codeless errors for retry", async () => {
     const disabled = setup({ pending: [dueExecution({ ruleEnabled: false })], owner: null });
-    await expect(disabled.executor.executeDue(ORG, EVENT, DEAL)).resolves.toEqual({
+    await expect(disabled.executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
       executed: 0,
       skipped: 1,
       failed: 0,
@@ -252,6 +252,8 @@ describe("AutomationExecutor", () => {
         throw new TypeError("fetch failed");
       },
     });
-    await expect(broken.executor.executeDue(ORG, EVENT, DEAL)).rejects.toThrow("fetch failed");
+    await expect(broken.executor.executeDue(ORG, EVENT, DEAL, "req_test")).rejects.toThrow(
+      "fetch failed",
+    );
   });
 });

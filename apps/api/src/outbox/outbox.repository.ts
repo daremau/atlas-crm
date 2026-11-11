@@ -15,6 +15,8 @@ export interface OutboxClaim {
   aggregate_id: string;
   event_type: string;
   payload: unknown;
+  /** The originating HTTP request id, when the writer passed one (CRM-061). */
+  request_id: string | null;
   attempts: number;
 }
 
@@ -44,6 +46,7 @@ export class OutboxRepository {
       aggregate_id: row.aggregate_id,
       event_type: row.event_type,
       payload: row.payload,
+      request_id: row.request_id,
       attempts: row.attempts,
     }));
   }

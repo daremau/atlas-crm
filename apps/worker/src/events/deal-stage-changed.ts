@@ -17,7 +17,12 @@ async function sweepDuplicate(envelope: JobEnvelope, executor: AutomationExecuto
   const parsed = dealStageChangedEventSchema.safeParse(envelope.payload);
   if (!parsed.success) return;
   if (parsed.data.organizationId !== envelope.organizationId) return;
-  await executor.executeDue(envelope.organizationId, envelope.jobId, parsed.data.dealId);
+  await executor.executeDue(
+    envelope.organizationId,
+    envelope.jobId,
+    parsed.data.dealId,
+    envelope.requestId,
+  );
 }
 
 /**
@@ -65,7 +70,12 @@ export function makeDealStageChangedHandler(
     }
 
     await evaluateDealStageChanged(envelope, event, automations, logger);
-    await executor.executeDue(envelope.organizationId, envelope.jobId, event.dealId);
+    await executor.executeDue(
+      envelope.organizationId,
+      envelope.jobId,
+      event.dealId,
+      envelope.requestId,
+    );
 
     logger.info(
       {
