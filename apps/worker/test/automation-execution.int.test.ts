@@ -135,8 +135,11 @@ async function createRule(conditions: AutomationCondition[]): Promise<string> {
   return data?.id ?? "";
 }
 
-/** Moves a fresh 25000.00 deal to Qualified and returns the outbox row. */
-async function moveDeal(): Promise<{
+/** Moves a fresh deal to the named stage and returns the outbox row. */
+async function moveDeal(
+  stageName = "Qualified",
+  value = 25000,
+): Promise<{
   id: string;
   organization_id: string;
   event_type: string;
@@ -149,7 +152,7 @@ async function moveDeal(): Promise<{
     .order("position");
   expect(stages.error).toBeNull();
   const from = stages.data?.[0];
-  const to = stages.data?.find((stage) => stage.name === "Qualified") ?? stages.data?.[1];
+  const to = stages.data?.find((stage) => stage.name === stageName) ?? stages.data?.[1];
   toStageId = to?.id ?? "";
 
   const created = await owner.client
@@ -159,7 +162,7 @@ async function moveDeal(): Promise<{
       pipeline_id: from?.pipeline_id ?? "",
       pipeline_stage_id: from?.id ?? "",
       name: "Execution deal",
-      value: 25000,
+      value,
       currency: "USD",
       owner_id: owner.id,
     })
@@ -299,5 +302,66 @@ describe("automation execution end to end", () => {
     expect(outcome).toEqual({ executed: 0, skipped: 0, failed: 1 });
     expect(await executionStatus(eventId)).toBe("FAILED");
     expect(await taskCount()).toBe(before);
+  });
+
+  it("E2E: rule fires on a Proposal move over 20000 with audit and timeline entries", async () => {
+    // The issue's acceptance scenario, through every real component: rule → move → consume.
+    const row = await moveDeal("Proposal", 25001);
+    await createRule([
+      { field: "stage", operator: "equals", value: toStageId },
+      { field: "value", operator: "gt", value: "20000.00" },
+    ]);
+
+    const envelope = outboxRowToEnvelope(row, `req_${randomUUID().replaceAll("-", "")}`);
+    await publisher.publish("domain-events", envelope);
+    await waitFor(() => executionStatus(envelope.jobId).then((status) => status === "COMPLETED"));
+
+    // The task appears with the action's configuration and the triggering deal link.
+    const task = await getAdminClient()
+      .from("tasks")
+      .select("id, title, assigned_to, deal_id, priority")
+      .eq("organization_id", org.id)
+      .eq("deal_id", dealId)
+      .limit(1)
+      .single();
+    expect(task.error).toBeNull();
+    expect(task.data).toMatchObject({
+      title: "Manager review required",
+      assigned_to: owner.id,
+      deal_id: dealId,
+      priority: "HIGH",
+    });
+
+    // The same transaction wrote the audit row and the SYSTEM timeline activity.
+    const audit = await getAdminClient()
+      .from("audit_events")
+      .select("action, actor_id, entity_id, after_data")
+      .eq("organization_id", org.id)
+      .eq("entity_id", task.data?.id ?? "")
+      .limit(1)
+      .single();
+    expect(audit.error).toBeNull();
+    expect(audit.data).toMatchObject({
+      action: "task.created",
+      actor_id: owner.id,
+      entity_id: task.data?.id ?? "",
+    });
+
+    // The deal timeline also carries stage-change entries, so find ours by kind.
+    const activities = await getAdminClient()
+      .from("activities")
+      .select("type, body, deal_id, metadata")
+      .eq("organization_id", org.id)
+      .eq("deal_id", dealId);
+    expect(activities.error).toBeNull();
+    const created = (activities.data ?? []).find(
+      (entry) => (entry.metadata as { kind?: unknown } | null)?.kind === "task.created",
+    );
+    expect(created).toMatchObject({ type: "SYSTEM", body: null, deal_id: dealId });
+    expect(created?.metadata).toMatchObject({
+      kind: "task.created",
+      taskId: task.data?.id ?? "",
+      title: "Manager review required",
+    });
   });
 });
