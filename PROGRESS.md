@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-057 HTTP hardening
+CRM-058 Storage security tests
 
 ---
 
@@ -87,7 +87,7 @@ CRM-057 HTTP hardening
 - [x] CRM-054 Full RLS audit
 - [x] CRM-055 Authorization audit
 - [x] CRM-056 Rate limits
-- [ ] CRM-057 HTTP hardening
+- [x] CRM-057 HTTP hardening
 - [ ] CRM-058 Storage security tests
 - [ ] CRM-059 CSV security tests
 - [ ] CRM-060 Security documentation
@@ -282,6 +282,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-097 API rate limits are fixed windows in Redis with fail-open (CRM-056).** `@RateLimit` declares `{limit, windowSec}` per handler/class; a global guard keys `rl:<method> <path>:user:<id>` (IP fallback, so no guard ordering with AuthGuard) and answers 429 `RATE_LIMITED` Problem Details with `Retry-After`. One Lua script (INCR + EXPIRE-on-first + TTL) keeps the check to one round trip with no leakable keys. Tiers: search/dashboard 60/min, import uploads 30/hour (polling GETs unlimited). Any Redis error warns and allows — limits are defence in depth, and an outage must not take down the API. Auth endpoints stay on Supabase's own limits (`config.toml`). New runtime dep: `ioredis@6.0.0` (exact, already in the tree via the queue).
 
+- **D-098 HTTP hardening is allow-list CORS + default-helmet + script-free headers (CRM-057).** API: `helmet({contentSecurityPolicy: false})` (no documents to protect) and strict single-origin CORS from `config.webOrigin` (Bearer, no credentials; exposes `X-Request-ID`/`Retry-After`), both in `configureApp` via the injected config so tests exercise the real pipeline. `codeForStatus` maps framework 429 to `RATE_LIMITED`. Web: global `DENY`/`nosniff` plus a script/style-free CSP (frame/object/base/form only — hydration untouched; script nonces are future work). JSON 100kb and 10MiB import limits predate this issue with tests (D-030); the filter never echoes internals in any env.
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -426,3 +428,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-11: CRM-054 implemented on branch `crm-054-full-rls-audit`: live-DB audit of all 18 public tables (policies, grants, indexes, helper volatility, definer allow-list, storage bucket/policies) against `docs/security/rls-audit.md`; new `docs/security.md` (layers, coverage map, findings F-054-1–F-054-5); drift fixes in rls-audit.md; migration `automation_executions_org_event_idx`; pgTAP fail-closed assignee proof (14 assertions); anon drift untouched (no new RPC). See D-095. Verified: `db:test` PASS. Next: CRM-055.
 - 2026-11-11: CRM-055 implemented on branch `crm-055-authorization-audit`: endpoint-by-endpoint review (60 routes; assignments all correct; `*.own` enforced in services + RLS; non-org routes scoped right); removed dead `organization.manage` (F-055-1) from the map + matrix table; new `docs/authorization.md` with review notes and the generated inventory; `renderInventory` + drift test with env-gated rewrite and the routed-or-listed tripwire. See D-096. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 715/715). Next: CRM-056.
 - 2026-11-11: CRM-056 implemented on branch `crm-056-rate-limits`: `RateLimitModule` (decorator, global guard, Redis Lua fixed-window service with fail-open + `ready()` test helper), `RATE_LIMITED` registry code, `@RateLimit` on search/dashboard (60/60s) and import uploads (30/3600s), unit tests (guard keys/skip/429 shape, placement pins, dead-port fail-open), integration `rate-limit.int.test.ts` (windows/TTL/isolation + 61-search 429 journey), README note. Test-found fix: `ready()` awaits the initial connect (first commands failed fast during the connect window). See D-097. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 719/719). Next: CRM-057.
+- 2026-11-11: CRM-057 implemented on branch `crm-057-http-hardening`: `helmet@8.3.0` (exact, imports clean under NodeNext) + strict CORS in `configureApp`, 429 filter mapping, web global security headers + script-free CSP, API `http-hardening.int.test.ts` (CORS allow/reject/preflight/plain + helmet/error-shape), filter prod-shape unit test, Playwright `security-headers.spec.ts` (headers + clean console). See D-098. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 725/725), web build, new e2e 1/1. Next: CRM-058.
