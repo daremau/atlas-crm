@@ -73,7 +73,10 @@ function setup(options: {
   const updates: unknown[] = [];
   const pending = (options.pending ?? []).map(ruleJoin);
   const ownerOption = options.owner;
-  const behavior: (args: unknown) => { data?: unknown; error?: { message: string; code?: string } | null } =
+  const behavior: (args: unknown) => {
+    data?: unknown;
+    error?: { message: string; code?: string } | null;
+  } =
     options.rpc ??
     (() => ({ data: [{ out_task_ids: [randomUUID()], out_completed: true }], error: null }));
 

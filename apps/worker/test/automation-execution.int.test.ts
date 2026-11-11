@@ -80,7 +80,6 @@ async function removeFinished(jobId: string): Promise<void> {
   }
 }
 
-
 let config: WorkerConfig;
 let control: Queue;
 let publisher: BullMQJobQueue;
