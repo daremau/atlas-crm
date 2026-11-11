@@ -5,7 +5,7 @@
 
 ## Current milestone
 
-M2 — Engineering Depth (CRM-033 → CRM-060). M0 and M1 are complete.
+M3 — Production Quality (CRM-061 → CRM-105). M0, M1 and M2 are complete.
 
 ## In Progress
 
@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-060 Security documentation
+CRM-061 Request IDs everywhere
 
 ---
 
@@ -90,7 +90,7 @@ CRM-060 Security documentation
 - [x] CRM-057 HTTP hardening
 - [x] CRM-058 Storage security tests
 - [x] CRM-059 CSV security tests
-- [ ] CRM-060 Security documentation
+- [x] CRM-060 Security documentation
 
 ### M3 — Production Quality
 
@@ -288,6 +288,8 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 
 - **D-100 Hostile CSV outcomes (CRM-059).** Oversized: 413 at multer/file validation, 10MiB bucket backstop (pre-existing tests). Malformed: `ImportCsvError` with line numbers → FAILED, no retry (pre-existing). Encoding: strict UTF-8 at API validation (`TextDecoder` fatal → `IMPORT_FILE_INVALID`); no transcoding (guessing is worse than rejecting); the worker only reads API-stored objects. Record size: `max_record_size` 1MiB (~50x any legit row) → same user-fixable FAILED path. Over-long fields: parse fine, row validation rejects with the column reason (failed row, file completes). Many unknown columns: ignored, known ones import. Formulas: stored verbatim (React escapes in UI, reject output escapes on write, no export feature to re-arm); rejecting `=`-led names would corrupt legit data.
 
+- **D-101 Session cookies are httpOnly (+Secure in prod), and the threat model is per-threat (CRM-060).** `@supabase/ssr` defaults leave session cookies JavaScript-readable (`httpOnly: false`, no `secure`); both construction sites now pass hardened `cookieOptions` (safe: nothing client-side reads cookies — server reads the header, the browser sends httpOnly cookies automatically; proven by auth e2e + a cookie-flags assertion). `docs/security.md` now maps IDOR, cross-tenant access, session theft, credential stuffing, CSRF, XSS, malicious uploads, mass assignment and secret leakage to mitigations with code/test links, stating residual risks (no script CSP nonces, no CAPTCHA). XSS structural pin: `no-dangerous-html.test.ts` (zero usage verified).
+
 ## Open Questions (decide in the named issue, then record as a decision)
 
 - _(none open)_ The D-061 question on editing and deleting activities was resolved in CRM-027 by D-065.
@@ -435,3 +437,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-11: CRM-057 implemented on branch `crm-057-http-hardening`: `helmet@8.3.0` (exact, imports clean under NodeNext) + strict CORS in `configureApp`, 429 filter mapping, web global security headers + script-free CSP, API `http-hardening.int.test.ts` (CORS allow/reject/preflight/plain + helmet/error-shape), filter prod-shape unit test, Playwright `security-headers.spec.ts` (headers + clean console). See D-098. Verified: format:check, forced 36/36 gates, full `test:integration` (queue 6/6, worker 21/21, api 725/725), web build, new e2e 1/1. Next: CRM-058.
 - 2026-11-11: CRM-058 implemented on branch `crm-058-storage-security-tests`: pgTAP `storage.test.sql` 21→25 (traversal containment at rest, re-insert conflict); `storage.int.test.ts` +5 (outsider/owner overwrite denials with bytes intact, owner+outsider delete no-ops with objects intact, bidirectional traversal containment, signed-URL bearer scope + path-swap failure); `imports.int.test.ts` hostile-filename proof (generated path, sanitized name, no strays, self-cleaning). Live probes first established the exact server semantics (delete no-op, 409/403 split, traversal literal storage). See D-099. Verified: `db:test` PASS, full integration (queue 6/6, worker 21/21, api 731/731). Next: CRM-059.
 - 2026-11-11: CRM-059 implemented on branch `crm-059-csv-security-tests`: strict UTF-8 gate in `validateImportFile` (unit + API integration, no job row), `max_record_size` 1MiB bound in the streaming parser (2MB field → size error), parser tests (100KB field round-trips, 200 unknown columns ignored), validation tests (formula verbatim, 300-char name rejected). Oversized/malformed/BOM/NUL/reject-escaping already covered — referenced, not rebuilt. See D-100. Verified: forced gates, full integration (queue 6/6, worker 21/21, api 732/732). Next: CRM-060.
+- 2026-11-11: CRM-060 implemented on branch `crm-060-security-documentation`: hardened session cookie flags (F-060-1) in both web Supabase clients, `no-dangerous-html.test.ts`, cookie-flags e2e assertion, and the `docs/security.md` per-threat expansion with code/test links. M2 — Engineering Depth complete. See D-101. Verified: format:check, forced 36/36 gates, full integration (queue 6/6, worker 21/21, api 732/732), web build, auth e2e 4/4, security-headers e2e 2/2. Next: CRM-061 (M3).
