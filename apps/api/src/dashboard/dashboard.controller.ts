@@ -3,6 +3,7 @@ import type { Dashboard } from "@atlas/contracts";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { RequestUser } from "../auth/request-user.js";
 import { OrgScoped } from "../organizations/membership/org-scoped.decorator.js";
+import { RateLimit } from "../rate-limit/rate-limit.decorator.js";
 import { RequireCapability } from "../organizations/membership/require-capability.decorator.js";
 import { DashboardService } from "./dashboard.service.js";
 
@@ -12,6 +13,7 @@ import { DashboardService } from "./dashboard.service.js";
 // this honest.
 @Controller("organizations/:orgId/dashboard")
 @OrgScoped()
+@RateLimit({ limit: 60, windowSec: 60 })
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 

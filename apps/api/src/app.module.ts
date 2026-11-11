@@ -15,6 +15,7 @@ import { ContactsModule } from "./contacts/contacts.module.js";
 import { DashboardModule } from "./dashboard/dashboard.module.js";
 import { DealsModule } from "./deals/deals.module.js";
 import { PipelinesModule } from "./pipelines/pipelines.module.js";
+import { RateLimitModule } from "./rate-limit/rate-limit.module.js";
 import { SearchModule } from "./search/search.module.js";
 import { ApiConfigModule } from "./config/config.module.js";
 import { API_CONFIG } from "./config/config.tokens.js";
@@ -57,6 +58,7 @@ export class AppModule {
         DashboardModule,
         DealsModule,
         PipelinesModule,
+        RateLimitModule,
         SearchModule,
         HealthModule,
         ImportsModule,
