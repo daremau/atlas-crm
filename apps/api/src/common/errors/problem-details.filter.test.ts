@@ -33,7 +33,7 @@ describe("ProblemDetailsFilter status mapping", () => {
     [403, 403, "FORBIDDEN"],
     [405, 400, "MALFORMED_REQUEST"],
     [415, 400, "MALFORMED_REQUEST"],
-    [429, 400, "MALFORMED_REQUEST"],
+    [429, 429, "RATE_LIMITED"],
     // Regression: a framework 409 must not be reported as the domain code ORGANIZATION_SLUG_TAKEN.
     [409, 400, "MALFORMED_REQUEST"],
     [500, 500, "INTERNAL_ERROR"],
@@ -51,5 +51,20 @@ describe("ProblemDetailsFilter status mapping", () => {
     expect(run(tooLarge).body["code"]).toBe("PAYLOAD_TOO_LARGE");
     const bad = Object.assign(new SyntaxError("bad"), { type: "entity.parse.failed", status: 400 });
     expect(run(bad).body["code"]).toBe("MALFORMED_REQUEST");
+  });
+
+  it("hides internals on unexpected failures (the prod error shape, CRM-057)", () => {
+    const failure = new Error("database password hunter2 exploded");
+    failure.stack = "Error: database password hunter2 exploded\n    at Secret.leak (app.ts:1:1)";
+    const result = run(failure);
+    expect(result.status).toBe(500);
+    expect(result.body).toEqual({
+      type: "https://atlas.local/problems/internal-error",
+      title: "Internal server error",
+      status: 500,
+      code: "INTERNAL_ERROR",
+      requestId: "req_test",
+      detail: "An unexpected error occurred.",
+    });
   });
 });

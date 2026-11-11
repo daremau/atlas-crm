@@ -22,6 +22,7 @@ const GENERIC_CODE_BY_STATUS: ReadonlyMap<number, ErrorCode> = new Map<number, E
   [403, "FORBIDDEN"],
   [404, "NOT_FOUND"],
   [413, "PAYLOAD_TOO_LARGE"],
+  [429, "RATE_LIMITED"],
 ]);
 
 /**
