@@ -44,8 +44,9 @@ export class AutomationExecutor {
     organizationId: string,
     eventId: string,
     dealId: string,
+    requestId: string,
   ): Promise<ExecutionOutcome> {
-    const base = { operation: "worker.automation.execute", organizationId, eventId };
+    const base = { operation: "worker.automation.execute", organizationId, eventId, requestId };
     const due = await this.listPendingExecutions(organizationId, eventId);
     if (due.length === 0) return { executed: 0, skipped: 0, failed: 0 };
 

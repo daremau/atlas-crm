@@ -1,6 +1,6 @@
 -- CRM-024: move_deal_to_stage, deal_stage_history, audit_events, outbox_events (D-055 to D-058).
 begin;
-select plan(70);
+select plan(75);
 
 -- Fixtures: org X (A owner, B manager, D rep, E rep), org Y (C owner; outsider to X).
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) values
@@ -50,8 +50,8 @@ update public.deals set archived_at = now() where id = '00000000-0000-0000-0000-
 select is((select relrowsecurity from pg_class where oid = 'public.deal_stage_history'::regclass), true, 'RLS is enabled on deal_stage_history');
 select is((select relrowsecurity from pg_class where oid = 'public.audit_events'::regclass), true, 'RLS is enabled on audit_events');
 select is((select relrowsecurity from pg_class where oid = 'public.outbox_events'::regclass), true, 'RLS is enabled on outbox_events');
-select is(has_function_privilege('anon', 'public.move_deal_to_stage(uuid,uuid,uuid,integer)', 'execute'), false, 'anon cannot execute move_deal_to_stage');
-select is(has_function_privilege('authenticated', 'public.move_deal_to_stage(uuid,uuid,uuid,integer)', 'execute'), true, 'authenticated can execute move_deal_to_stage');
+select is(has_function_privilege('anon', 'public.move_deal_to_stage(uuid,uuid,uuid,integer,text)', 'execute'), false, 'anon cannot execute move_deal_to_stage');
+select is(has_function_privilege('authenticated', 'public.move_deal_to_stage(uuid,uuid,uuid,integer,text)', 'execute'), true, 'authenticated can execute move_deal_to_stage');
 select is((select array_agg(cmd order by cmd) from pg_policies where tablename = 'audit_events'), array['SELECT'], 'audit_events has a select policy only (append-only)');
 select is((select array_agg(cmd order by cmd) from pg_policies where tablename = 'deal_stage_history'), array['SELECT'], 'deal_stage_history has a select policy only');
 
@@ -89,6 +89,27 @@ select results_eq(
   $$values ('deal.stage_changed', 'deal', true, 0, '1', true, '00000000-0000-0000-0000-00000000dea1', 'OPEN', 'WON', '00000000-0000-0000-0000-0000000000d4', '2')$$,
   'the outbox row carries the v1 payload');
 select is((select payload ?| array['value', 'description', 'name'] from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'), false, 'the outbox payload never contains the amount or description');
+
+-- Request correlation (CRM-061, D-102): the caller passes its HTTP request id; the row and the
+-- audit metadata carry it, and omitting it (the old 4-argument call shape) stores null.
+insert into public.deals (id, organization_id, owner_id, pipeline_id, pipeline_stage_id, name, value, currency) values
+  ('00000000-0000-0000-0000-00000000dea5', current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-0000000000d4', current_setting('test.pipe_x')::uuid, current_setting('test.lead_x')::uuid, 'Traced deal', 10, 'USD');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d4');
+select results_eq(
+  $$select out_moved from public.move_deal_to_stage(current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-00000000dea5', current_setting('test.qual_x')::uuid, 1, p_request_id => 'req_pgtap_trace_1')$$,
+  $$values (true)$$,
+  'a move carrying a request id succeeds');
+reset role;
+select is((select request_id from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea5'), 'req_pgtap_trace_1', 'the outbox row stores the request id');
+select is((select metadata->>'requestId' from public.audit_events where entity_id = '00000000-0000-0000-0000-00000000dea5' and action = 'deal.stage_changed'), 'req_pgtap_trace_1', 'the audit row carries the request id in metadata');
+select is((select request_id from public.outbox_events where aggregate_id = '00000000-0000-0000-0000-00000000dea1'), null, 'moves without a request id store null');
+select throws_ok(
+  $$select public.move_deal_to_stage(current_setting('test.org_x')::uuid, '00000000-0000-0000-0000-00000000dea5', current_setting('test.lead_x')::uuid, 2, p_request_id => 'no spaces allowed!')$$,
+  '23514',
+  null,
+  'a malformed request id violates the check constraint'
+);
 
 -- Moving back to an OPEN stage clears closed_at; LOST sets it.
 set local role authenticated;

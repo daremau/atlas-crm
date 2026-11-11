@@ -195,6 +195,7 @@ export class DealsService {
     orgId: string,
     dealId: string,
     input: MoveDealRequest,
+    requestId: string,
   ): Promise<Deal> {
     const startedAt = performance.now();
     const { record, fromStageId, moved } = await this.deals.moveToStage(
@@ -203,6 +204,7 @@ export class DealsService {
       dealId,
       input.stageId,
       input.expectedVersion,
+      requestId,
     );
     // Ids only: never the value or the description (D-053).
     this.logger.info(

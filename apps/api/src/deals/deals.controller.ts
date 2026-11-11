@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from "@nestjs/common";
 import { z } from "zod";
 import {
@@ -29,7 +30,9 @@ import type {
 } from "@atlas/contracts";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import type { RequestUser } from "../auth/request-user.js";
+import type { Request } from "express";
 import { ZodValidationPipe } from "../common/errors/zod-validation.pipe.js";
+import { getRequestId } from "../common/request-id/request-id.js";
 import { CurrentMembership } from "../organizations/membership/current-membership.decorator.js";
 import { OrgScoped } from "../organizations/membership/org-scoped.decorator.js";
 import { RequireCapability } from "../organizations/membership/require-capability.decorator.js";
@@ -111,8 +114,9 @@ export class DealsController {
     @Param("orgId") orgId: string,
     @Param("dealId", dealIdPipe) dealId: string,
     @Body(new ZodValidationPipe(moveDealRequestSchema)) body: MoveDealRequest,
+    @Req() request: Request,
   ): Promise<Deal> {
-    return this.deals.move(user, orgId, dealId, body);
+    return this.deals.move(user, orgId, dealId, body, getRequestId(request));
   }
 
   @Post(":dealId/archive")

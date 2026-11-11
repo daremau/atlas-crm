@@ -49,14 +49,17 @@ function testConnection(): Redis {
 async function adminOutbox(id: string) {
   const { data, error } = await getAdminClient()
     .from("outbox_events")
-    .select("id, published_at, attempts, last_error, failed_at")
+    .select("id, published_at, attempts, last_error, failed_at, request_id")
     .eq("id", id)
     .single();
   expect(error).toBeNull();
   return data;
 }
 
-async function moveOne(name: string): Promise<{ dealId: string; outboxId: string }> {
+async function moveOne(
+  name: string,
+  requestId?: string,
+): Promise<{ dealId: string; outboxId: string }> {
   const created = await api()
     .post(`/api/v1/organizations/${orgId}/deals`)
     .set(bearer(owner))
@@ -68,10 +71,14 @@ async function moveOne(name: string): Promise<{ dealId: string; outboxId: string
   const qualified = stages.find((stage) => stage.name === "Qualified")?.id ?? "";
   const dealId = deal.id;
   const version = deal.version;
-  const moved = await api()
+  const moveRequest = api()
     .post(`/api/v1/organizations/${orgId}/deals/${dealId}/move`)
-    .set(bearer(owner))
-    .send({ stageId: qualified, expectedVersion: version });
+    .set(bearer(owner));
+  const moved = await (requestId === undefined
+    ? moveRequest.send({ stageId: qualified, expectedVersion: version })
+    : moveRequest
+        .set("X-Request-ID", requestId)
+        .send({ stageId: qualified, expectedVersion: version }));
   expect(moved.status, JSON.stringify(moved.body)).toBe(200);
   const row = await getAdminClient()
     .from("outbox_events")
@@ -143,6 +150,20 @@ describe("OutboxDispatcher", () => {
     const row = await adminOutbox(outboxId);
     expect(row?.published_at).not.toBeNull();
     expect(row?.attempts).toBe(0);
+  });
+
+  it("propagates the HTTP request ID from the move to the outbox row and the envelope", async () => {
+    // The acceptance trace of CRM-061 (D-102): one id from the HTTP header to the queue job.
+    // (Envelope → worker log is covered by the worker suite's requestId log assertions.)
+    const requestId = `req_trace_${randomUUID().replaceAll("-", "")}`;
+    const { outboxId } = await moveOne("Trace me", requestId);
+    const before = drained.length;
+    await dispatcher.dispatchOnce();
+    await waitFor(() => drained.slice(before).some((job) => job.jobId === outboxId));
+    const job = drained.slice(before).find((j) => j.jobId === outboxId);
+    expect(job?.requestId).toBe(requestId);
+    const traced = await adminOutbox(outboxId);
+    expect(traced?.request_id).toBe(requestId);
   });
 
   it("records attempts with backoff instead of publishing when Redis is down", async () => {
