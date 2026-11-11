@@ -5,6 +5,7 @@ import { startLifecycle } from "./lifecycle.js";
 import { startWorkerApp } from "./worker-app.js";
 import { EventDeliveryRepository } from "./events/deliveries.js";
 import { AutomationRepository } from "./automations/repository.js";
+import { AutomationExecutor } from "./automations/executor.js";
 import { createEventHandlers } from "./events/registry.js";
 import { createServiceRoleClient } from "./events/service-client.js";
 import { ImportJobRepository } from "./imports/job-repository.js";
@@ -33,10 +34,11 @@ async function main(): Promise<void> {
   const supabase = createServiceRoleClient(config);
   const deliveries = new EventDeliveryRepository(supabase);
   const automations = new AutomationRepository(supabase, logger);
+  const executor = new AutomationExecutor(supabase, logger);
   const app = await startWorkerApp(config, {
     logger,
     handlers: {
-      ...createEventHandlers(deliveries, automations, logger),
+      ...createEventHandlers(deliveries, automations, executor, logger),
       ...createImportHandlers(
         {
           jobs: new ImportJobRepository(supabase),

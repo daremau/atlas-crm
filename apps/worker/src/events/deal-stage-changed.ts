@@ -4,17 +4,33 @@ import { dealStageChangedEventSchema } from "@atlas/contracts";
 import { PermanentError } from "@atlas/queue";
 import type { EventDeliveryRepository } from "./deliveries.js";
 import type { AutomationRepository } from "../automations/repository.js";
+import type { AutomationExecutor } from "../automations/executor.js";
 import { evaluateDealStageChanged } from "../automations/evaluator.js";
 
 /**
+ * A redelivery carries no validated event (validation ran on the first delivery), but pending
+ * executions for the event may still be unclaimed — a crash between PENDING-insert and the
+ * sweep orphans them otherwise. Re-parse the envelope best-effort: unparsable means the first
+ * delivery already failed loudly, so there is nothing to sweep.
+ */
+async function sweepDuplicate(envelope: JobEnvelope, executor: AutomationExecutor): Promise<void> {
+  const parsed = dealStageChangedEventSchema.safeParse(envelope.payload);
+  if (!parsed.success) return;
+  if (parsed.data.organizationId !== envelope.organizationId) return;
+  await executor.executeDue(envelope.organizationId, envelope.jobId, parsed.data.dealId);
+}
+
+/**
  * `deal.stage_changed` consumer (CRM-038): idempotent on the outbox id (`jobId`, D-058).
- * The delivery is recorded before anything else; a redelivery finds the row and acknowledges
- * without a second side effect. After validation, enabled automation rules are evaluated
- * (CRM-051) and matches recorded as PENDING executions; performing them is CRM-053.
+ * The delivery is recorded before anything else. The first delivery evaluates automations
+ * (CRM-051) and then executes due executions (CRM-052); a redelivery skips evaluation but
+ * still sweeps pending executions, so a crash between PENDING-insert and execution can never
+ * orphan work (D-093).
  */
 export function makeDealStageChangedHandler(
   deliveries: EventDeliveryRepository,
   automations: AutomationRepository,
+  executor: AutomationExecutor,
   logger: Logger,
 ): (envelope: JobEnvelope) => Promise<void> {
   return async (envelope: JobEnvelope): Promise<void> => {
@@ -32,8 +48,9 @@ export function makeDealStageChangedHandler(
           organizationId: envelope.organizationId,
           type: envelope.type,
         },
-        "Duplicate delivery; already handled",
+        "Duplicate delivery; sweeping pending executions only",
       );
+      await sweepDuplicate(envelope, executor);
       return;
     }
 
@@ -48,6 +65,7 @@ export function makeDealStageChangedHandler(
     }
 
     await evaluateDealStageChanged(envelope, event, automations, logger);
+    await executor.executeDue(envelope.organizationId, envelope.jobId, event.dealId);
 
     logger.info(
       {

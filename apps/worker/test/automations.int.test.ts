@@ -15,6 +15,7 @@ import { startWorkerApp } from "../src/worker-app.js";
 import type { WorkerApp } from "../src/worker-app.js";
 import { EventDeliveryRepository } from "../src/events/deliveries.js";
 import { AutomationRepository } from "../src/automations/repository.js";
+import { AutomationExecutor } from "../src/automations/executor.js";
 import { createEventHandlers } from "../src/events/registry.js";
 import { createServiceRoleClient } from "../src/events/service-client.js";
 
@@ -50,11 +51,31 @@ function memoryLogger(): { logger: Logger; lines: () => Record<string, unknown>[
   };
 }
 
-async function waitFor(predicate: () => boolean): Promise<void> {
+async function waitFor(predicate: () => boolean | Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 10_000;
   for (;;) {
-    if (predicate()) return;
+    if (await predicate()) return;
     if (Date.now() > deadline) throw new Error("timed out waiting for the condition");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+/**
+ * Removes a finished job so the same envelope can be published again (CRM-052): BullMQ
+ * dedupes a retained jobId without a new delivery, and removing while the worker still holds
+ * the lock races — so this waits for a terminal state first. Models the dispatcher's
+ * publish-then-crash redelivery window.
+ */
+async function removeFinished(jobId: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const job = await control.getJob(jobId);
+    if (job === undefined) return;
+    const state = await job.getState();
+    if (state === "completed" || state === "failed") {
+      await job.remove();
+      return;
+    }
+    if (Date.now() > deadline) throw new Error("timed out waiting for job completion");
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
@@ -178,6 +199,7 @@ beforeAll(async () => {
     handlers: createEventHandlers(
       new EventDeliveryRepository(supabase),
       new AutomationRepository(supabase, captured.logger),
+      new AutomationExecutor(supabase, captured.logger),
       captured.logger,
     ),
   });
@@ -226,11 +248,21 @@ describe("automation evaluator end to end", () => {
       ),
     );
 
-    expect(await executionsFor(envelope.jobId)).toEqual([{ rule_id: matching, status: "PENDING" }]);
+    // Evaluation recorded the trigger and the executor (CRM-052) completed it: exactly the
+    // matching rule, nothing for the wrong-stage, too-rich or disabled rules.
+    await waitFor(() =>
+      executionsFor(envelope.jobId).then(
+        (rows) => rows.length === 1 && rows[0]?.status === "COMPLETED",
+      ),
+    );
+    expect(await executionsFor(envelope.jobId)).toEqual([
+      { rule_id: matching, status: "COMPLETED" },
+    ]);
 
-    // The dispatcher's crash window redelivers the same event: the delivery acks first, and the
-    // execution upsert would create nothing even if evaluation ran again.
-    await control.getJob(envelope.jobId).then((job) => job?.remove());
+    // The dispatcher's crash window redelivers the same event: the delivery acks first (and the
+    // execution upsert would create nothing even if evaluation ran again), and the completed
+    // execution is never performed twice.
+    await removeFinished(envelope.jobId);
     await publisher.publish("domain-events", envelope);
     await waitFor(
       () =>
@@ -240,6 +272,8 @@ describe("automation evaluator end to end", () => {
         ).length === 1,
     );
     await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(await executionsFor(envelope.jobId)).toEqual([{ rule_id: matching, status: "PENDING" }]);
+    expect(await executionsFor(envelope.jobId)).toEqual([
+      { rule_id: matching, status: "COMPLETED" },
+    ]);
   });
 });
