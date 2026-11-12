@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { createOrganization, signUp, uniqueEmail, uniqueSuffix } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
@@ -41,6 +42,22 @@ test("validation errors are shown on the form in plain language", async ({ page 
   await expect(page.getByText("URL name must be 3–48 characters")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Too small");
   await expect(page).toHaveURL(/\/onboarding$/);
+});
+
+test("the onboarding form has no serious or critical axe violations", async ({ page }) => {
+  const check = async () => {
+    const results = await new AxeBuilder({ page }).analyze();
+    const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual(
+      [],
+    );
+  };
+  await signUp(page, uniqueEmail());
+  await expect(page.getByRole("heading", { name: "Create your organization" })).toBeVisible();
+  await check();
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByText("Enter an organization name")).toBeVisible();
+  await check();
 });
 
 test("a second organization via the switcher, then switching back", async ({ page }) => {

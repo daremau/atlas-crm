@@ -139,6 +139,27 @@ test("sorting by name, created and updated flips aria-sort and the order", async
   await expect(dataRows(page).first()).toContainText("Charlie");
 });
 
+test("table sort headers work from the keyboard alone", async ({ page }) => {
+  const { email, slug } = await ownerWithOrg(page);
+  for (const name of ["Bravo", "Alpha", "Charlie"]) await apiCreateCompany(email, slug, { name });
+  await page.goto("/app/companies");
+
+  const nameHeader = page.getByRole("columnheader", { name: "Name" });
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  const sortButton = nameHeader.getByRole("button");
+  await sortButton.focus();
+  await expect(sortButton).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/dir=desc/);
+  await expect(nameHeader).toHaveAttribute("aria-sort", "descending");
+  await expect(dataRows(page).first()).toContainText("Charlie");
+
+  await page.keyboard.press("Enter");
+  // Toggling back reaches the default (ascending, no param) rather than an explicit dir=asc.
+  await expect(page).not.toHaveURL(/dir=/);
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  await expect(dataRows(page).first()).toContainText("Alpha");
+});
 test("owner, industry and status filters combine and Clear filters resets them", async ({
   page,
 }) => {
