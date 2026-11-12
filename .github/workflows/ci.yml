@@ -50,8 +50,7 @@ jobs:
             packages/*/coverage
           if-no-files-found: error
 
-  integration:
-    # Local Supabase in Docker (Postgres, Auth, PostgREST, Kong): pgTAP catalog tests, then the
+  integration: # Local Supabase in Docker (Postgres, Auth, PostgREST, Kong): pgTAP catalog tests, then the
     # integration and tenant-isolation suites. Keys are generated per run and are not secrets, but
     # nothing here prints them: `supabase start` output goes to a file that is only shown (with
     # key-looking lines removed) when the step fails.
@@ -103,6 +102,72 @@ jobs:
         run: pnpm env:local --force
       - name: Integration and tenant-isolation tests
         run: pnpm test:integration
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup > /dev/null 2>&1 || true
+
+  e2e:
+    # Full Playwright suite against the full local stack (CRM-073): real Supabase (started
+    # like in `integration`), Redis, and API + web served from production builds started by
+    # Playwright itself. The worker is deliberately not started — same as local runs, and the
+    # specs that need completed imports simulate completion through the service role.
+    # Supabase output is filtered the same way as in the integration job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      # Serve the production builds under test (no dev-server compile storms on slow
+      # runners — the job builds everything first). See playwright.config.ts.
+      E2E_PROD: "1"
+      # Placeholders so the web build's fail-fast config validation passes. Not real keys.
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    services:
+      redis:
+        image: redis:8.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate local JWT signing key
+        run: node scripts/ensure-signing-keys.mjs
+      - name: Start local Supabase
+        run: |
+          if ! pnpm exec supabase start \
+              -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor,postgres-meta \
+              > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            grep -viE 'key|secret|jwt|token|eyJ' "$RUNNER_TEMP/supabase-start.log" || true
+            exit 1
+          fi
+          echo "Supabase started."
+      - name: Write per-app env files
+        run: pnpm env:local --force
+      - run: pnpm build
+      - name: Install Playwright browsers
+        run: pnpm --filter @atlas/web exec playwright install --with-deps chromium
+      - name: Playwright end-to-end tests
+        run: pnpm test:e2e
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: warn
       - name: Stop local Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup > /dev/null 2>&1 || true

@@ -93,11 +93,17 @@ test("an owner sees the default pipeline's six columns with deals in the right o
   await expect(column(page, "Qualified").getByText("No deals")).toBeVisible();
 
   // The List | Board switch marks the current view and links across.
-  await expect(page.getByRole("link", { name: "Board" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "List" }).click();
+  await expect(page.getByRole("link", { name: "Board", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: "List", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/deals$/);
-  await expect(page.getByRole("link", { name: "List" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Board" }).click();
+  await expect(page.getByRole("link", { name: "List", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: "Board", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/deals\/board$/);
 });
 
