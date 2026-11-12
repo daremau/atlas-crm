@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { createOrganization, password, signUp, uniqueEmail, uniqueSuffix } from "./helpers";
 
 const email = uniqueEmail();
@@ -53,4 +54,25 @@ test("validation errors are shown and linked to inputs", async ({ page }) => {
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toBeFocused();
   await expect(page.getByText("Enter your name")).toBeVisible();
+});
+
+test("sign-in and sign-up have no serious or critical axe violations", async ({ page }) => {
+  const check = async () => {
+    const results = await new AxeBuilder({ page }).analyze();
+    const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual(
+      [],
+    );
+  };
+  await page.goto("/sign-in");
+  await check();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Enter a valid email address")).toBeVisible();
+  await check();
+
+  await page.goto("/sign-up");
+  await check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
+  await check();
 });

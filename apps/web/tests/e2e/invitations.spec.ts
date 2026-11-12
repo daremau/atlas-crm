@@ -336,3 +336,26 @@ test("the revoke confirm dialog has no serious or critical axe violations", asyn
     ),
   ).toEqual([]);
 });
+
+test("the revoke dialog works with the keyboard and returns focus", async ({ page }) => {
+  await ownerWithOrg(page);
+  await openMembers(page);
+  const email = uniqueEmail();
+  await invite(page, email);
+
+  const revoke = page.getByRole("button", { name: `Revoke invitation for ${email}` });
+  await revoke.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  // Focus stays inside the dialog.
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest("[role=alertdialog]") !== null))
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(revoke).toBeFocused();
+});
