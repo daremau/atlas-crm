@@ -48,21 +48,35 @@ process, so suites never share a provider across files.
 
 ## Running it locally
 
-OTLP/HTTP needs a backend; Jaeger is docs-only (not in Compose, not in CI):
+The optional `observability` Compose profile (CRM-066) runs the whole telemetry backend —
+OTel Collector, Prometheus, Grafana and Jaeger — with one command. It never starts by
+default and never runs in CI:
 
 ```bash
-docker run -d --name jaeger -p 4318:4318 -p 16686:16686 jaegertracing/all-in-one:latest
+docker compose --profile observability up -d
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm dev
 ```
 
-Manual end-to-end check (CRM-063 acceptance):
+| UI         | Address                               | What                                         |
+| ---------- | ------------------------------------- | -------------------------------------------- |
+| Jaeger     | `http://localhost:16686`              | traces (`atlas-api` → `atlas-worker`)        |
+| Prometheus | `http://localhost:9090`               | raw metrics + ad-hoc PromQL                  |
+| Grafana    | `http://localhost:3001` (admin/admin) | provisioned **Atlas CRM overview** dashboard |
+
+Topology: apps export OTLP traces + metrics to the collector (`:4318`); the collector
+forwards traces to Jaeger (`:4317`, gRPC) and exposes metrics for Prometheus to scrape
+(`otel-collector:8889`, 15s interval). Direct Jaeger `docker run` from earlier revisions is
+superseded — stop any standalone Jaeger first, since it would clash on `:4318`.
+
+Manual end-to-end check (CRM-063 acceptance, unchanged):
 
 1. Move a deal (`POST /api/v1/organizations/:orgId/deals/:dealId/move`).
 2. The outbox row's `traceparent` matches `00-<32 hex>-<16 hex>-0[01]`.
 3. The dispatched envelope carries the identical string (covered by
    `apps/api/test/tracing.int.test.ts`, which also asserts the worker rebuilds the same trace id).
-4. In Jaeger (`http://localhost:16686`, service `atlas-api` → `atlas-worker`), one trace contains
-   `deals.move` → `job.deal.stage_changed` (and `automations.execute` when a rule fired).
+4. In Jaeger, one trace contains `deals.move` → `job.deal.stage_changed` (and
+   `automations.execute` when a rule fired); in Grafana, the overview dashboard's HTTP,
+   worker, automation and outbox panels fill in.
 
 ## Not traced
 
