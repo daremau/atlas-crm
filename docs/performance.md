@@ -134,3 +134,27 @@ mechanism as F-076-1) and prefers scan-the-org-prefix + filter + sort. At
 length) and no index churn: every needed index already exists. Trigger for
 action: 100k+ rows/org or measured search p95 > 500 ms — then the work is
 estimate repair (CRM-078 territory), not more indexes.
+
+## CRM-078: dashboard breakdown (analyze, optimize only if justified, re-measure)
+
+Environment: same as CRM-077 (local Supabase, 2 orgs × 5k deals + 2k tasks after
+`ANALYZE`, member RLS context), wiped with `pnpm db:reset` afterwards.
+
+| #   | Scalar subquery                                       | Plan shape                                            | Time    |
+| --- | ----------------------------------------------------- | ----------------------------------------------------- | ------- |
+| D0  | whole `get_dashboard` RPC                             | 8 scalars, one round trip                             | 80.4 ms |
+| D1  | open pipeline value (`sum`)                           | bitmap on `(org, stage)` + nested loop, 834 rows/loop | 18.1 ms |
+| D2  | closing-this-month count                              | same shape, date-bounded                              | 5.8 ms  |
+| D3  | overdue tasks count                                   | 3.7 ms                                                | 3.7 ms  |
+| D4  | deals by stage (left join, 6 groups)                  | bitmap + nested loop, 833 rows/stage                  | 28.8 ms |
+| D5  | revenue by month (6 buckets, `date_trunc(closed_at)`) | 5.7 ms                                                | 5.7 ms  |
+| D6  | recent deals (limit 5)                                | 0.2 ms                                                | 0.2 ms  |
+| D7  | tasks due soon (limit 5)                              | 0.3 ms                                                | 0.3 ms  |
+
+Verdict: no change. Every subquery uses its index (`deals_org_stage_idx`,
+task status/due, keyset orderings); row estimates read 6× low (the same RLS
+`is_org_member` selectivity effect as F-076-1/F-077) but the plan shapes are
+already optimal, so there is nothing to fix at this scale — combining the
+OPEN-stage scans would save one pass over the same rows at the cost of a less
+auditable query, and materialization would trade freshness for a sub-second
+dashboard. Trigger for action: dashboard p95 > 500 ms or 100k+ rows/org.
