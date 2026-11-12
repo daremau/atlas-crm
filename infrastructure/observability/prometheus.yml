@@ -1,0 +1,12 @@
+# Prometheus for Atlas CRM local observability (CRM-066, D-107). The only scrape target
+# is the OTel Collector's Prometheus exporter: all application metrics arrive there over
+# OTLP from the API and worker. Local-only; 15d retention keeps the volume small.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: atlas
+    static_configs:
+      - targets: ["otel-collector:8889"]

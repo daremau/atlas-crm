@@ -141,6 +141,8 @@ The first `pnpm infra:start` pulls several Docker images and takes several minut
 
 Supabase realtime, edge runtime and analytics are disabled in `supabase/config.toml` (see D-014 in [PROGRESS.md](PROGRESS.md)). Redis has no password and listens on localhost only; set `REDIS_PORT` to change its host port. Run `pnpm infra:status` to see the local API keys; they are local-only and must never be committed.
 
+The optional observability profile adds the local telemetry stack (OTel Collector, Prometheus, Grafana, Jaeger): `docker compose --profile observability up -d` — see [docs/observability.md](docs/observability.md). It never starts by default and never runs in CI.
+
 `pnpm infra:start` (and `pnpm db:start`) also generates a local ES256 JWT signing key in `supabase/signing_keys.json` the first time it runs (via `scripts/ensure-signing-keys.mjs`). The file is gitignored, is never printed and must never be committed; Supabase then signs access tokens asymmetrically, like production, and the API verifies them against the JWKS endpoint. If you started the stack before this change, run `pnpm infra:stop && pnpm infra:start` once.
 
 `pnpm test:integration` runs the API integration tests against the local stack (`pnpm infra:start` and `pnpm env:local` first). CI runs them, and `pnpm db:test`, in an `integration` job against a local Supabase started on the runner. The full table with status is in [AGENTS.md §5](AGENTS.md).

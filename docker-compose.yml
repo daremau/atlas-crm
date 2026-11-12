@@ -1,6 +1,10 @@
 # Local Redis for Atlas CRM (queues and rate limits). Supabase runs separately through the
 # Supabase CLI (`supabase start`); `pnpm infra:start` starts both.
 # Bound to localhost only, no password: this is a local development service.
+#
+# The `observability` profile adds the optional local telemetry stack (CRM-066): OTel
+# Collector, Prometheus, Grafana and Jaeger. It never starts by default; bring it up with
+# `docker compose --profile observability up -d` (see docs/observability.md).
 name: atlas-crm
 
 services:
@@ -16,5 +20,56 @@ services:
       retries: 10
     restart: unless-stopped
 
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.135.0
+    profiles: [observability]
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./infrastructure/observability/otel-collector.yaml:/etc/otel-collector.yaml:ro
+    ports:
+      # OTLP receivers: the API and worker export here with OTEL_EXPORTER_OTLP_ENDPOINT.
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+      # Prometheus exporter, scraped by the Prometheus service below.
+      - "127.0.0.1:8889:8889"
+    depends_on: [jaeger]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.7.2
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [otel-collector]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    profiles: [observability]
+    volumes:
+      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: [prometheus, jaeger]
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.15.0
+    profiles: [observability]
+    ports:
+      # Query UI. OTLP arrives from the collector over the Compose network (no host port:
+      # the collector already owns 127.0.0.1:4317/4318).
+      - "127.0.0.1:16686:16686"
+    restart: unless-stopped
+
 volumes:
   redis-data:
+  prometheus-data:
+  grafana-data:
