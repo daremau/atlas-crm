@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { dealPageSchema, dealSchema } from "@atlas/contracts";
 import type {
   ArchiveDealRequest,
@@ -42,9 +43,15 @@ export async function listRelatedDeals(
   return apiFetch(`${dealsPath(orgId)}?${query.toString()}`, { schema: dealPageSchema });
 }
 
-export async function getDeal(orgId: string, dealId: string): Promise<Deal> {
+/**
+ * One deal by id. Deduplicated per request with `cache` (CRM-075, D-116): the deal detail page
+ * fetches it in both `generateMetadata` and the page body, and `request.ts` uses
+ * `cache: "no-store"`, so this is the only dedup. Same convention as `listPipelines`,
+ * `getOrganizationContext` and `getCurrentMembership`.
+ */
+export const getDeal = cache(async (orgId: string, dealId: string): Promise<Deal> => {
   return apiFetch(`${dealsPath(orgId)}/${encodeURIComponent(dealId)}`, { schema: dealSchema });
-}
+});
 
 export async function createDealRequest(orgId: string, body: CreateDealRequest): Promise<Deal> {
   return apiFetch(dealsPath(orgId), { method: "POST", body, schema: dealSchema });
