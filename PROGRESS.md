@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-072 Concurrent update tests
+CRM-073 Playwright E2E
 
 ---
 
@@ -105,7 +105,7 @@ CRM-072 Concurrent update tests
 - [x] CRM-069 API integration tests
 - [x] CRM-070 Worker integration tests
 - [x] CRM-071 Tenant isolation suite
-- [ ] CRM-072 Concurrent update tests
+- [x] CRM-072 Concurrent update tests
 - [ ] CRM-073 Playwright E2E
 - [ ] CRM-074 Accessibility tests
 - [ ] CRM-075 Query review
@@ -302,6 +302,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-110 API integration audit (CRM-069).** 39 files / 739 tests already covered every domain's happy paths, validation, RBAC + tenant isolation, pagination, concurrency and idempotency — verified file-by-file against the 61-route registry. Exactly two routed endpoints had zero HTTP coverage and got tests: `GET /api/v1/docs` (200 + openapi shape, plus the D-045 production-404 rule) and `GET /organizations/:orgId/me` (role + capabilities, outsider 404). No other gaps found; nothing padded to chase a number.
 - **D-111 Worker retry proof (CRM-070).** 5 worker int files / 21 tests already covered import jobs, domain events (exactly-once redelivery, corrupt→permanent), automations (eval, execute, E2E) and SIGTERM drain — plus adapter-level retries in `@atlas/queue`. The missing piece was the _positive_ retry path: `retries.int.test.ts` boots a real `WorkerApp` on an isolated prefix with a throw-once handler and asserts completion after redelivery (invocations exactly 2, `Job failed` → `Job completed` log pair).
 - **D-112 Tenant-isolation documentation (CRM-071).** 17 files / 187 tests already attack every tenant table at both layers (PostgREST+RLS with real users, then API behavior) plus an anon drift tripwire over all 17 tables and 23 RPCs — verified file by file, no uncovered table or attack class (system tables are asserted absent; SKIP LOCKED races live in the API suite). The gap was documentation: new `apps/api/test/tenant-isolation/README.md` (adversary model, layers, table × attack matrix, fixtures/helpers, run + extend checklist, known single-session limit).
+- **D-113 True-parallel concurrency tests (CRM-072).** The deals PATCH "concurrent edits" test awaited serially despite its name; the mixed-verb case (move + update + archive, same version) had no test. New: a truly parallel 3-way PATCH race (exactly one 200 + two 409 VERSION_CONFLICT, single version bump, winner's data only) and a mixed race (statuses `[200, 409, 409]`, version +1, exactly one of {moved+history, renamed, archived} — losers are VERSION_CONFLICT, or DEAL_ARCHIVED for a move issued after the archive won since the RPC checks archived state before the version). Assertions pin counts and consistency, never which op wins.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -462,3 +463,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-12: CRM-069 implemented on branch `crm-069-api-integration-tests`: audited all 39 API integration files (739 tests) against the 61-route registry — every domain covered incl. errors — and closed the only two genuinely untested endpoints: `GET /api/v1/docs` (new `docs.int.test.ts`: 200 + openapi shape + production-404 rule) and `GET /organizations/:orgId/me` (role + capabilities, outsider 404). See D-110. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 21/21, api 742/742). Next: CRM-070.
 - 2026-11-12: CRM-070 implemented on branch `crm-070-worker-integration-tests`: audited all 5 worker int files (21 tests: imports, domain events, automations, execution, shutdown) + adapter retries — the only missing scope item was the positive retry path, closed by `apps/worker/test/retries.int.test.ts` (throw-once handler through the real app: completed state, exactly 2 invocations, failed→completed log pair). See D-111. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 742/742); no migration, no `db:test` churn. Next: CRM-071.
 - 2026-11-12: CRM-071 implemented on branch `crm-071-tenant-isolation-suite`: audited all 17 tenant-isolation files (187 tests: every tenant table × read/write/delete/reference, ID guessing, org-id swaps, mass assignment, invitation mismatches, storage traversal, anon drift over 17 tables + 23 RPCs) — no gaps found — and wrote the missing `apps/api/test/tenant-isolation/README.md` (adversary model, layers, matrix, fixtures, run/extend checklist, single-session limit). See D-112. Verified: full tenant-isolation run 187/187, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 742/742); no migration, no `db:test` churn. Next: CRM-072.
+- 2026-11-12: CRM-072 implemented on branch `crm-072-concurrent-update-tests`: audited existing concurrency coverage (parallel moves/complete/PATCH-pairs all green) and closed the two real gaps — a truly parallel 3-way PATCH race (the old "concurrent edits" test awaited serially) and a mixed move+update+archive race asserting exactly one 200, two 409s, version +1 and exactly one effect. See D-113. Verified: new tests green 3× in a row (no flakes), `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 744/744); no migration, no `db:test` churn. Next: CRM-073.

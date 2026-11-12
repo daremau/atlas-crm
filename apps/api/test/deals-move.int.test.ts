@@ -263,6 +263,40 @@ describe("POST /deals/:dealId/move", () => {
     expect(dealSchema.parse(reread.body).version).toBe(deal.version + 1);
   });
 
+  it("serializes a mixed move + update + archive race: one wins, two 409s, coherent data", async () => {
+    const deal = await createDeal(rep, { name: "Before" });
+    const [moved, updated, archived] = await Promise.all([
+      move(rep, deal, qualifiedId, deal.version),
+      api()
+        .patch(`${url()}/${deal.id}`)
+        .set(bearer(rep))
+        .send({ expectedVersion: deal.version, name: "After" }),
+      api().post(`${url()}/${deal.id}/archive`).set(bearer(rep)).send({
+        expectedVersion: deal.version,
+      }),
+    ]);
+    expect([moved.status, updated.status, archived.status].sort()).toEqual([200, 409, 409]);
+    // Losers disagree on versions — except a move issued after the archive won, which the
+    // RPC refuses as archived before it ever checks the version.
+    for (const loser of [moved, updated, archived].filter((res) => res.status === 409)) {
+      expect(["VERSION_CONFLICT", "DEAL_ARCHIVED"]).toContain(problemCode(loser));
+    }
+    const reread = dealSchema.parse(
+      (await api().get(`${url()}/${deal.id}`).set(bearer(owner))).body,
+    );
+    expect(reread.version).toBe(deal.version + 1);
+    // Exactly one effect landed: moved (new stage + one history row, untouched name),
+    // renamed (no history), or archived — never a blend.
+    const effects = [
+      reread.stageId === qualifiedId && reread.name === "Before" && reread.archivedAt === null,
+      reread.stageId === deal.stageId && reread.name === "After" && reread.archivedAt === null,
+      reread.archivedAt !== null && reread.name === "Before",
+    ].filter(Boolean);
+    expect(effects).toHaveLength(1);
+    const counts = await rowCounts(deal.id);
+    expect(counts.history).toBe(reread.stageId === qualifiedId ? 1 : 0);
+  });
+
   it("a PATCH still cannot change the stage (D-052)", async () => {
     const deal = await createDeal(rep);
     const res = await api()

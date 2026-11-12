@@ -359,6 +359,25 @@ describe("deals CRUD", () => {
       .send({ expectedVersion: 1, name: "Nope" });
     expect(missing.status).toBe(404);
   });
+
+  it("serializes three truly parallel edits: exactly one 200, two 409s, one version bump", async () => {
+    const deal = await create(owner, { name: "Contended" });
+    const names = ["Alpha", "Beta", "Gamma"];
+    const results = await Promise.all(
+      names.map((name) =>
+        api().patch(`${url()}/${deal.id}`).set(bearer(owner)).send({ expectedVersion: 1, name }),
+      ),
+    );
+    expect(results.map((res) => res.status).sort()).toEqual([200, 409, 409]);
+    for (const loser of results.filter((res) => res.status === 409)) {
+      expect(problemCode(loser)).toBe("VERSION_CONFLICT");
+    }
+    const reread = dealSchema.parse(
+      (await api().get(`${url()}/${deal.id}`).set(bearer(owner))).body,
+    );
+    expect(reread.version).toBe(2);
+    expect(names).toContain(reread.name);
+  });
 });
 
 describe("float-free money (D-053)", () => {
