@@ -85,4 +85,21 @@ describe("dispatchJob", () => {
     expect(failed).toMatchObject({ jobId: body.jobId, requestId: body.requestId });
     expect(typeof failed?.["durationMs"]).toBe("number");
   });
+
+  it("dispatches envelopes with and without a traceparent under the Noop SDK", async () => {
+    const { log } = capture();
+    const handler = vi.fn(() => Promise.resolve());
+    const traced = envelope({
+      traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+    });
+    await expect(
+      dispatchJob({ "deal.stage_changed": handler }, log, "domain-events", traced),
+    ).resolves.toBeUndefined();
+    expect(handler).toHaveBeenCalledExactlyOnceWith(traced);
+    const corrupt = envelope({ traceparent: "not-a-traceparent" });
+    await expect(
+      dispatchJob({ "deal.stage_changed": handler }, log, "domain-events", corrupt),
+    ).resolves.toBeUndefined();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
 });

@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { ConfigError, loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
 import type { ApiConfig } from "@atlas/config";
+import { initTracing } from "@atlas/tracing";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
 import { configureApp } from "./app.setup.js";
@@ -24,6 +25,8 @@ function loadConfigOrExit(): ApiConfig {
 
 async function bootstrap(): Promise<void> {
   const config = loadConfigOrExit();
+  // Tracing first: services create spans from boot, and the shutdown below flushes them.
+  initTracing({ serviceName: "atlas-api", endpoint: config.otelExporterEndpoint });
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
     bufferLogs: true,

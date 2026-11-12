@@ -25,9 +25,17 @@ describe("jobEnvelopeSchema", () => {
       { ...valid, type: "  " },
       { ...valid, payload: [1, 2] },
       { ...valid, createdAt: "yesterday" },
+      { ...valid, traceparent: "not-a-traceparent" },
+      { ...valid, traceparent: "00-tooshort-00-00" },
     ]) {
       expect(jobEnvelopeSchema.safeParse(envelope).success, JSON.stringify(envelope)).toBe(false);
     }
+  });
+
+  it("accepts a valid traceparent and omits it by default", () => {
+    const traceparent = "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01";
+    expect(jobEnvelopeSchema.parse({ ...valid, traceparent }).traceparent).toBe(traceparent);
+    expect(jobEnvelopeSchema.parse(valid).traceparent).toBeUndefined();
   });
 });
 
@@ -53,5 +61,19 @@ describe("outboxRowToEnvelope", () => {
         "req_abc123",
       ),
     ).toThrow();
+  });
+
+  it("passes a valid row traceparent into the envelope and skips nullish ones", () => {
+    const traceparent = "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01";
+    const base = {
+      id: ID,
+      organization_id: ID,
+      event_type: "deal.stage_changed",
+      payload: { a: 1 },
+    };
+    expect(outboxRowToEnvelope(base, "req_abc123", traceparent).traceparent).toBe(traceparent);
+    expect(outboxRowToEnvelope(base, "req_abc123", null).traceparent).toBeUndefined();
+    expect(outboxRowToEnvelope(base, "req_abc123").traceparent).toBeUndefined();
+    expect(() => outboxRowToEnvelope(base, "req_abc123", "not-a-traceparent")).toThrow();
   });
 });

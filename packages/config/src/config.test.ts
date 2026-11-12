@@ -142,6 +142,19 @@ describe("loadApiConfig", () => {
     expect(error.message).not.toContain(SECRET);
     expect(JSON.stringify(error.issues)).not.toContain(SECRET);
   });
+
+  it("accepts an OTLP endpoint and omits it by default", () => {
+    expect(loadApiConfig(validApiEnv).otelExporterEndpoint).toBeUndefined();
+    const config = loadApiConfig({
+      ...validApiEnv,
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318",
+    });
+    expect(config.otelExporterEndpoint).toBe("http://localhost:4318");
+    const bad = configError(() =>
+      loadApiConfig({ ...validApiEnv, OTEL_EXPORTER_OTLP_ENDPOINT: "not-a-url" }),
+    );
+    expect(bad.issues.map((issue) => issue.name)).toEqual(["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+  });
 });
 
 describe("loadWorkerConfig", () => {
@@ -184,6 +197,15 @@ describe("loadWorkerConfig", () => {
     );
     expect(error.issues.map((issue) => issue.name)).toEqual(["REDIS_URL", "SUPABASE_URL"]);
     expect(error.message).not.toContain(SECRET);
+  });
+
+  it("accepts an OTLP endpoint and omits it by default", () => {
+    expect(loadWorkerConfig(validWorkerEnv).otelExporterEndpoint).toBeUndefined();
+    const config = loadWorkerConfig({
+      ...validWorkerEnv,
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318",
+    });
+    expect(config.otelExporterEndpoint).toBe("http://localhost:4318");
   });
 });
 

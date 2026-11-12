@@ -30,6 +30,7 @@
     "@atlas/database-types": "workspace:*",
     "@atlas/logger": "workspace:*",
     "@atlas/queue": "workspace:*",
+    "@atlas/tracing": "workspace:*",
     "@supabase/supabase-js": "2.117.3",
     "csv-parse": "7.0.3"
   }

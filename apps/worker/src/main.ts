@@ -1,6 +1,7 @@
 import { ConfigError, loadEnvFileIfPresent, loadWorkerConfig } from "@atlas/config";
 import type { WorkerConfig } from "@atlas/config";
 import { createLogger } from "@atlas/logger";
+import { initTracing, shutdownTracing } from "@atlas/tracing";
 import { startLifecycle } from "./lifecycle.js";
 import { startWorkerApp } from "./worker-app.js";
 import { EventDeliveryRepository } from "./events/deliveries.js";
@@ -28,6 +29,8 @@ function loadConfigOrExit(): WorkerConfig {
 
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
+  // Tracing first: every job handled below should join its envelope's trace (CRM-063).
+  initTracing({ serviceName: "atlas-worker", endpoint: config.otelExporterEndpoint });
   const logger = createLogger({
     level: config.logLevel,
     name: "atlas-worker",
@@ -59,7 +62,11 @@ async function main(): Promise<void> {
     exit: (code) => {
       process.exit(code);
     },
-    onShutdown: () => app.shutdown(),
+    onShutdown: async () => {
+      // Drain in-flight jobs first, then flush their spans.
+      await app.shutdown();
+      await shutdownTracing();
+    },
   });
 }
 

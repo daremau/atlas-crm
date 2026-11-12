@@ -82,7 +82,31 @@ describe("DealsRepository.moveToStage", () => {
     const { client, rpc } = rpcClient({ data: [], error: null });
     const repo = new DealsRepository(logger);
     // An empty result is a bug in the function, not a client error.
-    await expect(repo.moveToStage(client, ORG, DEAL, STAGE, 7, "req_test")).rejects.toThrow(
+    await expect(
+      repo.moveToStage(
+        client,
+        ORG,
+        DEAL,
+        STAGE,
+        7,
+        "req_test",
+        "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+      ),
+    ).rejects.toThrow(/no row/);
+    expect(rpc).toHaveBeenCalledWith("move_deal_to_stage", {
+      p_org_id: ORG,
+      p_deal_id: DEAL,
+      p_to_stage_id: STAGE,
+      p_expected_version: 7,
+      p_request_id: "req_test",
+      p_traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+    });
+  });
+
+  it("omits a null traceparent so the SQL default applies", async () => {
+    const { client, rpc } = rpcClient({ data: [], error: null });
+    const repo = new DealsRepository(logger);
+    await expect(repo.moveToStage(client, ORG, DEAL, STAGE, 7, "req_test", null)).rejects.toThrow(
       /no row/,
     );
     expect(rpc).toHaveBeenCalledWith("move_deal_to_stage", {
@@ -102,9 +126,9 @@ describe("DealsRepository.moveToStage", () => {
         error: { name: "PostgrestError", code: "P0001", message: code, details: "", hint: "" },
       });
       const repo = new DealsRepository(logger);
-      await expect(repo.moveToStage(client, ORG, DEAL, STAGE, 1, "req_test")).rejects.toMatchObject(
-        { code },
-      );
+      await expect(
+        repo.moveToStage(client, ORG, DEAL, STAGE, 1, "req_test", null),
+      ).rejects.toMatchObject({ code });
     },
   );
 });

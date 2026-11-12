@@ -377,6 +377,7 @@ export class DealsRepository {
     toStageId: string,
     expectedVersion: number,
     requestId: string,
+    traceparent: string | null,
   ): Promise<{ record: DealRecord; fromStageId: string; moved: boolean }> {
     const { data, error } = await client.rpc("move_deal_to_stage", {
       p_org_id: orgId,
@@ -384,6 +385,8 @@ export class DealsRepository {
       p_to_stage_id: toStageId,
       p_expected_version: expectedVersion,
       p_request_id: requestId,
+      // Generated RPC args are exact-optional: omit (don't null) to take the SQL default.
+      ...(traceparent === null ? {} : { p_traceparent: traceparent }),
     });
     if (error) throw this.mapError(error, "deals.move");
     const result = data[0];

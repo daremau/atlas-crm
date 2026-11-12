@@ -8,6 +8,8 @@ export interface WorkerConfig {
   readonly nodeEnv: NodeEnv;
   readonly logLevel: LogLevel;
   readonly redisUrl: string;
+  /** OTLP/HTTP endpoint for traces (CRM-063). Omitted: spans are created but dropped. */
+  readonly otelExporterEndpoint?: string;
   readonly supabase: {
     readonly url: string;
     /** The worker is the documented service-role user (D-009): every query needs an explicit organization_id. */
@@ -21,17 +23,21 @@ export const workerConfigSchema = z
     NODE_ENV: nodeEnvSchema,
     LOG_LEVEL: logLevelSchema,
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     SUPABASE_URL: httpUrlSchema,
     SUPABASE_SERVICE_ROLE_KEY: nonEmptySecretSchema,
   })
-  .transform((env): WorkerConfig =>
+  .transform((workerConfig): WorkerConfig =>
     Object.freeze({
-      nodeEnv: env.NODE_ENV,
-      logLevel: env.LOG_LEVEL,
-      redisUrl: env.REDIS_URL,
+      nodeEnv: workerConfig.NODE_ENV,
+      logLevel: workerConfig.LOG_LEVEL,
+      redisUrl: workerConfig.REDIS_URL,
+      ...(workerConfig.OTEL_EXPORTER_OTLP_ENDPOINT === undefined
+        ? {}
+        : { otelExporterEndpoint: workerConfig.OTEL_EXPORTER_OTLP_ENDPOINT }),
       supabase: Object.freeze({
-        url: env.SUPABASE_URL,
-        serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+        url: workerConfig.SUPABASE_URL,
+        serviceRoleKey: workerConfig.SUPABASE_SERVICE_ROLE_KEY,
       }),
     }),
   );

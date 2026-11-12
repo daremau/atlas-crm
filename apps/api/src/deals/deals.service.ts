@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PinoLogger } from "nestjs-pino";
 import { DEFAULT_CURRENCY, can, canWriteOwned, capabilitiesFor } from "@atlas/contracts";
+import { currentTraceparent, withSpan } from "@atlas/tracing";
 import type {
   ArchiveDealRequest,
   Capability,
@@ -189,6 +190,8 @@ export class DealsService {
    * Moves a deal to another stage of its pipeline (CRM-024). Deliberately thin: the RPC is
    * authoritative for membership, ownership, archive state, stage membership and the version check
    * (one round trip, no TOCTOU), and writes history, audit and outbox rows atomically (D-057).
+   * The span (CRM-063) parents the whole move; its trace id travels to the worker through the
+   * outbox row (D-104).
    */
   async move(
     user: RequestUser,
@@ -197,30 +200,37 @@ export class DealsService {
     input: MoveDealRequest,
     requestId: string,
   ): Promise<Deal> {
-    const startedAt = performance.now();
-    const { record, fromStageId, moved } = await this.deals.moveToStage(
-      this.supabase.forUser(user),
-      orgId,
-      dealId,
-      input.stageId,
-      input.expectedVersion,
-      requestId,
-    );
-    // Ids only: never the value or the description (D-053).
-    this.logger.info(
-      {
-        operation: "deals.move",
-        organizationId: orgId,
-        userId: user.id,
-        dealId,
-        fromStageId,
-        toStageId: input.stageId,
-        moved,
-        durationMs: Math.round(performance.now() - startedAt),
+    return withSpan(
+      "deals.move",
+      { organizationId: orgId, dealId, toStageId: input.stageId },
+      async () => {
+        const startedAt = performance.now();
+        const { record, fromStageId, moved } = await this.deals.moveToStage(
+          this.supabase.forUser(user),
+          orgId,
+          dealId,
+          input.stageId,
+          input.expectedVersion,
+          requestId,
+          currentTraceparent() ?? null,
+        );
+        // Ids only: never the value or the description (D-053).
+        this.logger.info(
+          {
+            operation: "deals.move",
+            organizationId: orgId,
+            userId: user.id,
+            dealId,
+            fromStageId,
+            toStageId: input.stageId,
+            moved,
+            durationMs: Math.round(performance.now() - startedAt),
+          },
+          "Deal moved",
+        );
+        return record.deal;
       },
-      "Deal moved",
     );
-    return record.deal;
   }
 
   /**
