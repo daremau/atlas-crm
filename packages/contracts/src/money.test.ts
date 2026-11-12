@@ -94,6 +94,13 @@ describe("compareMoney", () => {
     expect(compareMoney("10.5", "10.50")).toBe(0);
     expect(compareMoney("7.00", "7.00")).toBe(0);
   });
+
+  it("compares same-length wholes and fractions without numbers", () => {
+    expect(compareMoney("15.00", "20.00")).toBeLessThan(0);
+    expect(compareMoney("20.00", "15.00")).toBeGreaterThan(0);
+    expect(compareMoney("10.5", "10.60")).toBeLessThan(0);
+    expect(compareMoney("10.60", "10.5")).toBeGreaterThan(0);
+  });
 });
 
 describe("currencySchema", () => {

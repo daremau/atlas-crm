@@ -1,4 +1,5 @@
 {
   "extends": "@atlas/typescript-config/library.json",
-  "include": ["src"]
+  "compilerOptions": { "rootDir": "." },
+  "include": ["src", "vitest.config.ts"]
 }

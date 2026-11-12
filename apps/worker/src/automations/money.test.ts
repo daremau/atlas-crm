@@ -15,4 +15,9 @@ describe("dealValueToMoney", () => {
       expect(() => dealValueToMoney(bad), JSON.stringify(bad)).toThrow(PermanentError);
     }
   });
+
+  it("rejects numbers that do not stringify to plain decimals", () => {
+    // 1e21 stringifies to "1e+21": a corrupt read, never a retryable one.
+    expect(() => dealValueToMoney(1e21)).toThrow("Deal value is not in plain decimal form");
+  });
 });

@@ -184,8 +184,19 @@ export class AutomationExecutor {
         ? row.automation_rules
         : [row.automation_rules];
       const raw: unknown = rules[0];
+      // A rule deleted between trigger and sweep must fail just this execution (D-093:
+      // coded failures are terminal for the execution, never sweep poison), like an
+      // unparsable payload below.
       if (raw === undefined || raw === null) {
-        throw coded(`Execution ${row.id} references a missing rule`);
+        return {
+          executionId: row.id,
+          ruleId: row.rule_id,
+          ruleName: "unknown",
+          ruleEnabled: false,
+          ruleCreatedBy: null,
+          actions: [],
+          invalid: `Execution ${row.id} references a missing rule`,
+        };
       }
       // Strict again: the rule payload is re-validated at execution time, so configuration
       // drift can never produce a half-formed task. An invalid row fails just its own

@@ -98,6 +98,17 @@ describe("RateLimitGuard", () => {
     expect(check).toHaveBeenCalledExactlyOnceWith("rl:POST /x:ip:10.0.0.1", HANDLER_WINDOW);
   });
 
+  it("labels anonymous requests without an IP as unknown", async () => {
+    const { service, check } = serviceAllowing();
+    const guard = new RateLimitGuard(new Reflector(), service);
+    const { context } = contextFor(stubClassWithMetadata, stubHandler(HANDLER_WINDOW), {
+      method: "POST",
+      route: { path: "/x" },
+    });
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(check).toHaveBeenCalledExactlyOnceWith("rl:POST /x:ip:unknown", HANDLER_WINDOW);
+  });
+
   it("sets Retry-After and throws RATE_LIMITED on exceed", async () => {
     const check = vi.fn((): Promise<{ allowed: boolean; retryAfterSec: number }> =>
       Promise.resolve({ allowed: false, retryAfterSec: 42 }),

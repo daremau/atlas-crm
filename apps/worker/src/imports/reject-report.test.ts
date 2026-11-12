@@ -104,4 +104,21 @@ describe("createRejectReportWriter", () => {
     await writer.abort();
     await expect(writer.finish()).resolves.toBe(false);
   });
+
+  it("ignores adds after abort", async () => {
+    const upload = vi.fn(() => Promise.resolve());
+    const writer = createRejectReportWriter({ upload });
+    await writer.abort();
+    writer.add(row());
+    await expect(writer.finish()).resolves.toBe(false);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("does not hang the abort when the upload already rejected", async () => {
+    const upload = vi.fn(() => Promise.reject(new Error("wedged")));
+    const writer = createRejectReportWriter({ upload });
+    writer.add(row());
+    await writer.abort();
+    await expect(writer.finish()).resolves.toBe(false);
+  });
 });

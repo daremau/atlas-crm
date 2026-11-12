@@ -37,4 +37,16 @@ describe("updateMemberRoleRequestSchema", () => {
     expect(messages({})).toEqual(["Choose a role: Owner, Admin, Manager or Sales rep"]);
     expect(messages({ role: "ADMIN", userId: "x" })).toEqual(["Only the role can be changed"]);
   });
+
+  it("falls back to the default message for non-shape issues", () => {
+    const issues = updateMemberRoleRequestSchema.safeParse({ role: 5 }).error?.issues ?? [];
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.every((issue) => issue.message !== "Only the role can be changed")).toBe(true);
+  });
+
+  it("customizes the shape message", () => {
+    const shape = updateMemberRoleRequestSchema.safeParse({ role: "ADMIN", userId: "x" }).error
+      ?.issues;
+    expect(shape?.map((issue) => issue.message)).toEqual(["Only the role can be changed"]);
+  });
 });

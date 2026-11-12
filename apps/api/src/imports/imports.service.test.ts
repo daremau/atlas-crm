@@ -56,6 +56,12 @@ function setup() {
       Promise.resolve(record({ status: "FAILED", completedAt: "2026-11-09T10:01:00Z" })),
     ),
     upload: vi.fn<ImportsRepository["upload"]>(() => Promise.resolve()),
+    signRejectReport: vi.fn<ImportsRepository["signRejectReport"]>(() =>
+      Promise.resolve({
+        url: "https://signed.example/rejects.csv",
+        expiresAt: "2026-11-09T10:02:00Z",
+      }),
+    ),
   };
   const published: { queue: string; envelope: unknown }[] = [];
   const queue = {
@@ -182,5 +188,39 @@ describe("ImportsService reads", () => {
       service.list(user(), ORG_ID, { limit: 25, cursor: "not-a-cursor" }),
     ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
     expect(imports.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("ImportsService.rejectReport", () => {
+  it("signs the stored report when the job has one", async () => {
+    const { service, imports } = setup();
+    imports.findById.mockResolvedValueOnce(
+      record({ rejectPath: `${ORG_ID}/imports/${IMPORT_ID}/rejected-rows.csv` }),
+    );
+    const report = await service.rejectReport(user(), ORG_ID, IMPORT_ID);
+    expect(report).toEqual({
+      url: "https://signed.example/rejects.csv",
+      expiresAt: "2026-11-09T10:02:00Z",
+    });
+    expect(imports.signRejectReport).toHaveBeenCalledWith(
+      expect.anything(),
+      `${ORG_ID}/imports/${IMPORT_ID}/rejected-rows.csv`,
+    );
+  });
+
+  it("404s when the job has no report and when signing finds nothing", async () => {
+    const { service, imports } = setup();
+    await expect(service.rejectReport(user(), ORG_ID, IMPORT_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(imports.signRejectReport).not.toHaveBeenCalled();
+
+    imports.findById.mockResolvedValueOnce(
+      record({ rejectPath: `${ORG_ID}/imports/${IMPORT_ID}/rejected-rows.csv` }),
+    );
+    imports.signRejectReport.mockResolvedValueOnce(null);
+    await expect(service.rejectReport(user(), ORG_ID, IMPORT_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 });

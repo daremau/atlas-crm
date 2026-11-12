@@ -118,6 +118,20 @@ describe("authentication", () => {
     expectProblem(res, "AUTH_INVALID_TOKEN", 401);
   });
 
+  it("accepts a token without an email claim as an empty address", async () => {
+    const token = await new SignJWT({ role: "authenticated" })
+      .setProtectedHeader({ alg: "ES256", kid: "test-key" })
+      .setIssuedAt()
+      .setIssuer(TEST_ISSUER)
+      .setAudience("authenticated")
+      .setSubject(TEST_USER_ID)
+      .setExpirationTime("5m")
+      .sign(t.keys.privateKey);
+    const res = await request(httpServer(t.app)).get(ME).set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: TEST_USER_ID, email: "" });
+  });
+
   it.each(["anon", "service_role"])("rejects role %s", async (role) => {
     const token = await mintToken(t.keys.privateKey, { claims: { role } });
     const res = await request(httpServer(t.app)).get(ME).set("Authorization", `Bearer ${token}`);

@@ -10,5 +10,17 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**", ".next/**", "tests/e2e/**"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html"],
+      include: [
+        "app/**/*.{ts,tsx}",
+        "components/**/*.{ts,tsx}",
+        "features/**/*.{ts,tsx}",
+        "hooks/**/*.ts",
+        "lib/**/*.ts",
+      ],
+      exclude: ["**/*.test.ts"],
+    },
   },
 });

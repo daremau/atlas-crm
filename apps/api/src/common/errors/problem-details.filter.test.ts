@@ -67,4 +67,11 @@ describe("ProblemDetailsFilter status mapping", () => {
       detail: "An unexpected error occurred.",
     });
   });
+
+  it("maps a thrown non-object to INTERNAL_ERROR without touching it", () => {
+    const result = run("string failure");
+    expect(result.status).toBe(500);
+    expect(result.body["code"]).toBe("INTERNAL_ERROR");
+    expect(result.body["detail"]).toBe("An unexpected error occurred.");
+  });
 });

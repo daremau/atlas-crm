@@ -201,6 +201,19 @@ describe("PATCH contacts/:id", () => {
     });
   });
 
+  it("maps link fields to their columns", async () => {
+    const res = await api().patch(`${BASE}/${CONTACT_ID}`).set(auth()).send({
+      expectedVersion: 3,
+      companyId: "11111111-1111-4111-8111-111111111111",
+      ownerId: "22222222-2222-4222-8222-222222222222",
+    });
+    expect(res.status).toBe(200);
+    expect(t.contacts.update).toHaveBeenCalledWith(expect.anything(), ORG_ID, CONTACT_ID, 3, {
+      company_id: "11111111-1111-4111-8111-111111111111",
+      owner_id: "22222222-2222-4222-8222-222222222222",
+    });
+  });
+
   it("passes VERSION_CONFLICT through as 409", async () => {
     t.contacts.update.mockRejectedValue(new DomainError("VERSION_CONFLICT"));
     const res = await api()
@@ -305,6 +318,17 @@ describe("GET contacts (list)", () => {
     t.contacts.list.mockResolvedValue([record(1)]);
     const res = await api().get(`${BASE}?limit=2`).set(auth());
     expect(contactPageSchema.parse(res.body).nextCursor).toBeNull();
+  });
+
+  it("mints the name cursor from the contact's full name under the default sort", async () => {
+    t.contacts.list.mockResolvedValue([record(1), record(2), record(3)]);
+    const res = await api().get(`${BASE}?limit=2`).set(auth());
+    expect(decodeSortedCursor(contactPageSchema.parse(res.body).nextCursor ?? "")).toEqual({
+      sort: "name",
+      dir: "asc",
+      value: "Contact 02",
+      id: record(2).contact.id,
+    });
   });
 
   it("refuses a cursor minted for another sort or direction (400) and a garbage cursor", async () => {

@@ -37,6 +37,23 @@ describe("startLifecycle", () => {
     await shutdown("SIGINT");
   });
 
+  it("shuts down through the SIGINT handler like SIGTERM", async () => {
+    vi.useFakeTimers();
+    const log = vi.fn();
+    const exit = vi.fn();
+    const handlers = new Map<string, (signal: NodeJS.Signals) => unknown>();
+    const proc = {
+      on: (signal: NodeJS.Signals, handler: (signal: NodeJS.Signals) => unknown) => {
+        handlers.set(signal, handler);
+      },
+    };
+    startLifecycle({ log, exit, proc, heartbeatIntervalMs: 1000 });
+    await handlers.get("SIGINT")?.("SIGINT");
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+    expect(log).toHaveBeenCalledWith("worker stopping (SIGINT)");
+    vi.useRealTimers();
+  });
+
   it("drains through onShutdown before exiting", async () => {
     const order: string[] = [];
     const onShutdown = vi.fn(async () => {
