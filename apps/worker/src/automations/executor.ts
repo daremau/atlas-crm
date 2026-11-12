@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@atlas/database-types";
 import type { Logger } from "@atlas/logger";
 import type { AutomationAction } from "@atlas/contracts";
+import { withSpan } from "@atlas/tracing";
 import { parseAutomationRuleRow } from "./repository.js";
 
 /** One PENDING execution with the rule payload needed to perform it. */
@@ -41,6 +42,21 @@ export class AutomationExecutor {
   ) {}
 
   async executeDue(
+    organizationId: string,
+    eventId: string,
+    dealId: string,
+    requestId: string,
+  ): Promise<ExecutionOutcome> {
+    // Runs inside the dispatch span when reached through a delivery (CRM-063): same trace,
+    // one more span for the automation sweep itself.
+    return withSpan(
+      "automations.execute",
+      { operation: "worker.automation.execute", organizationId, eventId, requestId },
+      () => this.sweep(organizationId, eventId, dealId, requestId),
+    );
+  }
+
+  private async sweep(
     organizationId: string,
     eventId: string,
     dealId: string,

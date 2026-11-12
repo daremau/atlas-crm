@@ -87,9 +87,13 @@ export class OutboxDispatcher implements OnApplicationShutdown {
   private async publish(row: OutboxClaim): Promise<void> {
     // One shared helper builds the envelope (CRM-038); a row that cannot form one throws and
     // burns an attempt through the per-row catch in dispatchOnce, like any publish failure.
-    // The envelope reuses the originating HTTP request id when the writer stored one (CRM-061);
-    // older rows without one keep the minted fallback, so the chain never breaks.
-    const envelope = outboxRowToEnvelope(row, row.request_id ?? generateRequestId());
+    // The envelope reuses the originating HTTP request id and trace (CRM-061, CRM-063);
+    // rows written before either existed get minted fallbacks, so the chain never breaks.
+    const envelope = outboxRowToEnvelope(
+      row,
+      row.request_id ?? generateRequestId(),
+      row.traceparent,
+    );
     await this.queue.publish("domain-events", envelope);
     const marked = await this.outbox.markPublished(row.id);
     if (!marked) {

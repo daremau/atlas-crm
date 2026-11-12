@@ -433,6 +433,7 @@ describe("POST deals/:dealId/move", () => {
       STAGE_ID,
       3,
       expect.stringMatching(/^req_/),
+      expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/),
     );
   });
 

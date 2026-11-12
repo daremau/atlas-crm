@@ -761,6 +761,7 @@ export type Database = {
           payload: NonNullable<Json>;
           published_at: string | null;
           request_id: string | null;
+          traceparent: string | null;
         };
         Insert: {
           aggregate_id: string;
@@ -776,6 +777,7 @@ export type Database = {
           payload: NonNullable<Json>;
           published_at?: string | null;
           request_id?: string | null;
+          traceparent?: string | null;
         };
         Update: {
           aggregate_id?: string;
@@ -791,6 +793,7 @@ export type Database = {
           payload?: NonNullable<Json>;
           published_at?: string | null;
           request_id?: string | null;
+          traceparent?: string | null;
         };
         Relationships: [
           {
@@ -1041,6 +1044,7 @@ export type Database = {
           payload: NonNullable<Json>;
           published_at: string | null;
           request_id: string | null;
+          traceparent: string | null;
         }[];
         SetofOptions: {
           from: "*";
@@ -1152,6 +1156,7 @@ export type Database = {
           payload: NonNullable<Json>;
           published_at: string | null;
           request_id: string | null;
+          traceparent: string | null;
         }[];
         SetofOptions: {
           from: "*";
@@ -1393,6 +1398,7 @@ export type Database = {
           p_org_id: string;
           p_request_id?: string;
           p_to_stage_id: string;
+          p_traceparent?: string;
         };
         Returns: {
           out_deal_id: string;

@@ -17,6 +17,8 @@ export interface ApiConfig {
   /** Browser origin allowed by CORS (enforced from CRM-057). */
   readonly webOrigin: string;
   readonly redisUrl: string;
+  /** OTLP/HTTP endpoint for traces (CRM-063). Omitted: spans are created but dropped. */
+  readonly otelExporterEndpoint?: string;
   readonly supabase: {
     readonly url: string;
     readonly publishableKey: string;
@@ -33,6 +35,7 @@ export const apiConfigSchema = z
     LOG_LEVEL: logLevelSchema,
     WEB_ORIGIN: httpUrlSchema.default("http://localhost:3000"),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     SUPABASE_URL: httpUrlSchema,
     SUPABASE_PUBLISHABLE_KEY: nonEmptySecretSchema,
     SUPABASE_SERVICE_ROLE_KEY: nonEmptySecretSchema,
@@ -44,6 +47,9 @@ export const apiConfigSchema = z
       logLevel: env.LOG_LEVEL,
       webOrigin: env.WEB_ORIGIN,
       redisUrl: env.REDIS_URL,
+      ...(env.OTEL_EXPORTER_OTLP_ENDPOINT === undefined
+        ? {}
+        : { otelExporterEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT }),
       supabase: Object.freeze({
         url: env.SUPABASE_URL,
         publishableKey: env.SUPABASE_PUBLISHABLE_KEY,

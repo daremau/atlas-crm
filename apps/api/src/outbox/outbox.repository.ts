@@ -17,6 +17,8 @@ export interface OutboxClaim {
   payload: unknown;
   /** The originating HTTP request id, when the writer passed one (CRM-061). */
   request_id: string | null;
+  /** W3C traceparent continuing the originating HTTP trace (CRM-063). */
+  traceparent: string | null;
   attempts: number;
 }
 
@@ -47,6 +49,7 @@ export class OutboxRepository {
       event_type: row.event_type,
       payload: row.payload,
       request_id: row.request_id,
+      traceparent: row.traceparent,
       attempts: row.attempts,
     }));
   }

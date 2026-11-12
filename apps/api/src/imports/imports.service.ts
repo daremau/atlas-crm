@@ -9,6 +9,7 @@ import type {
 } from "@atlas/contracts";
 import { JOB_QUEUE } from "@atlas/queue";
 import type { JobQueue } from "@atlas/queue";
+import { currentTraceparent, withSpan } from "@atlas/tracing";
 import type { RequestUser } from "../auth/request-user.js";
 import { DomainError } from "../common/errors/domain-error.js";
 import { decodeCreatedAtIdCursor, encodeCreatedAtIdCursor } from "../common/pagination/cursor.js";
@@ -38,6 +39,19 @@ export class ImportsService {
     requestId: string,
     file: UploadedFileLike | undefined,
   ): Promise<ImportJob> {
+    return withSpan("imports.create", { organizationId: orgId }, async () => {
+      const traceparent = currentTraceparent();
+      return this.createInner(user, orgId, requestId, file, traceparent ?? null);
+    });
+  }
+
+  private async createInner(
+    user: RequestUser,
+    orgId: string,
+    requestId: string,
+    file: UploadedFileLike | undefined,
+    traceparent: string | null,
+  ): Promise<ImportJob> {
     const validated = validateImportFile(file);
     const client = this.supabase.forUser(user);
     const record = await this.imports.create(client, orgId, validated.filename);
@@ -52,6 +66,7 @@ export class ImportsService {
         type: IMPORT_JOB_TYPE,
         payload: importJobPayloadSchema.parse({ importId }),
         createdAt: new Date().toISOString(),
+        ...(traceparent === null ? {} : { traceparent }),
       });
       await this.queue.publish("imports", envelope);
     } catch (error) {

@@ -29,6 +29,7 @@ import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { OutboxModule } from "./outbox/outbox.module.js";
 import { SupabaseModule } from "./supabase/supabase.module.js";
 import { TasksModule } from "./tasks/tasks.module.js";
+import { TracingModule } from "./tracing/tracing.module.js";
 
 export interface AppModuleOptions {
   /** Log destination override (tests capture output in memory). Defaults to stdout. */
@@ -69,6 +70,7 @@ export class AppModule {
         OrganizationsModule,
         OutboxModule,
         TasksModule,
+        TracingModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };
