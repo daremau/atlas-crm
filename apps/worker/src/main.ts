@@ -30,7 +30,13 @@ function loadConfigOrExit(): WorkerConfig {
 async function main(): Promise<void> {
   const config = loadConfigOrExit();
   // Tracing first: every job handled below should join its envelope's trace (CRM-063).
-  initTracing({ serviceName: "atlas-worker", endpoint: config.otelExporterEndpoint });
+  // Metrics ride the same SDK: OTLP push when an endpoint is set, Prometheus scrape when
+  // a port is set (CRM-064).
+  initTracing({
+    serviceName: "atlas-worker",
+    endpoint: config.otelExporterEndpoint,
+    metricsPort: config.metricsPort,
+  });
   const logger = createLogger({
     level: config.logLevel,
     name: "atlas-worker",

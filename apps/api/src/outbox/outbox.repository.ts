@@ -80,6 +80,20 @@ export class OutboxRepository {
     return row.failed_at !== null;
   }
 
+  /**
+   * Rows still awaiting dispatch (unpublished and not dead): the `outbox.unpublished` gauge
+   * (CRM-064). Head-count only — no rows cross the wire.
+   */
+  async countUnpublished(): Promise<number> {
+    const { count, error } = await this.client
+      .from("outbox_events")
+      .select("id", { count: "exact", head: true })
+      .is("published_at", null)
+      .is("failed_at", null);
+    if (error) throw this.mapError(error, "outbox.countUnpublished");
+    return count ?? 0;
+  }
+
   private mapError(error: PostgrestError, operation: string): DomainError {
     return mapPostgrestError(error, this.logger, operation);
   }

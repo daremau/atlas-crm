@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@atlas/database-types";
 import type { Logger } from "@atlas/logger";
 import type { AutomationAction } from "@atlas/contracts";
-import { withSpan } from "@atlas/tracing";
+import { createMetrics, withSpan } from "@atlas/tracing";
+import type { AtlasMetrics } from "@atlas/tracing";
 import { parseAutomationRuleRow } from "./repository.js";
 
 /** One PENDING execution with the rule payload needed to perform it. */
@@ -39,6 +40,7 @@ export class AutomationExecutor {
   constructor(
     private readonly client: SupabaseClient<Database>,
     private readonly logger: Logger,
+    private readonly execMetrics: AtlasMetrics = createMetrics(),
   ) {}
 
   async executeDue(
@@ -108,6 +110,11 @@ export class AutomationExecutor {
       }
     }
     this.logger.info({ ...base, ...outcome }, "Automation executions swept");
+    // Outcome totals mirror the per-execution increments above (CRM-064): one series with an
+    // `outcome` label keeps dashboards simple and cardinality bounded (no rule ids).
+    this.execMetrics.automationExecutions.add(outcome.executed, { outcome: "executed" });
+    this.execMetrics.automationExecutions.add(outcome.skipped, { outcome: "skipped" });
+    this.execMetrics.automationExecutions.add(outcome.failed, { outcome: "failed" });
     return outcome;
   }
 

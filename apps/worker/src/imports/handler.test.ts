@@ -1,8 +1,15 @@
 import { Readable } from "node:stream";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
 import type { Logger } from "@atlas/logger";
 import type { JobEnvelope } from "@atlas/contracts";
+import { createMetrics } from "@atlas/tracing";
 import { PermanentError } from "@atlas/queue";
 import { ImportCsvError } from "./csv.js";
 import { DUPLICATE_EMAIL_REASON, makeImportContactsHandler } from "./handler.js";
@@ -95,6 +102,44 @@ describe("import.contacts handler", () => {
     });
     expect(store.markFailed).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledOnce();
+  });
+
+  it("records inserted and rejected row counts", async () => {
+    const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+    const reader = new PeriodicExportingMetricReader({ exporter });
+    const provider = new MeterProvider({ readers: [reader] });
+    try {
+      const { store, logger } = setup();
+      const csv = ["first_name,last_name,email", "Ada,Lovelace,ada@example.com", ",,bad"].join(
+        "\n",
+      );
+      const handler = makeImportContactsHandler(
+        store,
+        () => Promise.resolve(Readable.from([Buffer.from(csv, "utf8")])),
+        logger,
+        createMetrics(provider.getMeter("test-imports")),
+      );
+      await handler(envelope());
+      await reader.forceFlush();
+      const outcomes = new Map<string, number>();
+      for (const batch of exporter.getMetrics()) {
+        for (const scope of batch.scopeMetrics) {
+          for (const metric of scope.metrics) {
+            if (metric.descriptor.name !== "worker.import.rows") continue;
+            for (const point of metric.dataPoints) {
+              const outcome = (point.attributes as { outcome?: unknown } | undefined)?.outcome;
+              const key = typeof outcome === "string" ? outcome : "unknown";
+              const value = typeof point.value === "number" ? point.value : 0;
+              outcomes.set(key, (outcomes.get(key) ?? 0) + value);
+            }
+          }
+        }
+      }
+      expect(outcomes.get("inserted")).toBe(1);
+      expect(outcomes.get("rejected")).toBe(1);
+    } finally {
+      await provider.shutdown();
+    }
   });
 
   it("counts rows that fail row validation without failing the whole import", async () => {

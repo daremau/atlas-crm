@@ -5,6 +5,13 @@ import request from "supertest";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { metrics } from "@opentelemetry/api";
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
 import { PinoLogger } from "nestjs-pino";
 import { JOB_QUEUE } from "@atlas/queue";
 import type { JobQueue } from "@atlas/queue";
@@ -26,6 +33,27 @@ loadEnvFileIfPresent();
 const config = loadApiConfig();
 
 const REDIS_URL = process.env["REDIS_URL"] ?? "redis://localhost:6379";
+
+// Metrics provider for the CRM-064 assertions below. Registered before the app boots, so the
+// later `initTracing` (Noop SDK, no readers) keeps this one and every instrument — including
+// the dispatcher's gauge — records here.
+const metricsExporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+const metricsReader = new PeriodicExportingMetricReader({ exporter: metricsExporter });
+
+function counterSum(name: string): number {
+  let total = 0;
+  for (const batch of metricsExporter.getMetrics()) {
+    for (const scope of batch.scopeMetrics) {
+      for (const metric of scope.metrics) {
+        if (metric.descriptor.name !== name) continue;
+        for (const point of metric.dataPoints) {
+          total += typeof point.value === "number" ? point.value : 0;
+        }
+      }
+    }
+  }
+  return total;
+}
 
 let app: NestExpressApplication;
 let owner: TestUser;
@@ -92,6 +120,7 @@ async function moveOne(
 }
 
 beforeAll(async () => {
+  metrics.setGlobalMeterProvider(new MeterProvider({ readers: [metricsReader] }));
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot(config)],
   }).compile();
@@ -122,6 +151,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await dispatcher.stop();
   await app.close();
+  metrics.disable();
   await cleanupTestUsers();
 });
 
@@ -164,6 +194,21 @@ describe("OutboxDispatcher", () => {
     expect(job?.requestId).toBe(requestId);
     const traced = await adminOutbox(outboxId);
     expect(traced?.request_id).toBe(requestId);
+  });
+
+  it("records dispatch counters and exposes the unpublished backlog (CRM-064)", async () => {
+    // Baselines first: earlier tests in this file already dispatched rows.
+    metricsExporter.reset();
+    await metricsReader.forceFlush();
+    const publishedBefore = counterSum("outbox.dispatch.published");
+    const { outboxId } = await moveOne("Count me");
+    expect(await repository.countUnpublished()).toBeGreaterThanOrEqual(1);
+    metricsExporter.reset();
+    await dispatcher.dispatchOnce();
+    await metricsReader.forceFlush();
+    expect(counterSum("outbox.dispatch.published") - publishedBefore).toBeGreaterThanOrEqual(1);
+    const row = await adminOutbox(outboxId);
+    expect(row?.published_at).not.toBeNull();
   });
 
   it("records attempts with backoff instead of publishing when Redis is down", async () => {

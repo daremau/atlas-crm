@@ -5,6 +5,7 @@ import { Logger } from "nestjs-pino";
 import type { ApiConfig } from "@atlas/config";
 import { API_CONFIG } from "./config/config.tokens.js";
 import { requestIdMiddleware } from "./common/request-id/request-id.js";
+import { httpMetricsMiddleware } from "./common/metrics/http-metrics.js";
 
 export const JSON_BODY_LIMIT = "100kb";
 
@@ -12,6 +13,8 @@ export const JSON_BODY_LIMIT = "100kb";
 export function configureApp(app: NestExpressApplication): void {
   // First middleware: every response, including 404s, carries X-Request-ID.
   app.use(requestIdMiddleware);
+  // Second: OTel HTTP metrics observe every response through the same pipeline.
+  app.use(httpMetricsMiddleware());
   // Security headers at helmet defaults, minus CSP: a JSON API serves no documents, so a policy
   // would only add noise (web documents get theirs in next.config.ts, CRM-057).
   app.use(helmet({ contentSecurityPolicy: false }));

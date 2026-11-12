@@ -1,26 +1,40 @@
 import { SpanStatusCode, context, propagation, trace } from "@opentelemetry/api";
 import type { Attributes, Context, Span } from "@opentelemetry/api";
 import { NodeSDK } from "@opentelemetry/sdk-node";
+import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
+import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
+import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
 import { BatchSpanProcessor, NoopSpanProcessor } from "@opentelemetry/sdk-trace";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+
+export * from "./metrics.js";
 
 export interface TracingOptions {
   /** `atlas-api` / `atlas-worker`: shows up as the service in every backend. */
   serviceName: string;
   /**
    * OTLP/HTTP endpoint (e.g. `http://localhost:4318`). Omitted or undefined: spans are still
-   * created (so code paths stay identical) but dropped instead of exported.
+   * created (so code paths stay identical) but dropped instead of exported; metrics are
+   * collected but only leave the process through `metricsPort` below.
    */
   endpoint?: string | undefined;
+  /**
+   * Prometheus scrape port (e.g. `9464`). Omitted or undefined: no listener is started.
+   * The exporter registers against the SDK's `MeterProvider`, so instruments stay live and
+   * OTLP push (when `endpoint` is set) is unaffected.
+   */
+  metricsPort?: number | undefined;
 }
 
 let sdk: NodeSDK | undefined;
 
 /**
- * Boots the OpenTelemetry SDK for the process (CRM-063). Call once in `main.ts` before any
- * work starts. Without an endpoint the SDK installs a no-op processor: spans are still created
- * with valid contexts (so propagation and `currentTraceparent()` work everywhere) but nothing
- * leaves the process. The exporter path batches to OTLP/HTTP.
+ * Boots the OpenTelemetry SDK for the process (CRM-063 traces, CRM-064 metrics). Call once in
+ * `main.ts` before any work starts. Without an endpoint the SDK installs a no-op span
+ * processor: spans are still created with valid contexts (so propagation and
+ * `currentTraceparent()` work everywhere) but nothing leaves the process. Metrics instruments
+ * are always live; without an exporter they are collected and dropped. The exporter path
+ * batches spans and periodically pushes metrics to OTLP/HTTP.
  */
 export function initTracing(options: TracingOptions): void {
   if (sdk !== undefined) return;
@@ -32,6 +46,18 @@ export function initTracing(options: TracingOptions): void {
         : new BatchSpanProcessor({
             exporter: new OTLPTraceExporter({ url: `${options.endpoint}/v1/traces` }),
           }),
+    ],
+    metricReaders: [
+      ...(options.endpoint === undefined
+        ? []
+        : [
+            new PeriodicExportingMetricReader({
+              exporter: new OTLPMetricExporter({ url: `${options.endpoint}/v1/metrics` }),
+            }),
+          ]),
+      ...(options.metricsPort === undefined
+        ? []
+        : [new PrometheusExporter({ port: options.metricsPort })]),
     ],
   });
   sdk.start();

@@ -26,7 +26,11 @@ function loadConfigOrExit(): ApiConfig {
 async function bootstrap(): Promise<void> {
   const config = loadConfigOrExit();
   // Tracing first: services create spans from boot, and the shutdown below flushes them.
-  initTracing({ serviceName: "atlas-api", endpoint: config.otelExporterEndpoint });
+  initTracing({
+    serviceName: "atlas-api",
+    endpoint: config.otelExporterEndpoint,
+    metricsPort: config.metricsPort,
+  });
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
     bufferLogs: true,

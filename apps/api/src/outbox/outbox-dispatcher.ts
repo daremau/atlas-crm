@@ -1,8 +1,11 @@
-import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
+import { Inject, Injectable, Optional, type OnApplicationShutdown } from "@nestjs/common";
 import { PinoLogger } from "nestjs-pino";
+import { metrics } from "@opentelemetry/api";
 import { JOB_QUEUE } from "@atlas/queue";
 import type { JobQueue } from "@atlas/queue";
 import { outboxRowToEnvelope } from "@atlas/contracts";
+import { createMetrics, observeOutboxUnpublished } from "@atlas/tracing";
+import type { AtlasMetrics } from "@atlas/tracing";
 import { generateRequestId } from "../common/request-id/request-id.js";
 import { OutboxRepository } from "./outbox.repository.js";
 import type { OutboxClaim } from "./outbox.repository.js";
@@ -43,7 +46,19 @@ export class OutboxDispatcher implements OnApplicationShutdown {
     private readonly outbox: OutboxRepository,
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
     private readonly logger: PinoLogger,
-  ) {}
+    // Interfaces carry no runtime token, so Nest cannot inject this: @Optional lets the
+    // module instantiate without a provider (defaulting below), while tests and future
+    // callers may still pass an explicit meter.
+    @Optional() instruments?: AtlasMetrics,
+  ) {
+    this.dispatchMetrics = instruments ?? createMetrics();
+    // Backlog gauge (CRM-064): observed on every export/scrape, never throws (a dead
+    // database leaves the previous value standing). Registered per dispatcher; the
+    // instrument deduplicates by name, so test instances stay free.
+    observeOutboxUnpublished(metrics.getMeter("atlas-crm"), () => this.outbox.countUnpublished());
+  }
+
+  private readonly dispatchMetrics: AtlasMetrics;
 
   async dispatchOnce(limit: number = DISPATCH_BATCH_SIZE): Promise<DispatchCounts> {
     const rows = await this.outbox.claim(limit);
@@ -53,9 +68,11 @@ export class OutboxDispatcher implements OnApplicationShutdown {
       try {
         await this.publish(row);
         published += 1;
+        this.dispatchMetrics.outboxPublished.add(1, {});
       } catch (error) {
         // One poison row must not abort the batch; attempts/backoff/dead live in SQL.
         const dead = await this.outbox.markFailed(row.id, messageOf(error));
+        this.dispatchMetrics.outboxFailed.add(1, {});
         if (dead === null) {
           this.logger.warn(
             { operation: "outbox.dispatch", outboxId: row.id },

@@ -66,6 +66,47 @@ Manual end-to-end check (CRM-063 acceptance):
 
 ## Not traced
 
-No web spans, no auto-instrumented HTTP/DB spans, no metrics (CRM-064), no sampling config.
+No web spans, no auto-instrumented HTTP/DB spans, no sampling config.
 `extractTraceContext` treats corrupt stored values as absent (root span) rather than failing the
 delivery; span creation never changes control flow (exceptions are recorded and rethrown).
+
+## Metrics (CRM-064)
+
+Application instruments live in `@atlas/tracing` (`createMetrics`), recorded against meters
+that resolve lazily: module singletons stay live once `initTracing` boots the SDK, and tests
+pass explicit meters from their own providers. Labels are deliberately low-cardinality —
+method, route template, queue, job type, outcome, status — never org, rule, deal, user or
+request ids (D-105).
+
+| Instrument                                       | Kind             | Labels                                  | Where                              |
+| ------------------------------------------------ | ---------------- | --------------------------------------- | ---------------------------------- |
+| `http.requests`                                  | counter          | method, route, status_code              | API middleware (every response)    |
+| `http.request.errors`                            | counter          | method, route, status_code              | API middleware (5xx only)          |
+| `http.request.duration`                          | histogram (ms)   | method, route                           | API middleware                     |
+| `worker.jobs.started` / `.completed` / `.failed` | counters         | queue, type                             | worker `dispatchJob` (known types) |
+| `worker.job.duration`                            | histogram (ms)   | queue, type                             | worker `dispatchJob`               |
+| `worker.import.rows`                             | counter          | outcome (`inserted`/`rejected`)         | import handler, at completion      |
+| `outbox.dispatch.published` / `.failed`          | counters         | —                                       | outbox dispatcher, per row         |
+| `outbox.unpublished`                             | observable gauge | —                                       | dispatcher, head-count query       |
+| `automation.executions`                          | counter          | outcome (`executed`/`skipped`/`failed`) | executor sweep totals              |
+
+`route` is the Express template (`req.route.path`), so `/api/v1/organizations/:orgId/deals`
+stays one series; Nest's wildcard 404 handler surfaces as the constant `"*path"`, and
+requests matching nothing record `"unmatched"`.
+
+## Export
+
+Both processes push OTLP metrics to `<OTEL_EXPORTER_OTLP_ENDPOINT>/v1/metrics` when set, and
+serve Prometheus scrapes when `METRICS_PORT` is set (`9464` API / `9465` worker in
+`.env.example`; unset by default, so tests and CI open nothing). The gauge callback never
+throws — a dead database leaves the previous value standing rather than failing the export.
+
+Local check (drive traffic first — a deal move exercises HTTP + outbox + worker + automation
+spans in one go):
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 METRICS_PORT=9464 pnpm --filter @atlas/api dev
+METRICS_PORT=9465 pnpm --filter @atlas/worker dev
+curl -s localhost:9464/metrics | grep -E "^http_requests_total|^http_request_duration"
+curl -s localhost:9465/metrics | grep -E "^worker_jobs_started_total|^outbox_unpublished"
+```

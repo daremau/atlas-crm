@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
 import { createLogger } from "@atlas/logger";
 import type { Logger } from "@atlas/logger";
+import { createMetrics } from "@atlas/tracing";
 import { AutomationExecutor } from "./executor.js";
 import type { DueExecution } from "./executor.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -54,6 +61,7 @@ function setup(options: {
   pending?: DueExecution[];
   owner?: string | null | undefined;
   rpc?: (args: unknown) => { data?: unknown; error?: { message: string; code?: string } | null };
+  metrics?: ReturnType<typeof createMetrics>;
 }): {
   executor: AutomationExecutor;
   lines: Record<string, unknown>[];
@@ -119,7 +127,12 @@ function setup(options: {
       return Promise.resolve(behavior(args));
     },
   } as unknown as SupabaseClient<Database>;
-  return { executor: new AutomationExecutor(client, logger), lines, rpcCalls, updates };
+  return {
+    executor: new AutomationExecutor(client, logger, options.metrics),
+    lines,
+    rpcCalls,
+    updates,
+  };
 }
 
 describe("AutomationExecutor", () => {
@@ -255,5 +268,43 @@ describe("AutomationExecutor", () => {
     await expect(broken.executor.executeDue(ORG, EVENT, DEAL, "req_test")).rejects.toThrow(
       "fetch failed",
     );
+  });
+
+  it("records executed/skipped/failed outcome totals", async () => {
+    const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+    const reader = new PeriodicExportingMetricReader({ exporter });
+    const provider = new MeterProvider({ readers: [reader] });
+    try {
+      const { executor } = setup({
+        pending: [dueExecution(), dueExecution({ ruleEnabled: false })],
+        owner: randomUUID(),
+        metrics: createMetrics(provider.getMeter("test-executor")),
+      });
+      await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
+        executed: 1,
+        skipped: 1,
+        failed: 0,
+      });
+      await reader.forceFlush();
+      const outcomes = new Map<string, number>();
+      for (const batch of exporter.getMetrics()) {
+        for (const scope of batch.scopeMetrics) {
+          for (const metric of scope.metrics) {
+            if (metric.descriptor.name !== "automation.executions") continue;
+            for (const point of metric.dataPoints) {
+              const outcome = (point.attributes as { outcome?: unknown } | undefined)?.outcome;
+              const key = typeof outcome === "string" ? outcome : "unknown";
+              const value = typeof point.value === "number" ? point.value : 0;
+              outcomes.set(key, (outcomes.get(key) ?? 0) + value);
+            }
+          }
+        }
+      }
+      expect(outcomes.get("executed")).toBe(1);
+      expect(outcomes.get("skipped")).toBe(1);
+      expect(outcomes.get("failed")).toBe(0);
+    } finally {
+      await provider.shutdown();
+    }
   });
 });

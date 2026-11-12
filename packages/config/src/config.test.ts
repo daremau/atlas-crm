@@ -155,6 +155,13 @@ describe("loadApiConfig", () => {
     );
     expect(bad.issues.map((issue) => issue.name)).toEqual(["OTEL_EXPORTER_OTLP_ENDPOINT"]);
   });
+
+  it("accepts a metrics port and omits it by default", () => {
+    expect(loadApiConfig(validApiEnv).metricsPort).toBeUndefined();
+    expect(loadApiConfig({ ...validApiEnv, METRICS_PORT: "9464" }).metricsPort).toBe(9464);
+    const bad = configError(() => loadApiConfig({ ...validApiEnv, METRICS_PORT: "99999" }));
+    expect(bad.issues.map((issue) => issue.name)).toEqual(["METRICS_PORT"]);
+  });
 });
 
 describe("loadWorkerConfig", () => {
@@ -206,6 +213,11 @@ describe("loadWorkerConfig", () => {
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318",
     });
     expect(config.otelExporterEndpoint).toBe("http://localhost:4318");
+  });
+
+  it("accepts a metrics port and omits it by default", () => {
+    expect(loadWorkerConfig(validWorkerEnv).metricsPort).toBeUndefined();
+    expect(loadWorkerConfig({ ...validWorkerEnv, METRICS_PORT: "9465" }).metricsPort).toBe(9465);
   });
 });
 
