@@ -102,3 +102,35 @@ estimation ever improves, re-measure Q1 before assuming the index.
 Every filter/sort path has a tenant-leading index; keysets match their ORDER BY
 exactly (verified R3/R4/R5 above). New query shapes must arrive with their EXPLAIN,
 measured as a member (RLS on), or the index does not land.
+
+## CRM-077: search benchmark (measure → optimize → re-measure)
+
+Environment: local Supabase + API on this laptop (Fedora, Docker), 2 orgs with
+10.2k contacts / 2.2k companies / 5k deals each after `ANALYZE`, measured as an org
+member (RLS on, exactly like production). Ad-hoc `generate_series` data, wiped with
+`pnpm db:reset` afterwards — #87 still owns the committed seed.
+
+| #   | Query (limit 10, repository-exact)                           | Plan shape                                                          | Time                   |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------- | ---------------------- |
+| S1  | companies 1-char (`%e%`)                                     | `companies_org_name_idx` ordered scan, early stop                   | 0.3 ms                 |
+| S2  | companies typical (`%acme%`, 200/2200 match)                 | org-prefix bitmap + filter + top-N sort                             | 19.9 ms                |
+| S3  | contacts name (`%hopp%`)                                     | org-prefix path, 10 rows out                                        | 2.7 ms                 |
+| S4  | contacts email (`%acme-corp%`, ~3600 match — synthetic skew) | org-prefix bitmap over 10.2k rows + filter + sort                   | 65.7 ms                |
+| S5  | contacts 1-char (`%a%`)                                      | ordered scan, early stop                                            | 0.2 ms                 |
+| S6  | deals typical (`%perf deal a 1%`, 0 match)                   | org-prefix bitmap, 5k rows filtered                                 | 31.6 ms                |
+| S7  | contacts no-match                                            | org-prefix bitmap over 10.2k rows                                   | 61.3 ms                |
+| S8  | selective trigram, member vs superuser                       | member: org bitmap + sort, 67 ms / superuser: ordered scan, 0.26 ms | estimates, not indexes |
+
+End to end (`GET /search`, member JWT, warmed): typical `q=hopp` ≈ 57 ms,
+1-char `q=a` ≈ 14 ms — JWT verification and three parallel selects dominate at
+this scale, not the table access.
+
+Verdict: no change. The trigram GINs exist and are valid (the no-RLS control
+uses ordered/unique btrees where they fit the sort), but under RLS the planner
+underestimates matches by orders of magnitude (same `is_org_member`
+mechanism as F-076-1) and prefers scan-the-org-prefix + filter + sort. At
+10k rows/org the worst single select is 67 ms and end-to-end stays under
+100 ms — no user-facing breach, so no product change (e.g. a minimum query
+length) and no index churn: every needed index already exists. Trigger for
+action: 100k+ rows/org or measured search p95 > 500 ms — then the work is
+estimate repair (CRM-078 territory), not more indexes.
