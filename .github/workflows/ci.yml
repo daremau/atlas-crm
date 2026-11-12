@@ -91,6 +91,12 @@ jobs:
             exit 1
           fi
           echo "Supabase started."
+      - name: Rebuild the database from empty (migrations + seed)
+        run: |
+          # CRM-068: `supabase start` migrates implicitly, which could hide a broken
+          # down/replay path. Resetting from empty proves every migration replays cleanly
+          # and the seed applies — the same `db:reset` developers run locally.
+          pnpm db:reset
       - name: Database tests (pgTAP)
         run: pnpm db:test
       - name: Write per-app env files
