@@ -18,6 +18,7 @@
     "infra:status": "docker compose ps; supabase status",
     "test": "turbo run test",
     "test:unit": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
     "test:integration": "turbo run test:integration",
     "env:local": "node scripts/write-local-env.mjs",

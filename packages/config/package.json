@@ -20,12 +20,14 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@atlas/eslint-config": "workspace:*",
     "@atlas/typescript-config": "workspace:*",
     "@types/node": "^24.19.1",
+    "@vitest/coverage-v8": "5.1.0",
     "eslint": "^10.11.0",
     "typescript": "~6.0.3",
     "vitest": "~5.0.3"

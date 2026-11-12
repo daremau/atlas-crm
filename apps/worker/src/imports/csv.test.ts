@@ -41,6 +41,21 @@ describe("parseContactCsv", () => {
     ]);
   });
 
+  it("accepts a plain async iterable, not just a Readable", async () => {
+    async function* chunks(): AsyncGenerator<Buffer> {
+      yield Buffer.from("first_name,email\n", "utf8");
+      // Interleave with the event loop between chunks, like a real stream would.
+      await new Promise((resolve) => setImmediate(resolve));
+      yield Buffer.from("Ada,ada@example.com\n", "utf8");
+    }
+    const rows = [];
+    for await (const row of parseContactCsv(chunks())) {
+      rows.push(row);
+    }
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.values.email).toBe("ada@example.com");
+  });
+
   it("accepts every documented alias, ignoring case, underscores, dashes and spacing", async () => {
     const rows = await collect(
       "First Name,LASTNAME,E-Mail,Telephone,Job Title,Organization\nAda,Lovelace,ada@example.com,555,Engineer,Analytical\n",

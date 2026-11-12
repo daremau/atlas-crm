@@ -46,6 +46,14 @@ describe("invitationTokenRequestSchema", () => {
   it("rejects extra fields", () => {
     expect(invitationTokenRequestSchema.safeParse({ token, email: "a@b.co" }).success).toBe(false);
   });
+
+  it("customizes the shape message but keeps field messages", () => {
+    const shape = invitationTokenRequestSchema.safeParse({ token, email: "a@b.co" }).error?.issues;
+    expect(shape?.map((issue) => issue.message)).toEqual(["Only the token can be sent"]);
+    const field = invitationTokenRequestSchema.safeParse({ token: 5 }).error?.issues ?? [];
+    expect(field.length).toBeGreaterThan(0);
+    expect(field.every((issue) => issue.message !== "Only the token can be sent")).toBe(true);
+  });
 });
 
 describe("invitation response schemas", () => {

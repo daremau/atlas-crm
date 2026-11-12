@@ -171,6 +171,14 @@ describe("PATCH /organizations/:orgId/members/:userId", () => {
     expect(t.members.changeRole).not.toHaveBeenCalled();
   });
 
+  it("answers 404 when the member vanishes between the RPC and the read", async () => {
+    t.membership.findRole.mockResolvedValueOnce("OWNER").mockResolvedValueOnce("SALES_REP");
+    t.members.find.mockResolvedValueOnce(null);
+    const res = await api().patch(`${base()}/${TARGET_ID}`).set(auth()).send({ role: "ADMIN" });
+    expect(res.status).toBe(404);
+    expect(t.members.changeRole).toHaveBeenCalled();
+  });
+
   it.each([
     ["FORBIDDEN", 403],
     ["LAST_OWNER", 409],
@@ -224,5 +232,12 @@ describe("DELETE /organizations/:orgId/members/:userId", () => {
     const res = await api().delete(`${base()}/${randomUUID()}`).set(auth());
     expect(res.status).toBe(409);
     expect(problemDetailsSchema.parse(res.body).code).toBe("LAST_OWNER");
+  });
+
+  it("answers 404 for a target who is not a member, without calling the RPC", async () => {
+    t.membership.findRole.mockResolvedValueOnce("OWNER").mockResolvedValueOnce(null);
+    const res = await api().delete(`${base()}/${TARGET_ID}`).set(auth());
+    expect(res.status).toBe(404);
+    expect(t.members.remove).not.toHaveBeenCalled();
   });
 });

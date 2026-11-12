@@ -296,6 +296,43 @@ describe("GET tasks", () => {
       expectCode(await api().get(BASE).query(query).set(auth()), 400, "VALIDATION_FAILED");
     }
   });
+
+  it("mints -infinity for an undated last row in descending order", async () => {
+    t.tasks.list.mockResolvedValueOnce([record(1), record(2)]);
+    const res = await api().get(BASE).query({ limit: 1, dir: "desc" }).set(auth()).expect(200);
+    expect(decodeSortedCursor(taskPageSchema.parse(res.body).nextCursor ?? "")).toMatchObject({
+      dir: "desc",
+      value: "-infinity",
+    });
+  });
+
+  it("mints created-at and updated-at cursors at full precision", async () => {
+    t.tasks.list.mockResolvedValueOnce([record(1), record(2), record(3)]);
+    const created = await api().get(BASE).query({ limit: 2, sort: "createdAt" }).set(auth());
+    expect(decodeSortedCursor(taskPageSchema.parse(created.body).nextCursor ?? "")).toMatchObject({
+      sort: "createdAt",
+      value: "2026-10-22T01:00:02.123456+00:00",
+    });
+    t.tasks.list.mockResolvedValueOnce([record(1), record(2), record(3)]);
+    const updated = await api().get(BASE).query({ limit: 2, sort: "updatedAt" }).set(auth());
+    expect(decodeSortedCursor(taskPageSchema.parse(updated.body).nextCursor ?? "")).toMatchObject({
+      sort: "updatedAt",
+      value: "2026-10-22T01:00:02.123456+00:00",
+    });
+  });
+
+  it("answers a single task and 404s a missing one", async () => {
+    t.tasks.findById.mockResolvedValueOnce(record(1));
+    const res = await api().get(`${BASE}/${TASK_ID}`).set(auth()).expect(200);
+    expect(res.body).toMatchObject({ id: record(1).task.id });
+    t.tasks.findById.mockResolvedValueOnce(null);
+    expectCode(await api().get(`${BASE}/${TASK_ID}`).set(auth()), 404, "NOT_FOUND");
+  });
+
+  it("answers 404 for a missing task", async () => {
+    t.tasks.findById.mockResolvedValueOnce(null);
+    expectCode(await api().get(`${BASE}/${TASK_ID}`).set(auth()), 404, "NOT_FOUND");
+  });
 });
 
 describe("PATCH tasks", () => {
@@ -310,6 +347,25 @@ describe("PATCH tasks", () => {
       title: "New",
       due_at: null,
       deal_id: null,
+    });
+  });
+
+  it("maps link fields to their columns", async () => {
+    t.tasks.findById.mockResolvedValue(record(1));
+    await api()
+      .patch(`${BASE}/${TASK_ID}`)
+      .set(auth())
+      .send({
+        expectedVersion: 1,
+        companyId: "11111111-1111-4111-8111-111111111111",
+        contactId: "22222222-2222-4222-8222-222222222222",
+        dealId: "33333333-3333-4333-8333-333333333333",
+      })
+      .expect(200);
+    expect(t.tasks.update).toHaveBeenCalledWith(expect.anything(), ORG_ID, TASK_ID, 1, {
+      company_id: "11111111-1111-4111-8111-111111111111",
+      contact_id: "22222222-2222-4222-8222-222222222222",
+      deal_id: "33333333-3333-4333-8333-333333333333",
     });
   });
 
@@ -437,6 +493,18 @@ describe("archive and unarchive", () => {
     expect(t.tasks.update).not.toHaveBeenCalled();
   });
 
+  it("clears archived_at when unarchiving an archived task", async () => {
+    t.tasks.findById.mockResolvedValue(record(1, { archivedAt: "2026-10-22T00:00:00.000Z" }));
+    await api()
+      .post(`${BASE}/${TASK_ID}/unarchive`)
+      .set(auth())
+      .send({ expectedVersion: 4 })
+      .expect(200);
+    expect(t.tasks.update).toHaveBeenCalledWith(expect.anything(), ORG_ID, TASK_ID, 4, {
+      archived_at: null,
+    });
+  });
+
   it("a rep cannot archive a colleague's task", async () => {
     t.tasks.findById.mockResolvedValue(record(1, { assignedTo: OTHER_USER }));
     const res = await api()
@@ -444,5 +512,15 @@ describe("archive and unarchive", () => {
       .set(auth())
       .send({ expectedVersion: 1 });
     expectCode(res, 403, "FORBIDDEN");
+  });
+
+  it("answers 404 when archiving a missing task", async () => {
+    t.tasks.findById.mockResolvedValue(null);
+    const res = await api()
+      .post(`${BASE}/${TASK_ID}/archive`)
+      .set(auth())
+      .send({ expectedVersion: 1 });
+    expectCode(res, 404, "NOT_FOUND");
+    expect(t.tasks.update).not.toHaveBeenCalled();
   });
 });

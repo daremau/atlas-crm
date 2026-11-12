@@ -264,6 +264,26 @@ describe("import.contacts handler", () => {
     expect(store.findExistingEmails).toHaveBeenCalledOnce();
   });
 
+  it("skips the insert when every row is an existing duplicate", async () => {
+    const { store, logger } = setup();
+    store.findExistingEmails.mockResolvedValue(new Set(["ada@example.com"]));
+    const csv = ["first_name,last_name,email", "Ada,Lovelace,ada@example.com"].join("\n");
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(csv, "utf8")])),
+      logger,
+    );
+    await handler(envelope());
+
+    expect(store.markCompleted).toHaveBeenCalledWith(ORG, IMPORT, {
+      rows: 1,
+      failed: 1,
+      successful: 0,
+      rejectPath: `${ORG}/imports/${IMPORT}/rejected-rows.csv`,
+    });
+    expect(store.insertBatch).not.toHaveBeenCalled();
+  });
+
   it("counts rows without an email as invalid, not as duplicates", async () => {
     const { store, logger, report } = setup();
     const csv = [
@@ -394,6 +414,20 @@ describe("import.contacts handler", () => {
     );
     await expect(handler(envelope())).rejects.toBeInstanceOf(PermanentError);
     expect(store.markFailed).toHaveBeenCalledWith(ORG, IMPORT, "gone");
+  });
+
+  it("still reports the original failure when the reject-report cleanup fails", async () => {
+    const { store, logger } = setup();
+    store.removeRejectReport.mockRejectedValueOnce(new Error("storage 503"));
+    const malformed = 'first_name,email\n"Ada,ada@example.com\n';
+    const handler = makeImportContactsHandler(
+      store,
+      () => Promise.resolve(Readable.from([Buffer.from(malformed, "utf8")])),
+      logger,
+    );
+    await expect(handler(envelope())).rejects.toBeInstanceOf(PermanentError);
+    expect(store.markFailed).toHaveBeenCalledOnce();
+    expect(logger.warn).toHaveBeenCalled();
   });
 
   it("lets transient download failures retry instead of failing the job", async () => {

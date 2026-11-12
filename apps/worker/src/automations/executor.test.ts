@@ -60,8 +60,18 @@ function ruleJoin(row: DueExecution) {
 function setup(options: {
   pending?: DueExecution[];
   owner?: string | null | undefined;
-  rpc?: (args: unknown) => { data?: unknown; error?: { message: string; code?: string } | null };
+  rpc?: (
+    args: unknown,
+  ) => { data?: unknown; error?: { message: string; code?: string } | null } | Promise<never>;
   metrics?: ReturnType<typeof createMetrics>;
+  /** Makes the pending-listing query fail with a codeless error (retry path). */
+  listError?: { message: string } | undefined;
+  /** Makes the deal-owner lookup fail with a codeless error (retry path). */
+  ownerError?: { message: string } | undefined;
+  /** Makes marking FAILED fail with a codeless error (retry path). */
+  markFailedError?: { message: string } | undefined;
+  /** Raw execution rows, bypassing the DueExecution → row join (e.g. a dangling rule_id). */
+  rawRows?: unknown[] | undefined;
 }): {
   executor: AutomationExecutor;
   lines: Record<string, unknown>[];
@@ -80,11 +90,14 @@ function setup(options: {
   const rpcCalls: unknown[] = [];
   const updates: unknown[] = [];
   const pending = (options.pending ?? []).map(ruleJoin);
+  const rows = options.rawRows ?? pending;
   const ownerOption = options.owner;
-  const behavior: (args: unknown) => {
-    data?: unknown;
-    error?: { message: string; code?: string } | null;
-  } =
+  const behavior: (args: unknown) =>
+    | {
+        data?: unknown;
+        error?: { message: string; code?: string } | null;
+      }
+    | Promise<never> =
     options.rpc ??
     (() => ({ data: [{ out_task_ids: [randomUUID()], out_completed: true }], error: null }));
 
@@ -105,19 +118,35 @@ function setup(options: {
       },
       update: (values: unknown) => {
         updates.push(values);
-        return { eq: () => ({ eq: () => Promise.resolve({ error: null }) }) };
+        return {
+          eq: () => ({
+            eq: () =>
+              Promise.resolve(
+                options.markFailedError === undefined
+                  ? { error: null }
+                  : { error: options.markFailedError },
+              ),
+          }),
+        };
       },
     };
     return chain;
   };
   const client = {
     from: (table: string) => {
-      if (table === "automation_executions") return terminal({ data: pending, error: null });
+      if (table === "automation_executions")
+        return terminal(
+          options.listError === undefined
+            ? { data: rows, error: null }
+            : { data: null, error: options.listError },
+        );
       if (table === "deals") {
         return terminal(
-          ownerOption === undefined
-            ? { data: null, error: null }
-            : { data: { owner_id: ownerOption }, error: null },
+          options.ownerError === undefined
+            ? ownerOption === undefined
+              ? { data: null, error: null }
+              : { data: { owner_id: ownerOption }, error: null }
+            : { data: null, error: options.ownerError },
         );
       }
       throw new Error(`unexpected table ${table}`);
@@ -270,6 +299,34 @@ describe("AutomationExecutor", () => {
     );
   });
 
+  it("rethrows non-Error failures with their string form", async () => {
+    const { executor } = setup({
+      pending: [dueExecution()],
+      owner: null,
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- messageOf's String() fallback only runs for non-Error throws, which TypeScript cannot express
+      rpc: () => Promise.reject("boom"),
+    });
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).rejects.toBe("boom");
+  });
+
+  it("accepts a non-array rule join from PostgREST", async () => {
+    const joined = ruleJoin(dueExecution());
+    const single = {
+      id: joined.id,
+      rule_id: joined.rule_id,
+      organization_id: joined.automation_rules.organization_id,
+      event_id: EVENT,
+      status: "PENDING",
+      automation_rules: joined.automation_rules,
+    };
+    const { executor } = setup({ rawRows: [single], owner: randomUUID() });
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
+      executed: 1,
+      skipped: 0,
+      failed: 0,
+    });
+  });
+
   it("records executed/skipped/failed outcome totals", async () => {
     const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     const reader = new PeriodicExportingMetricReader({ exporter });
@@ -306,5 +363,79 @@ describe("AutomationExecutor", () => {
     } finally {
       await provider.shutdown();
     }
+  });
+
+  it("fails the execution without performing when the rule no longer parses", async () => {
+    const { executor, rpcCalls } = setup({
+      pending: [
+        dueExecution({
+          actions: [{ type: "unknown_action" }] as unknown as DueExecution["actions"],
+        }),
+      ],
+      owner: randomUUID(),
+    });
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
+      executed: 0,
+      skipped: 0,
+      failed: 1,
+    });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("rethrows when the pending listing itself fails", async () => {
+    const { executor } = setup({
+      pending: [dueExecution()],
+      listError: { message: "db unreachable" },
+    });
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).rejects.toThrow(
+      "Failed to list pending automation executions: db unreachable",
+    );
+  });
+
+  it("rethrows when the deal owner lookup fails", async () => {
+    const { executor } = setup({
+      pending: [dueExecution()],
+      owner: randomUUID(),
+      ownerError: { message: "db unreachable" },
+    });
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).rejects.toThrow(
+      "Failed to load deal owner: db unreachable",
+    );
+  });
+
+  it("rethrows when recording the failure fails", async () => {
+    const { executor } = setup({
+      pending: [
+        dueExecution({
+          actions: [{ type: "unknown_action" }] as unknown as DueExecution["actions"],
+        }),
+      ],
+      markFailedError: { message: "db unreachable" },
+    });
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).rejects.toThrow(
+      "Failed to mark automation execution failed: db unreachable",
+    );
+  });
+
+  it("fails the execution when its rule row is gone", async () => {
+    const orphan = {
+      id: randomUUID(),
+      rule_id: randomUUID(),
+      organization_id: ORG,
+      event_id: EVENT,
+      status: "PENDING",
+      automation_rules: null,
+    };
+    const { executor, updates } = setup({
+      rawRows: [orphan, ruleJoin(dueExecution())],
+      owner: randomUUID(),
+    });
+    // The orphan fails alone; the healthy row still executes (no sweep poison, D-093).
+    await expect(executor.executeDue(ORG, EVENT, DEAL, "req_test")).resolves.toEqual({
+      executed: 1,
+      skipped: 0,
+      failed: 1,
+    });
+    expect(updates).toHaveLength(1);
   });
 });

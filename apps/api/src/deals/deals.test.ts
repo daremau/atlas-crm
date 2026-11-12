@@ -269,6 +269,27 @@ describe("PATCH deals/:id: own vs all (D-054)", () => {
     });
   });
 
+  it("maps link fields to their columns", async () => {
+    t.deals.findById.mockResolvedValue(record(1, { ownerId: TEST_USER_ID }));
+    await api()
+      .patch(`${BASE}/${DEAL_ID}`)
+      .set(auth())
+      .send({
+        expectedVersion: 3,
+        currency: "EUR",
+        companyId: "11111111-1111-4111-8111-111111111111",
+        primaryContactId: "22222222-2222-4222-8222-222222222222",
+        ownerId: TEST_USER_ID,
+      })
+      .expect(200);
+    expect(t.deals.update).toHaveBeenCalledWith(expect.anything(), ORG_ID, DEAL_ID, 3, {
+      currency: "EUR",
+      company_id: "11111111-1111-4111-8111-111111111111",
+      primary_contact_id: "22222222-2222-4222-8222-222222222222",
+      owner_id: TEST_USER_ID,
+    });
+  });
+
   it("a rep cannot change a colleague's or an unowned deal (403, nothing written)", async () => {
     for (const ownerId of [OTHER_USER, null]) {
       t.deals.findById.mockResolvedValue(record(1, { ownerId }));
@@ -521,6 +542,28 @@ describe("GET deals (list)", () => {
     t.deals.list.mockResolvedValue([record(1)]);
     const last = await api().get(`${BASE}?limit=2`).set(auth());
     expect(dealPageSchema.parse(last.body).nextCursor).toBeNull();
+  });
+
+  it("mints name and updated-at cursors from the row", async () => {
+    t.deals.list.mockResolvedValue([record(1), record(2), record(3)]);
+    const byName = dealPageSchema.parse(
+      (await api().get(`${BASE}?limit=2&sort=name&dir=asc`).set(auth())).body,
+    );
+    expect(decodeSortedCursor(byName.nextCursor ?? "")).toEqual({
+      sort: "name",
+      dir: "asc",
+      value: "Deal 02",
+      id: record(2).deal.id,
+    });
+    t.deals.list.mockResolvedValue([record(1), record(2), record(3)]);
+    const byUpdated = dealPageSchema.parse(
+      (await api().get(`${BASE}?limit=2&sort=updatedAt&dir=desc`).set(auth())).body,
+    );
+    expect(decodeSortedCursor(byUpdated.nextCursor ?? "")).toMatchObject({
+      sort: "updatedAt",
+      dir: "desc",
+      value: "2026-10-16T01:00:02.123456+00:00",
+    });
   });
 
   it("refuses a cursor minted for another sort or direction (400) and a garbage cursor", async () => {

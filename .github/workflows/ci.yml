@@ -35,6 +35,20 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:unit
       - run: pnpm build
+      # Coverage is report-only (CRM-067, D-108): the text summary lands in the log and the
+      # HTML reports upload as an artifact. No threshold gates — gaps are closed by review,
+      # not by a number.
+      - run: pnpm test:coverage
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            apps/api/coverage
+            apps/web/coverage
+            apps/worker/coverage
+            packages/*/coverage
+          if-no-files-found: error
 
   integration:
     # Local Supabase in Docker (Postgres, Auth, PostgREST, Kong): pgTAP catalog tests, then the
