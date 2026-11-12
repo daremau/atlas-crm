@@ -7,21 +7,18 @@
 -- The body below is the version from 20261022130119_activities.sql (SYSTEM activity, snapshotted
 -- stage names) plus the request-id plumbing — that migration is not edited.
 alter table public.outbox_events
-  add column request_id text check (request_id is null or request_id ~ '^[A-Za-z0-9._:-]{1,128}$'),
-  add column traceparent text check (traceparent is null or traceparent ~ '^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$');
+  add column request_id text check (request_id is null or request_id ~ '^[A-Za-z0-9._:-]{1,128}$');
 
 -- A new parameter is a new signature: drop the 4-argument overload first so no stale callable
 -- survives beside the new one (overload-drop rule, D-074).
 drop function if exists public.move_deal_to_stage(uuid, uuid, uuid, integer);
-drop function if exists public.move_deal_to_stage(uuid, uuid, uuid, integer, text);
 
 create or replace function public.move_deal_to_stage(
   p_org_id           uuid,
   p_deal_id          uuid,
   p_to_stage_id      uuid,
   p_expected_version integer,
-  p_request_id       text default null,
-  p_traceparent      text default null
+  p_request_id       text default null
 )
 returns table (out_deal_id uuid, out_version integer, out_moved boolean, out_from_stage_id uuid)
 language plpgsql
@@ -127,9 +124,8 @@ begin
   );
 
   -- Outbox event contract v1 (D-058); mirrored by dealStageChangedEventSchema in packages/contracts.
-  -- The traceparent continues the HTTP trace across the async boundary (CRM-063, D-104).
   insert into public.outbox_events
-    (organization_id, aggregate_type, aggregate_id, event_type, payload, request_id, traceparent, created_at)
+    (organization_id, aggregate_type, aggregate_id, event_type, payload, request_id, created_at)
   values (
     p_org_id, 'deal', p_deal_id, 'deal.stage_changed',
     jsonb_build_object(
@@ -146,7 +142,6 @@ begin
       'occurredAt', to_char(v_now at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
     ),
     p_request_id,
-    p_traceparent,
     v_now
   );
 
@@ -154,5 +149,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.move_deal_to_stage(uuid, uuid, uuid, integer, text, text) from public, anon;
-grant execute on function public.move_deal_to_stage(uuid, uuid, uuid, integer, text, text) to authenticated;
+revoke execute on function public.move_deal_to_stage(uuid, uuid, uuid, integer, text) from public, anon;
+grant execute on function public.move_deal_to_stage(uuid, uuid, uuid, integer, text) to authenticated;
