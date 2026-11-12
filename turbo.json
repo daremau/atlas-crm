@@ -31,7 +31,7 @@
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["WEB_PORT", "NEXT_PUBLIC_*"]
+      "passThroughEnv": ["WEB_PORT", "E2E_PROD", "NEXT_PUBLIC_*"]
     },
     "dev": {
       "dependsOn": ["^build"],
