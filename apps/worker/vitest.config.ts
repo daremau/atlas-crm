@@ -1,7 +1,8 @@
 import { defineConfig } from "vitest/config";
 
 // Unit tests live beside the code; Redis-backed worker tests are `*.int.test.ts` and run
-// through `vitest.integration.config.ts` instead (the `checks` CI job has no Redis).
+// through `vitest.integration.config.ts` instead, so unit tests never depend on Redis
+// being up (the CI `checks` job provides it anyway for app-booting suites — CRM-073).
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
