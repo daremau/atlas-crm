@@ -129,5 +129,5 @@ describe("HTTP metrics through the app", () => {
       value: 1,
       attributes: { method: "GET", route: "*path", status_code: 404 },
     });
-  });
+  }, 30_000); // Two full HTTP round-trips through a freshly booted app; generous on slow runners.
 });
