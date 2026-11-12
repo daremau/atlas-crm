@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-077 Search optimization
+CRM-078 Dashboard optimization
 
 ---
 
@@ -110,7 +110,7 @@ CRM-077 Search optimization
 - [x] CRM-074 Accessibility tests
 - [ ] CRM-075 Query review
 - [x] CRM-076 Index review (EXPLAIN ANALYZE)
-- [ ] CRM-077 Search optimization
+- [x] CRM-077 Search optimization
 - [ ] CRM-078 Dashboard optimization
 - [ ] CRM-079 Import stress test (measured, not invented)
 - [ ] CRM-080 Application navigation
@@ -307,6 +307,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-115 Accessibility matrix (CRM-074).** Axe already ran the full ruleset (no `disableRules`) with a serious/critical filter across the domain specs, and keyboard/focus coverage was strong (board menu + card drag + banner return, members dialog trap/return, switcher, review buttons, combobox, tasks). Gaps closed: axe on sign-in/sign-up (clean + error states) and the onboarding form (clean + field errors), a keyboard trap/Escape/focus-return test for the revoke-invitation dialog mirroring the members one, and keyboard-only sort-header toggling. New `apps/web/tests/e2e/README.md` maps every plan §48 item to its owning spec; `membership-recovery` and `security-headers` need nothing new (their landings/scopes are scanned elsewhere or have no UI).
 - **D-116 Duplicate deal GET eliminated (CRM-075).** The deal detail page fetched the deal in both `generateMetadata` and the page body, and `getDeal` was the only shared web fetcher without React `cache()` (`request.ts` is `no-store`, so `cache()` is the only dedup). Wrapped it, following the neighbouring convention. Measured via the API access log: 2 identical `GET deal` per page load before, 1 after. `cache()` needs a request scope, so no unit test can pin this — the e2e regression run is the guard. Convention recorded in `docs/performance.md` (new): cache single-record getters, keyset pagination everywhere, aggregates in SQL.
 - **D-117 No unjustified indexes (CRM-076).** 2 orgs × 5k deals measured as a member (RLS on): every significant path is an index/bitmap scan except the pipeline-filtered deal list, whose nested-loop shape (82ms/57k buffers) comes from RLS-driven misestimates (per-row policy quals → ~2-row estimate → 5000× `pipelines_pkey` probes), not a missing index — proven by the no-RLS control where a tested composite is picked (0.115ms). The migration was written, measured, and reverted: an unpicked index is write amplification. Finding F-076-1 recorded with its revisit trigger (multi-pipeline orgs / CRM-078 restructure) instead. Ad-hoc `generate_series` data used, then `db:reset`; #87 still owns the committed seed.
+- **D-118 Search needs no change at 10k rows/org (CRM-077).** Benchmarked the exact repository selects as a member: worst single select 67 ms (email, synthetic skew), typical 0.2–32 ms, end-to-end 14–57 ms. Trigram GINs exist and are valid (no-RLS control picks ordered/unique paths in 0.06–0.26 ms); under RLS the same `is_org_member` misestimates as F-076-1 make the planner scan-the-org-prefix + filter + sort. No product change (no min-length guard for a 67 ms case) and no index churn (everything needed exists) — recorded with a trigger (100k+ rows/org or p95 > 500 ms → estimate repair, CRM-078 territory). Same ad-hoc data approach as CRM-076, wiped with `db:reset`.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
