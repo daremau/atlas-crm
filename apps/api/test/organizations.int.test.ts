@@ -6,7 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanupTestUsers, createTestUser } from "@atlas/testing";
 import type { TestUser } from "@atlas/testing";
 import { loadApiConfig, loadEnvFileIfPresent } from "@atlas/config";
-import { organizationPageSchema, organizationSchema, problemDetailsSchema } from "@atlas/contracts";
+import {
+  organizationMembershipSchema,
+  organizationPageSchema,
+  organizationSchema,
+  problemDetailsSchema,
+} from "@atlas/contracts";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { httpServer } from "./support/test-app.js";
@@ -58,6 +63,22 @@ describe("organizations API (real Supabase)", () => {
     const one = await api().get(`/api/v1/organizations/${org.id}`).set(bearer(alice));
     expect(one.status).toBe(200);
     expect(organizationSchema.parse(one.body)).toEqual(org);
+  });
+
+  it("reports the caller's role and capabilities, and hides them from outsiders", async () => {
+    const { res } = await createOrg(alice, "Alice Membership");
+    const org = organizationSchema.parse(res.body);
+
+    const mine = await api().get(`/api/v1/organizations/${org.id}/me`).set(bearer(alice));
+    expect(mine.status).toBe(200);
+    const membership = organizationMembershipSchema.parse(mine.body);
+    expect(membership).toMatchObject({ organizationId: org.id, role: "OWNER" });
+    expect(membership.capabilities).toContain("organization.read");
+    expect(membership.capabilities.length).toBeGreaterThan(1);
+
+    const outsider = await api().get(`/api/v1/organizations/${org.id}/me`).set(bearer(bob));
+    expect(outsider.status).toBe(404);
+    expect(problemDetailsSchema.parse(outsider.body).code).toBe("NOT_FOUND");
   });
 
   it("isolates tenants: Bob neither lists nor reads Alice's organization (404, not 403)", async () => {
