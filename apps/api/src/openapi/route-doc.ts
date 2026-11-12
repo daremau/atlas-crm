@@ -42,6 +42,7 @@ export interface RouteDoc {
 export type ComponentName =
   | "ProblemDetails"
   | "HealthLive"
+  | "HealthReady"
   | "Me"
   | "OrganizationMembership"
   | "Organization"

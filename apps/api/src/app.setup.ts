@@ -34,6 +34,9 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser("json", { limit: JSON_BODY_LIMIT });
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix("api/v1", {
-    exclude: [{ path: "health/live", method: RequestMethod.GET }],
+    exclude: [
+      { path: "health/live", method: RequestMethod.GET },
+      { path: "health/ready", method: RequestMethod.GET },
+    ],
   });
 }

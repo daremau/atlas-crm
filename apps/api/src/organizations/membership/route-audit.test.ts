@@ -59,6 +59,7 @@ describe("route audit (every controller route, AGENTS.md section 9)", () => {
         "DELETE /organizations/:orgId/members/:userId :: auth + membership + members.manage",
         "GET /docs :: public",
         "GET /health/live :: public",
+        "GET /health/ready :: public",
         "GET /me :: auth",
         "GET /organizations :: auth",
         "GET /organizations/:orgId :: auth + membership + organization.read",
