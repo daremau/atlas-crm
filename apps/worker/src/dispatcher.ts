@@ -1,6 +1,7 @@
 import type { Logger } from "@atlas/logger";
 import type { JobEnvelope, QueueName } from "@atlas/contracts";
-import { extractTraceContext, withSpan } from "@atlas/tracing";
+import { createMetrics, extractTraceContext, withSpan } from "@atlas/tracing";
+import type { AtlasMetrics } from "@atlas/tracing";
 
 /** Runs one envelope of a known `type`. Throw to retry under the job's attempts/backoff. */
 export type HandlerFn = (envelope: JobEnvelope) => Promise<void>;
@@ -37,6 +38,7 @@ export async function dispatchJob(
   logger: Logger,
   queue: QueueName,
   envelope: JobEnvelope,
+  jobMetrics: AtlasMetrics = createMetrics(),
 ): Promise<void> {
   const base = baseFields(queue, envelope);
   const handler = registry[envelope.type];
@@ -44,6 +46,7 @@ export async function dispatchJob(
     logger.warn(base, "No handler for job type; acknowledging without retry");
     return;
   }
+  jobMetrics.jobsStarted.add(1, { queue, type: envelope.type });
   const parent = extractTraceContext(envelope.traceparent);
   await withSpan(
     `job.${envelope.type}`,
@@ -61,9 +64,13 @@ export async function dispatchJob(
       try {
         await handler(envelope);
       } catch (error) {
+        jobMetrics.jobsFailed.add(1, { queue, type: envelope.type });
+        jobMetrics.jobDuration.record(Date.now() - startedAt, { queue, type: envelope.type });
         logger.warn({ ...base, durationMs: Date.now() - startedAt, err: error }, "Job failed");
         throw error;
       }
+      jobMetrics.jobsCompleted.add(1, { queue, type: envelope.type });
+      jobMetrics.jobDuration.record(Date.now() - startedAt, { queue, type: envelope.type });
       logger.info({ ...base, durationMs: Date.now() - startedAt }, "Job completed");
     },
     parent,

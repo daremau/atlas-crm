@@ -16,6 +16,7 @@
     "@atlas/eslint-config": "workspace:*",
     "@atlas/testing": "workspace:*",
     "@atlas/typescript-config": "workspace:*",
+    "@opentelemetry/sdk-metrics": "3.1.1",
     "@types/node": "^24.19.1",
     "bullmq": "6.5.2",
     "eslint": "^10.11.0",

@@ -19,6 +19,8 @@ export interface ApiConfig {
   readonly redisUrl: string;
   /** OTLP/HTTP endpoint for traces (CRM-063). Omitted: spans are created but dropped. */
   readonly otelExporterEndpoint?: string;
+  /** Prometheus scrape port for OTel metrics (CRM-064). Omitted: no listener is started. */
+  readonly metricsPort?: number;
   readonly supabase: {
     readonly url: string;
     readonly publishableKey: string;
@@ -36,6 +38,7 @@ export const apiConfigSchema = z
     WEB_ORIGIN: httpUrlSchema.default("http://localhost:3000"),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+    METRICS_PORT: portSchema.optional(),
     SUPABASE_URL: httpUrlSchema,
     SUPABASE_PUBLISHABLE_KEY: nonEmptySecretSchema,
     SUPABASE_SERVICE_ROLE_KEY: nonEmptySecretSchema,
@@ -50,6 +53,7 @@ export const apiConfigSchema = z
       ...(env.OTEL_EXPORTER_OTLP_ENDPOINT === undefined
         ? {}
         : { otelExporterEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT }),
+      ...(env.METRICS_PORT === undefined ? {} : { metricsPort: env.METRICS_PORT }),
       supabase: Object.freeze({
         url: env.SUPABASE_URL,
         publishableKey: env.SUPABASE_PUBLISHABLE_KEY,

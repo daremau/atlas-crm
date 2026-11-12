@@ -3,6 +3,8 @@ import type { Logger } from "@atlas/logger";
 import type { ImportContactRow, JobEnvelope } from "@atlas/contracts";
 import { importJobPayloadSchema } from "@atlas/contracts";
 import { PermanentError } from "@atlas/queue";
+import { createMetrics } from "@atlas/tracing";
+import type { AtlasMetrics } from "@atlas/tracing";
 import { ImportCsvError, parseContactCsv } from "./csv.js";
 import type { ImportJobRecord } from "./job-repository.js";
 import { rejectReportPath } from "./job-repository.js";
@@ -78,6 +80,7 @@ export function makeImportContactsHandler(
   store: ImportJobStore,
   openCsv: OpenImportCsv,
   logger: Logger,
+  importMetrics: AtlasMetrics = createMetrics(),
 ): (envelope: JobEnvelope) => Promise<void> {
   return async (envelope: JobEnvelope): Promise<void> => {
     const payload = importJobPayloadSchema.safeParse(envelope.payload);
@@ -215,6 +218,9 @@ export function makeImportContactsHandler(
         successful,
         rejectPath: wroteReport ? rejectReportPath(organizationId, importId) : null,
       });
+      // Settled rows only; failed jobs record nothing (their row counts are unknown) (CRM-064).
+      importMetrics.importRows.add(successful, { outcome: "inserted" });
+      importMetrics.importRows.add(failed, { outcome: "rejected" });
       logger.info(
         { ...fields, rows, failed, successful, durationMs: Date.now() - startedAt },
         "Import parsed",
