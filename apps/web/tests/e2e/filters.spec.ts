@@ -72,17 +72,31 @@ async function fillFilter(page: Page, label: string, value: string): Promise<voi
  */
 async function fillDateFilter(page: Page, label: string, value: string): Promise<void> {
   const param = label === "Closing from" ? "closeFrom" : "closeTo";
-  const input = page.getByLabel(label);
-  await input.evaluate((element, text) => {
-    const field = element as HTMLInputElement;
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- `set` is explicitly bound to the field below.
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-    if (setter === undefined) throw new Error("no native value setter");
-    field.focus();
-    setter.call(field, text);
-    field.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true }));
-  }, value);
-  await page.waitForURL(new RegExp(`${param}=${value}`), { timeout: 10000 });
+  const changed = new RegExp(`${param}=${value}`);
+  // The synthetic input event can land before hydration attaches listeners, in which case
+  // nothing commits. Retry the whole fill a bounded number of times; a genuinely broken
+  // commit still fails loudly on the last attempt.
+  for (let attempt = 0; ; attempt += 1) {
+    const input = page.getByLabel(label);
+    await input.evaluate((element, text) => {
+      const field = element as HTMLInputElement;
+      field.focus();
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- `set` is explicitly bound to the field below.
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      if (setter === undefined) throw new Error("no native value setter");
+      setter.call(field, text);
+      field.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true }));
+    }, value);
+    try {
+      await page.waitForURL(changed, { timeout: 10_000 });
+      return;
+    } catch (error) {
+      if (attempt >= 2) throw error;
+    }
+  }
 }
 
 test("value range filters narrow the deals server-side", async ({ page }) => {

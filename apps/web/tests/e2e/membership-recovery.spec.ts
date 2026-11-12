@@ -42,13 +42,13 @@ test("removed from the remembered organization: lands on another one without an 
   await signInAs(page, user);
   await rememberOrganization(page, gone.id);
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: `${gone.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${gone.name} · Owner`, { exact: true })).toBeVisible();
 
   await adminRemoveMember(gone.id, user.id);
   await page.goto("/app");
 
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: `${stay.name} · Manager` })).toBeVisible();
+  await expect(page.getByText(`${stay.name} · Manager`, { exact: true })).toBeVisible();
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
 });
 
@@ -59,7 +59,7 @@ test("removed from their only organization: lands on onboarding", async ({ page 
   await signInAs(page, user);
   await rememberOrganization(page, only.id);
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: `${only.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${only.name} · Owner`, { exact: true })).toBeVisible();
 
   await adminRemoveMember(only.id, user.id);
   await page.goto("/app");

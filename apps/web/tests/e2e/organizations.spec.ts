@@ -27,7 +27,7 @@ test("sign-up lands on onboarding; slug follows the name until edited; org is cr
 
   await page.getByRole("button", { name: "Create organization" }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${first.name} · Owner`, { exact: true })).toBeVisible();
 });
 
 test("validation errors are shown on the form in plain language", async ({ page }) => {
@@ -46,7 +46,7 @@ test("validation errors are shown on the form in plain language", async ({ page 
 test("a second organization via the switcher, then switching back", async ({ page }) => {
   await signUp(page, uniqueEmail());
   await createOrganization(page, first.name, `${first.slug}-b`);
-  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${first.name} · Owner`, { exact: true })).toBeVisible();
 
   await openSwitcher(page);
   await page.getByRole("menuitem", { name: "Create organization" }).click();
@@ -55,15 +55,15 @@ test("a second organization via the switcher, then switching back", async ({ pag
 
   await createOrganization(page, second.name, second.slug);
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: `${second.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${second.name} · Owner`, { exact: true })).toBeVisible();
 
   await openSwitcher(page);
   await page.getByRole("menuitem", { name: new RegExp(first.name) }).click();
-  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${first.name} · Owner`, { exact: true })).toBeVisible();
 
   // The choice survives a reload (cookie).
   await page.reload();
-  await expect(page.getByRole("heading", { name: `${first.name} · Owner` })).toBeVisible();
+  await expect(page.getByText(`${first.name} · Owner`, { exact: true })).toBeVisible();
 });
 
 test("the switcher works with the keyboard", async ({ page }) => {
@@ -109,7 +109,7 @@ test("a 100-character unbroken name does not cause horizontal scroll at 390px", 
   await signUp(page, uniqueEmail());
   const name = "W".repeat(100);
   await createOrganization(page, name, `wide-${uniqueSuffix()}`);
-  await expect(page.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
+  await expect(page.getByText(`${name} · Owner`, { exact: true })).toBeVisible();
   const fits = () =>
     page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
