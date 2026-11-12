@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 
 -- CRM-035 (D-077): the dispatcher's claim function, backoff math and grants. Fixtures run as the
 -- table owner; caller-behavior tests switch role explicitly.
@@ -34,6 +34,9 @@ select results_eq(
   $$values ('00000000-0000-0000-0000-000000000001'::uuid), ('00000000-0000-0000-0000-000000000002'::uuid)$$,
   'claim returns due rows oldest first and skips the future one');
 select is((select count(*)::int from public.claim_outbox_events(1)), 1, 'the limit is honored');
+-- The limit is clamped (CRM-068): non-positive floors to 1, huge values cap at 1000.
+select is((select count(*)::int from public.claim_outbox_events(0)), 1, 'a zero limit still claims one row');
+select is((select count(*)::int from public.claim_outbox_events(2000)), 2, 'a huge limit claims every due row without error');
 
 -- Failure accounting: counter, error, backoff, then death at 10 attempts.
 select public.fail_outbox_event('00000000-0000-0000-0000-000000000001', 'boom');
