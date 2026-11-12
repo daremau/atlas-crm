@@ -71,6 +71,13 @@ import type { ComponentName, RouteDoc } from "./route-doc.js";
 export const COMPONENT_SCHEMAS: Record<ComponentName, z.ZodType> = {
   ProblemDetails: problemDetailsSchema,
   HealthLive: z.object({ status: z.literal("ok") }),
+  HealthReady: z.object({
+    status: z.enum(["ok", "unavailable"]),
+    checks: z.object({
+      postgres: z.object({ status: z.enum(["up", "down"]), latencyMs: z.number() }),
+      redis: z.object({ status: z.enum(["up", "down"]), latencyMs: z.number() }),
+    }),
+  }),
   Me: meResponseSchema,
   OrganizationMembership: organizationMembershipSchema,
   Organization: organizationSchema,
@@ -121,6 +128,20 @@ export const ROUTES: readonly RouteDoc[] = [
     public: true,
     rootServer: true,
     success: { status: 200, description: "The process is up", schema: "HealthLive" },
+  },
+  {
+    method: "get",
+    path: "/health/ready",
+    summary: "Readiness probe",
+    tag: "Service",
+    public: true,
+    rootServer: true,
+    success: {
+      status: 200,
+      description:
+        "Dependencies answer (200) or at least one is down (503); the same per-dependency breakdown in both cases",
+      schema: "HealthReady",
+    },
   },
   {
     method: "get",

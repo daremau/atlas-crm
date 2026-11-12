@@ -110,3 +110,21 @@ METRICS_PORT=9465 pnpm --filter @atlas/worker dev
 curl -s localhost:9464/metrics | grep -E "^http_requests_total|^http_request_duration"
 curl -s localhost:9465/metrics | grep -E "^worker_jobs_started_total|^outbox_unpublished"
 ```
+
+## Health
+
+- `GET /health/live` → 200 `{status:"ok"}`. Process alive, no dependency checks. Public and
+  excluded from the `/api/v1` prefix.
+- `GET /health/ready` → 200 `{status:"ok", checks:{postgres:{status,latencyMs},
+redis:{status,latencyMs}}}` when both answer; 503 `{status:"unavailable", ...}` otherwise.
+  Public and prefix-excluded so load balancers can probe it without credentials. Each check
+  runs in parallel with a 2s budget. Postgres is probed through PostgREST with the anon key:
+  any HTTP answer — rows, an RLS-empty set, even a 401 for a bad key — is _up_ (reachability
+  is what readiness asserts; auth failures surface on real routes and in logs). Only a 5xx
+  or no answer at all is _down_. Redis gets a short-lived `PING`. Error details stay in
+  server logs, never in the probe body. Probe `/health/ready`, not `/health/live`, from
+  orchestration.
+- Worker: no HTTP surface by design. Its health signal is the `worker heartbeat` log (every
+  30s via `startLifecycle`), plus per-delivery `Job started` / `Job completed` logs and the
+  `worker_jobs_*` counters. A silent worker is one with no heartbeat, no completions, and no
+  outbox backlog drain (`outbox.unpublished`).

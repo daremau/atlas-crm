@@ -22,7 +22,7 @@ rejects role literals anywhere else. Row-level detail is in [`security/rls-audit
 - `*.write.own` routes admit `*.write.all` **or** `*.write.own` at the guard and enforce ownership
   in the service on the loaded record (403 otherwise); RLS repeats it. Covered per role and per
   record in the authz matrix, including rep-vs-colleague rows.
-- Non-org routes: `/docs` and `/health/live` are public; `/me`, org list/create and invitation
+- Non-org routes: `/docs`, `/health/live` and `/health/ready` are public; `/me`, org list/create and invitation
   preview/accept are auth-without-org (invitees are not members yet — the preview reveals only a
   few fields to the token holder). Nothing else answers without membership.
 - `members.manage_owners` is enforced in SQL + UI gating, never on a route (see below).
@@ -45,6 +45,7 @@ rejects role literals anywhere else. Row-level detail is in [`security/rls-audit
 | `DELETE /organizations/:orgId/members/:userId`              | auth + membership | `members.manage`     | OWNER, ADMIN                     |
 | `GET /docs`                                                 | public            | —                    | —                                |
 | `GET /health/live`                                          | public            | —                    | —                                |
+| `GET /health/ready`                                         | public            | —                    | —                                |
 | `GET /me`                                                   | auth (no org)     | —                    | —                                |
 | `GET /organizations`                                        | auth (no org)     | —                    | —                                |
 | `GET /organizations/:orgId`                                 | auth + membership | `organization.read`  | OWNER, ADMIN, MANAGER, SALES_REP |
