@@ -8,7 +8,6 @@ import { ORG_COOKIE } from "@/features/organizations/current-organization";
 import { OrgSwitcher } from "@/features/organizations/org-switcher";
 import { Providers } from "./providers";
 import { AppShell } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -52,13 +51,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         }
         orgId={context.current.id}
         userEmail={email}
-        signOut={
-          <form action={signOut}>
-            <Button type="submit" variant="outline" size="lg" className="min-h-11 w-full">
-              Sign out
-            </Button>
-          </form>
-        }
+        signOutAction={signOut}
       >
         {children}
       </AppShell>

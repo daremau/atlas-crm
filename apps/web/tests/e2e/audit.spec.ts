@@ -81,7 +81,8 @@ test("a sales rep sees the access panel instead of data", async ({ page }) => {
   const problems = watchForProblems(page);
   const { slug } = await ownerWithOrg(page);
   const rep = await seedMember(slug, "Rita Rep", "SALES_REP");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await signIn(page, rep.email);
   await page.goto("/app/audit");

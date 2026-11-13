@@ -345,6 +345,23 @@ test("an unknown company id shows a friendly not-found page", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Company not found" })).toBeVisible();
 });
 
+test("the detail page exposes a breadcrumb trail with the list as parent", async ({ page }) => {
+  const { email, slug } = await ownerWithOrg(page);
+  const company = await apiCreateCompany(email, slug, { name: "Crumb Co" });
+  await page.goto(`/app/companies/${company.id}`);
+
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(trail).toBeVisible();
+  await expect(trail.getByRole("link", { name: "Companies" })).toHaveAttribute(
+    "href",
+    "/app/companies",
+  );
+  await expect(trail.getByText("Crumb Co", { exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
 test("another organization's company is not found", async ({ page, browser }) => {
   const { email, slug } = await ownerWithOrg(page);
   const company = await apiCreateCompany(email, slug, { name: "Private Co" });

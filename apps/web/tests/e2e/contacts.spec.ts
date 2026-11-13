@@ -476,6 +476,23 @@ test("an unknown contact id and another organization's contact show a friendly n
   }
 });
 
+test("the detail page exposes a breadcrumb trail with the list as parent", async ({ page }) => {
+  const { email, slug } = await ownerWithOrg(page);
+  const contact = await apiCreateContact(email, slug, { firstName: "Crumb", lastName: "Person" });
+  await page.goto(`/app/contacts/${contact.id}`);
+
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(trail).toBeVisible();
+  await expect(trail.getByRole("link", { name: "Contacts" })).toHaveAttribute(
+    "href",
+    "/app/contacts",
+  );
+  await expect(trail.getByText("Crumb Person", { exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
 test("empty states: a new organization, and filters that match nothing", async ({ page }) => {
   const { email, slug } = await ownerWithOrg(page);
   await page.goto("/app/contacts");

@@ -107,11 +107,30 @@ test("a duplicate slug shows a field error", async ({ page }) => {
   await expect(page).toHaveURL(/\/onboarding$/);
 });
 
-test("signing out still works from the app header", async ({ page }) => {
-  await signUp(page, uniqueEmail());
+test("signing out still works from the user menu", async ({ page }) => {
+  const email = uniqueEmail();
+  await signUp(page, email);
   await createOrganization(page, "Bye", `bye-${uniqueSuffix()}`);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: `Account menu for ${email}` }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("the user menu works with the keyboard and returns focus", async ({ page }) => {
+  const email = uniqueEmail();
+  await signUp(page, email);
+  await createOrganization(page, "Keys", `keys-${uniqueSuffix()}`);
+
+  const trigger = page.getByRole("button", { name: `Account menu for ${email}` });
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText(email).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test("/onboarding requires sign-in", async ({ page }) => {

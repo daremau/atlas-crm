@@ -482,6 +482,20 @@ test("an unknown deal id shows a friendly not-found page", async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/deals$/);
 });
 
+test("the detail page exposes a breadcrumb trail with the list as parent", async ({ page }) => {
+  const { email, slug } = await ownerWithOrg(page);
+  const deal = await apiCreateDeal(email, slug, { name: "Crumb Deal" });
+  await page.goto(`/app/deals/${deal.id}`);
+
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(trail).toBeVisible();
+  await expect(trail.getByRole("link", { name: "Deals" })).toHaveAttribute("href", "/app/deals");
+  await expect(trail.getByText("Crumb Deal", { exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
 test("phone width: no sideways scroll with long names and a 15-digit value; pickers fit", async ({
   page,
 }) => {

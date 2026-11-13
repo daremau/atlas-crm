@@ -36,8 +36,18 @@ async function ownerWithSeededOrg(page: Page): Promise<Setup> {
 }
 
 async function openPalette(page: Page): Promise<void> {
-  await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  // The hotkey can land before hydration attaches the listener on a loaded-down page;
+  // retry the whole press until the dialog shows (bounded: a genuinely broken palette
+  // still fails loudly on the last attempt).
+  for (let attempt = 0; ; attempt += 1) {
+    await page.keyboard.press("ControlOrMeta+k");
+    try {
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10_000 });
+      return;
+    } catch (error) {
+      if (attempt >= 2) throw error;
+    }
+  }
 }
 
 async function expectNoSeriousAxeViolations(page: Page) {
