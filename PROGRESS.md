@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-097 Concurrency ADR
+CRM-098 Testing documentation
 
 ---
 
@@ -130,7 +130,7 @@ CRM-097 Concurrency ADR
 - [x] CRM-094 Modular monolith ADR
 - [ ] CRM-095 Supabase ADR (implemented + locally green; CI acceptance blocked, see above)
 - [x] CRM-096 Queue ADR
-- [ ] CRM-097 Concurrency ADR
+- [x] CRM-097 Concurrency ADR
 - [ ] CRM-098 Testing documentation
 - [ ] CRM-099 Deployment documentation
 - [ ] CRM-100 Final CI
@@ -327,6 +327,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-135 Monolith split has a named trigger, not a date (CRM-094).** `docs/adr/0002-modular-monolith.md`: one API + one worker process, seams are the layer rules and the `JobQueue` interface, Postgres is the transactional boundary; split trigger is an independent-scaling worker workload (worker splits first). Worker dirs verified as `automations/events/imports` + dispatcher/lifecycle.
 - **D-136 Supabase is the data plane, NestJS the authorization plane (CRM-095).** `docs/adr/0003-supabase-and-nestjs.md`: Postgres/Auth/Storage from Supabase, every CRM operation through NestJS (JWT → membership → capability → Zod → user-scoped client → RLS), no browser CRUD — pinned by the `no-service-role` build test; revisit trigger is realtime reads, never a CRUD bypass.
 - **D-137 The queue seam is the interface, not the broker (CRM-096).** `docs/adr/0004-queue-behind-an-interface.md`: `JobQueue` + contract-owned envelope (`jobId`/`organizationId`/`type`), BullMQ first adapter (key prefix, lazy connect, boundary re-validation, `PermanentError` mapping, layered drain); rate limits share Redis but stay separate. Exactly-once still comes from consumers (ADR 0001).
+- **D-138 Concurrency stays deal-scoped until another entity earns it (CRM-097).** `docs/adr/0005-optimistic-concurrency.md`: `deals.version` checked-and-bumped in one statement (409 otherwise, `DEAL_ARCHIVED` when archive won first), losers resolve explicitly in the review panel, 3-way race pinned (one 200 + two 409s); other entities deliberately excluded.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -512,3 +513,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-094 implemented on branch `crm-094-monolith-adr`: new `docs/adr/0002-modular-monolith.md` (Status/Context/Decision/Consequences; worker dirs verified). See D-135. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #209. Next: CRM-095.
 - 2026-11-13: CRM-095 implemented on branch `crm-095-supabase-adr`: new `docs/adr/0003-supabase-and-nestjs.md` (Status/Context/Decision/Consequences; no browser CRUD, no-service-role test as enforcement, realtime-read revisit trigger). See D-136. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-096.
 - 2026-11-13: CRM-096 implemented on branch `crm-096-queue-adr`: new `docs/adr/0004-queue-behind-an-interface.md` (Status/Context/Decision/Consequences; interface + contract envelope + BullMQ adapter details verified against packages/queue). See D-137. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-097.
+- 2026-11-13: CRM-097 implemented on branch `crm-097-concurrency-adr`: new `docs/adr/0005-optimistic-concurrency.md` (Status/Context/Decision/Consequences; version check, 409 + review panel, deal-scoped). See D-138. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-098.
