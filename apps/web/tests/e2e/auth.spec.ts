@@ -48,6 +48,27 @@ test("wrong password shows a generic error", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
+test("sign-in and sign-up fit a phone screen and stay usable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(await fits()).toBe(true);
+
+  await page.goto("/sign-up");
+  await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
+  expect(await fits()).toBe(true);
+  // The form works at this width: a full sign-up lands on onboarding.
+  await page.getByLabel("Name").fill("Phone User");
+  await page.getByLabel("Email").fill(uniqueEmail());
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+});
+
 test("validation errors are shown and linked to inputs", async ({ page }) => {
   await page.goto("/sign-up");
   await page.getByRole("button", { name: "Create account" }).click();
