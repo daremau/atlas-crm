@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
 import { can } from "@atlas/contracts";
 import { getAutomation } from "@/features/automations/api";
 import { stageOptions } from "@/features/automations/format";
@@ -19,6 +20,7 @@ export default async function EditAutomationPage({
   params: Promise<{ ruleId: string }>;
 }) {
   const { ruleId } = await params;
+  if (!z.uuid().safeParse(ruleId).success) notFound();
   const { current } = await getOrganizationContext();
   if (current === null) redirect("/onboarding");
 

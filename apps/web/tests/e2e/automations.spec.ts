@@ -89,6 +89,17 @@ test("create, toggle, edit and delete an automation rule", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("an unknown rule id shows a friendly not-found page", async ({ page }) => {
+  await ownerWithOrg(page);
+  await page.goto("/app/automations/7d1f4f4e-3a3e-4c55-9d38-0f5f1a0b1c2d");
+  await expect(page.getByRole("heading", { name: "Rule not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to automations" }).click();
+  await expect(page).toHaveURL(/\/app\/automations$/);
+
+  await page.goto("/app/automations/not-a-uuid");
+  await expect(page.getByRole("heading", { name: "Rule not found" })).toBeVisible();
+});
+
 test("managers do not see the automations link or controls", async ({ page }) => {
   const slug = await ownerWithOrg(page);
   const manager = await seedMember(slug, "Mia Manager", "MANAGER");

@@ -181,7 +181,11 @@ describe("POST /deals/:dealId/move", () => {
       actorId: manager.id,
       dealVersion: deal.version + 1,
     });
-    expect(JSON.stringify(data?.payload)).not.toContain("1250");
+    // D-053: amounts never ride the outbox. Assert on keys, not substrings: UUIDs are
+    // hex and timestamps are digits, so either could coincidentally contain "1250".
+    for (const key of ["value", "amount", "currency", "expectedCloseDate", "closedAt"]) {
+      expect(data?.payload, `outbox payload must not carry ${key}`).not.toHaveProperty(key);
+    }
   });
 
   it("is idempotent for the current stage, but a stale version still conflicts", async () => {
