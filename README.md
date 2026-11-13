@@ -6,6 +6,16 @@ Atlas CRM is a multi-tenant B2B CRM for small sales teams: organizations, member
 
 It is a software-engineering portfolio project. The CRM is the vehicle; the real product is the engineering story behind it (tenant isolation, atomic transactions, concurrency control, async processing, observability, layered tests).
 
+## Screenshots
+
+Seeded demo data (`pnpm seed`, `owner@atlas.local`):
+
+![Dashboard with pipeline figures, stage funnel and revenue chart](docs/images/01-dashboard.png)
+![Deal board with funnel-shaped columns](docs/images/02-board.png)
+![Deal detail with breadcrumb, tasks and activity timeline](docs/images/03-deal-detail.png)
+
+More: [import form](docs/images/04-imports.png) · [automations](docs/images/05-automations.png) · [audit log](docs/images/06-audit.png).
+
 > 🚧 **Under active development.** See [PROGRESS.md](PROGRESS.md) and the [milestones](https://github.com/daremau/atlas-crm/milestones). The monorepo tooling and the three application shells (web, API, worker) exist; none of the application features below are built yet.
 
 ## Engineering highlights (planned)
