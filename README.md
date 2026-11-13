@@ -166,6 +166,19 @@ Three layers, all in CI (the `integration` job): (1) pgTAP catalog tripwires (`s
 
 Sign-up and sign-in use email and password through Supabase Auth, with cookie sessions via `@supabase/ssr` (`apps/web/proxy.ts` refreshes the session; `/app` is protected). Locally, email confirmations are off (`enable_confirmations = false`), so signing up signs you in immediately, and the minimum password length is 8. Open the app at `http://localhost:3000`, not `127.0.0.1`: the Auth `site_url` is `localhost`, and cookies differ between the two hosts. After changing `supabase/config.toml`, restart with `pnpm infra:stop && pnpm infra:start`.
 
+### Demo accounts (local only)
+
+`pnpm seed` (an alias of `pnpm db:reset`) loads the deterministic demo dataset (`supabase/seed.sql`): the Atlas Demo organization with 25 companies, 120 contacts, 60 deals, 50 tasks, 200 activities and 2 automation rules. It also creates four login-ready accounts, one per role — usable only against the local stack, never production:
+
+| Email               | Role      | Password    |
+| ------------------- | --------- | ----------- |
+| owner@atlas.local   | Owner     | `Demo1234!` |
+| admin@atlas.local   | Admin     | `Demo1234!` |
+| manager@atlas.local | Manager   | `Demo1234!` |
+| rep@atlas.local     | Sales rep | `Demo1234!` |
+
+There are no production credentials anywhere in this repo: the seed password above and the local Supabase keys exist only for `localhost` development (CI uses placeholders), `.env*` files are gitignored and never committed, and a dedicated test (`apps/web/tests/no-service-role.test.ts`) fails the build if a service-role key ever reaches browser code.
+
 `pnpm test:e2e` runs the Playwright smoke tests (`apps/web/tests/e2e`). It needs `pnpm infra:start` and `pnpm env:local` first. Playwright starts the API (`pnpm --filter @atlas/api dev`) and the web app (`pnpm dev`) itself, and stops what it started, unless servers are already running on ports 4000 and 3000 (set `API_PORT` / `WEB_PORT` for others). The first run may need `pnpm --filter @atlas/web exec playwright install chromium`.
 
 ### API authentication (local)
