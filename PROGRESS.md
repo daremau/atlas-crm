@@ -13,13 +13,13 @@ None
 
 ## Blocked
 
-- 2026-11-13: GitHub Actions assigns no runners repo-wide (all jobs fail in ~2s with empty `runner_name`, no steps/logs; affects `main` runs 43423101812/43423131441 and PR #210 attempts 1–3). Started ~12:11 UTC. Needs owner (billing/Actions settings) or GitHub incident resolution. PR #210 (CRM-095) is implemented + locally verified but cannot get CI acceptance; merging is held until CI is green. Continuing with local work on CRM-096+ meanwhile.
+- GitHub Actions runners (resolved by owner decision 2026-11-13): free minutes were exhausted, so all PRs #210–#221 were merged on local verification instead of CI, per the owner's explicit instruction. If minutes renew, re-running CI on `main` is a one-click sanity check (`gh run` / workflow dispatch), but nothing in the merged trees is unverified — every PR was gated locally before merge.
 - 2026-11-13: CRM-099 Deployment documentation is blocked on CRM-103 (deployment configuration), which itself requires human cloud accounts/credentials. Writing "deployment from zero" without the deployment it documents would be invented, not verified — skipping to the next unblocked issue per AGENTS.md §2.
 - 2026-11-13: CRM-103 Deployment configuration is blocked — it requires human cloud accounts/credentials per its own notes (Vercel, container host, managed Supabase/Redis). Blocking CRM-099, CRM-104 and CRM-105 with it; continuing with M4 portfolio work that needs no cloud.
 
 ## Next
 
-M4 done except blocked deploys (CRM-099/103/104/105 need human cloud credentials); PRs #210–#221 await CI runners.
+Blocked items only: CRM-099/103/104/105 (need owner cloud accounts/credentials). Everything else through CRM-110 is implemented and merged (PRs #210–#221, merged on local verification per owner instruction — Actions free minutes exhausted).
 
 ---
 
@@ -534,3 +534,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-108 implemented on branch `crm-108-final-readme`: README rewritten into the §52 16-section structure (stale scaffolding claims gone, API reference condensed to OpenAPI + contracts pointer, Deployment honest about the cloud blocker). See D-145. Verified: every section traced to backing code/tests/docs, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-109.
 - 2026-11-13: CRM-109 implemented on branch `crm-109-repo-cleanup`: cruft scan (no console.log/TODOs/any, one justified eslint-disable, untracked helpers left alone) + removed unused `rxjs` from apps/api with lockfile prune; proven by install/typecheck/build/unit/integration 744/744. See D-146. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 744/744). CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-110.
 - 2026-11-13: CRM-110 implemented on branch `crm-110-final-audit`: new `docs/final-audit.md` with the full §61 gate executed on this tree (pgTAP 823, integration 772, e2e 183/184 + retry green, double-reset determinism, Docker rebuilds + runs, secret/authz/docs checks). See D-147. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). M4 complete except cloud-blocked deploys.
+- 2026-11-13: PRs #210–#221 merged on local verification per owner instruction (Actions free minutes exhausted; CI jobs fail with no runner assigned repo-wide). Each PR was rebased onto its predecessor in order (#210→#221), format-checked, and merged via squash; composition check on the resulting `main`: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 744/744). All 12 feature branches (local + remote) deleted. Only cloud-blocked items remain open.
