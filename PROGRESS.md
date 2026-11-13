@@ -19,7 +19,7 @@ None
 
 ## Next
 
-CRM-109 Repository cleanup
+CRM-110 Final engineering audit
 
 ---
 
@@ -147,7 +147,7 @@ CRM-109 Repository cleanup
 - [x] CRM-106 Screenshots
 - [x] CRM-107 Architecture diagram
 - [x] CRM-108 Final README
-- [ ] CRM-109 Repository cleanup
+- [x] CRM-109 Repository cleanup
 - [ ] CRM-110 Final engineering audit
 
 ---
@@ -337,6 +337,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-143 Screenshots are shot, not staged (CRM-106).** Playwright script signs in as the seed owner and captures 6 screens at 1440px into `docs/images/` (README shows 3 + links); every image reviewed while shooting. Same session caught a real doc bug: audit `entity_type` is deal/task/company/contact/member/invitation/organization (extended over time), not deal-only — fixed in `docs/database.md` + `seed.sql` comment. Taken pre-#105 due to the cloud blocker; retake only if the UI changes.
 - **D-144 The README diagram is hand-drawn on purpose (CRM-107).** `docs/images/architecture.svg` mirrors the `docs/architecture.md` components flowchart box-for-box (verified by rendering headless and viewing); hand-authored SVG keeps it exact with no renderer dependency. README embeds it with prose reconciliation explicitly left to CRM-108.
 - **D-145 The README follows the plan, not the repo's history (CRM-108).** Rewritten into the §52 16-section structure; per-domain API reference and stale scaffolding claims removed (reference lives in generated OpenAPI + contracts, env docs in `.env.example`); Deployment honestly stops at local + Dockerfiles (prod needs cloud — blocked). Every section backed by code/tests/docs.
+- **D-146 Cleanup means proof, not vibes (CRM-109).** Scan: no `console.log`, no TODO/FIXME, one justified `eslint-disable` (test, with reason), no `any`/ts-ignores, `scripts/bot.mjs` + `.codex/` left alone (untracked, not mine, invisible to git). One real find: `rxjs` imported nowhere in `apps/api` (NestJS scaffold leftover) — removed + lockfile pruned, proven by install/typecheck/build/unit/integration 744/744 all green. Other deps spot-verified used (react, react-table, supertest, otel).
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -530,3 +531,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-106 implemented on branch `crm-106-screenshots`: 6 Playwright screenshots at 1440px as seed owner into `docs/images/` (all reviewed), README gallery (3 + links); fixed real doc bug found while shooting (audit entity_type extended beyond deal). See D-143. Verified: images open and show the right screens, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-107.
 - 2026-11-13: CRM-107 implemented on branch `crm-107-arch-diagram`: hand-authored `docs/images/architecture.svg` mirroring docs/architecture.md, render-verified headless (fixed one label overlap), embedded in README. See D-144. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-108.
 - 2026-11-13: CRM-108 implemented on branch `crm-108-final-readme`: README rewritten into the §52 16-section structure (stale scaffolding claims gone, API reference condensed to OpenAPI + contracts pointer, Deployment honest about the cloud blocker). See D-145. Verified: every section traced to backing code/tests/docs, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-109.
+- 2026-11-13: CRM-109 implemented on branch `crm-109-repo-cleanup`: cruft scan (no console.log/TODOs/any, one justified eslint-disable, untracked helpers left alone) + removed unused `rxjs` from apps/api with lockfile prune; proven by install/typecheck/build/unit/integration 744/744. See D-146. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 744/744). CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-110.
