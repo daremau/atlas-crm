@@ -334,6 +334,20 @@ test("an unknown task id shows a friendly not-found page", async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/tasks$/);
 });
 
+test("the detail page exposes a breadcrumb trail with the list as parent", async ({ page }) => {
+  const { email, slug } = await ownerWithOrg(page);
+  const task = await apiCreateTask(email, slug, { title: "Crumb Task" });
+  await page.goto(`/app/tasks/${task.id}`);
+
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(trail).toBeVisible();
+  await expect(trail.getByRole("link", { name: "Tasks" })).toHaveAttribute("href", "/app/tasks");
+  await expect(trail.getByText("Crumb Task", { exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
 test("phone width: no sideways scroll with long titles; toggles stay usable", async ({ page }) => {
   const { email, slug } = await ownerWithOrg(page);
   await apiCreateTask(email, slug, {
@@ -392,7 +406,10 @@ test("keyboard only: create a task and complete it", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Keyboard task", level: 1 })).toBeVisible();
 
-  await page.getByRole("link", { name: "Back to tasks" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Tasks" })
+    .click();
   await expect(page.getByRole("link", { name: "Keyboard task" })).toBeVisible();
   await page.getByRole("button", { name: "Complete Keyboard task" }).focus();
   await page.keyboard.press("Enter");

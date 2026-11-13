@@ -1,12 +1,15 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
+import { Menu as BaseMenu } from "@base-ui/react/menu";
 import {
   Building2,
+  ChevronsUpDown,
   FileClock,
   FileUp,
   Handshake,
   LayoutDashboard,
+  LogOut,
   Menu,
   Search,
   Settings,
@@ -78,17 +81,57 @@ interface AppShellProps {
   /** The current organization id, for the command palette's scoped search. */
   orgId: string;
   userEmail: string;
-  /** Server-rendered sign-out form. */
-  signOut: ReactNode;
+  /** Server action that signs the user out. Rendered as the menu's Sign out item. */
+  signOutAction: () => Promise<void>;
   children: ReactNode;
 }
 
-function Account({ email, signOut }: { email: string; signOut: ReactNode }) {
+const menuItemClass =
+  "flex min-h-9 w-full cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-muted data-[highlighted]:text-foreground";
+
+/**
+ * The user menu (CRM-080): the account button shows the signed-in email; opening it
+ * reveals who is signed in and the Sign out item. Focus trap, arrows, Escape and
+ * focus return come with the Base UI primitive — pinned by e2e like the members dialog.
+ */
+function Account({ email, signOutAction }: { email: string; signOutAction: () => Promise<void> }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{email}</p>
-      {signOut}
-    </div>
+    <BaseMenu.Root>
+      <BaseMenu.Trigger
+        aria-label={`Account menu for ${email}`}
+        className="inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="min-w-0 flex-1 truncate text-left [overflow-wrap:anywhere]" title={email}>
+          {email}
+        </span>
+        <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </BaseMenu.Trigger>
+      <BaseMenu.Portal>
+        <BaseMenu.Positioner align="end" sideOffset={6}>
+          <BaseMenu.Popup className="z-50 min-w-60 max-w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none">
+            <BaseMenu.Group>
+              <BaseMenu.GroupLabel className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                Signed in as
+                <span className="block truncate text-sm text-foreground [overflow-wrap:anywhere]">
+                  {email}
+                </span>
+              </BaseMenu.GroupLabel>
+            </BaseMenu.Group>
+            <BaseMenu.Separator className="my-1 h-px bg-border" />
+            {/*
+              A real form (not `formAction` on a detached button: a submit button with no
+              associated form does nothing per HTML): the menu item renders the submit button.
+            */}
+            <form action={signOutAction}>
+              <BaseMenu.Item render={<button type="submit" className={menuItemClass} />}>
+                <LogOut aria-hidden className="size-4 shrink-0" />
+                Sign out
+              </BaseMenu.Item>
+            </form>
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.Root>
   );
 }
 
@@ -102,7 +145,7 @@ export function AppShell({
   canManageAutomations,
   orgId,
   userEmail,
-  signOut,
+  signOutAction,
   children,
 }: AppShellProps) {
   const [open, setOpen] = useState(false);
@@ -141,7 +184,7 @@ export function AppShell({
           <kbd className="rounded border border-border px-1.5 text-xs">⌘K</kbd>
         </button>
         <div className="mt-auto">
-          <Account email={userEmail} signOut={signOut} />
+          <Account email={userEmail} signOutAction={signOutAction} />
         </div>
       </aside>
 
@@ -175,7 +218,7 @@ export function AppShell({
                   }}
                 />
                 <div className="mt-auto">
-                  <Account email={userEmail} signOut={signOut} />
+                  <Account email={userEmail} signOutAction={signOutAction} />
                 </div>
               </Dialog.Popup>
             </Dialog.Portal>

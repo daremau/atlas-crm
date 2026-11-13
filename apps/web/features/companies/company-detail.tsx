@@ -1,10 +1,10 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { Company, Member } from "@atlas/contracts";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailField as Field, DetailTime as When } from "@/components/detail-parts";
 import { EntityActions } from "@/components/entity-actions";
@@ -76,12 +76,9 @@ export function CompanyDetail({
 
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-4 px-4 py-8">
-      <Link
-        href="/app/companies"
-        className="inline-flex min-h-10 w-fit items-center text-sm font-medium underline underline-offset-4"
-      >
-        Back to companies
-      </Link>
+      <Breadcrumbs
+        trail={[{ href: "/app/companies", label: "Companies" }, { label: company.name }]}
+      />
 
       <p
         role="status"

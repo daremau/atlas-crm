@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { Member, Task } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DetailField as Field, DetailTime as When } from "@/components/detail-parts";
 import { EntityActions } from "@/components/entity-actions";
 import { Badge } from "@/components/ui/badge";
@@ -99,12 +100,7 @@ export function TaskDetail({
 
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-4 px-4 py-8">
-      <Link
-        href="/app/tasks"
-        className="inline-flex min-h-10 w-fit items-center text-sm font-medium underline underline-offset-4"
-      >
-        Back to tasks
-      </Link>
+      <Breadcrumbs trail={[{ href: "/app/tasks", label: "Tasks" }, { label: task.title }]} />
 
       <p
         role="status"
