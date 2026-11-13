@@ -52,6 +52,10 @@ Versions that are installed today come from [PROGRESS.md D-012](PROGRESS.md) and
 
 ## Architecture
 
+![Atlas CRM architecture: browser → Next.js → NestJS → Supabase/Redis → worker, plus shared packages](docs/images/architecture.svg)
+
+High-level view — the full story with request, async and deployment flows is in [docs/architecture.md](docs/architecture.md).
+
 Target architecture (not yet built):
 
 ```text
