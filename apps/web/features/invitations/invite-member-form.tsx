@@ -6,9 +6,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { createInvitationRequestSchema } from "@atlas/contracts";
 import type { CreateInvitationRequest, Role } from "@atlas/contracts";
-import { FormError, TextField } from "@/components/form-parts";
+import { FormError, SelectField, TextField } from "@/components/form-parts";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { roleLabel } from "@/features/organizations/roles";
 import { createInvitation } from "./actions";
@@ -109,25 +108,13 @@ export function InviteMemberForm({ orgId, roles }: { orgId: string; roles: reado
           error={errors.email}
           {...register("email")}
         />
-        <Field data-invalid={errors.role ? true : undefined}>
-          <FieldLabel htmlFor="invite-role">Role</FieldLabel>
-          <select
-            id="invite-role"
-            aria-invalid={errors.role ? true : undefined}
-            aria-describedby={errors.role ? "invite-role-error" : undefined}
-            className="h-10 w-full rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
-            {...register("role")}
-          >
-            {roles.map((role) => (
-              <option key={role} value={role}>
-                {roleLabel(role)}
-              </option>
-            ))}
-          </select>
-          {errors.role ? (
-            <FieldError id="invite-role-error">{errors.role.message}</FieldError>
-          ) : null}
-        </Field>
+        <SelectField id="invite-role" label="Role" error={errors.role} {...register("role")}>
+          {roles.map((role) => (
+            <option key={role} value={role}>
+              {roleLabel(role)}
+            </option>
+          ))}
+        </SelectField>
         <FormError message={formError} />
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Creating invitation…" : "Create invitation"}

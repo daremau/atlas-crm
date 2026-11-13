@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { ROLES, assignableRoles, canManageMember } from "@atlas/contracts";
 import type { Capability, Member, Role } from "@atlas/contracts";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { roleLabel } from "@/features/organizations/roles";
 import { changeMemberRole, removeMember } from "./actions";
 import { initials } from "./permissions";
@@ -119,9 +121,9 @@ export function MembersList({ orgId, members, currentUserId, capabilities }: Mem
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {member.displayName}
                     {isSelf ? (
-                      <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
+                      <Badge variant="secondary" className="ml-2">
                         You
-                      </span>
+                      </Badge>
                     ) : null}
                   </p>
                   <p className="text-sm text-muted-foreground">
@@ -139,7 +141,7 @@ export function MembersList({ orgId, members, currentUserId, capabilities }: Mem
                     <label htmlFor={selectId} className="sr-only">
                       Role for {member.displayName}
                     </label>
-                    <select
+                    <NativeSelect
                       id={selectId}
                       value={saving[member.userId] ?? member.role}
                       disabled={busy}
@@ -147,14 +149,14 @@ export function MembersList({ orgId, members, currentUserId, capabilities }: Mem
                         const value = event.target.value;
                         if (isRole(value)) requestRoleChange(member, value);
                       }}
-                      className="h-10 min-w-36 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                      className="w-auto min-w-36 text-sm"
                     >
                       {roles.map((role) => (
                         <option key={role} value={role}>
                           {roleLabel(role)}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                     <Button
                       variant="outline"
                       size="lg"
