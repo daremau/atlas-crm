@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-092 Authorization documentation
+CRM-093 Outbox ADR
 
 ---
 
@@ -125,7 +125,7 @@ CRM-092 Authorization documentation
 - [x] CRM-089 Demo credentials (local only)
 - [x] CRM-090 Architecture documentation
 - [x] CRM-091 Database documentation
-- [ ] CRM-092 Authorization documentation
+- [x] CRM-092 Authorization documentation
 - [ ] CRM-093 Outbox ADR
 - [ ] CRM-094 Modular monolith ADR
 - [ ] CRM-095 Supabase ADR
@@ -322,6 +322,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-130 Demo credentials live in exactly one documented place (CRM-089).** The 4 @atlas.local accounts + `Demo1234!` are listed in README "Demo accounts (local only)" with the local-only statement; credential audit (no prod hostnames, no committed keys/tokens, no non-test password literals) recorded in the PR. CI placeholders and the `no-service-role` build test stay the enforcement.
 - **D-131 Architecture doc consolidates, never invents (CRM-090).** `docs/architecture.md` holds 4 Mermaid diagrams (components, request sequence, async outbox flow, deployment) plus the module/layer conventions, each node verified against the tree (no "24 modules"-style claims that rot); deep dives stay in `security.md`, `observability.md`, `performance.md`, `rls-audit.md`, `seed.sql` and the supervisor playbook.
 - **D-132 Database doc is generated from the live schema, not memory (CRM-091).** `docs/database.md` ER diagram edges come from the `information_schema` FK inventory (composite tenant FKs noted once as the rule); table/RPC/index counts re-queried from a migrated DB; RLS summarized with the audit as owner (no duplicated policy text); transactions table lists only RPCs that exist. Caught while writing: 18 tables, not 17.
+- **D-133 Authorization doc needed no changes (CRM-092).** `docs/authorization.md` from CRM-055 already satisfies this issue (roles, generated route/capability matrix, enforcement layers, service-enforced row). Re-ran the proof today: `authz-inventory` (generated doc matches running app) plus guard + route-audit suites, 19/19 green — the matrix matches contracts as of this commit.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -502,3 +503,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-089 implemented on branch `crm-089-demo-credentials`: README "Demo accounts (local only)" subsection (4 emails + password + seed provenance + no-production-credentials statement); repo-wide credential audit clean (no prod hostnames, no committed keys, no non-test password literals). See D-130. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #204. Next: CRM-090.
 - 2026-11-13: CRM-090 implemented on branch `crm-090-architecture-docs`: new `docs/architecture.md` with 4 Mermaid diagrams (components, request sequence, async outbox flow, deployment) + layer conventions, every node verified against the tree, deep dives cross-linked. See D-131. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #205. Next: CRM-091.
 - 2026-11-13: CRM-091 implemented on branch `crm-091-database-docs`: new `docs/database.md` (Mermaid ER from the live FK inventory, RLS summary linking the audit, index strategy, constraints, transactional RPC table). See D-132. Verified: counts re-queried from migrated DB, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #206. Next: CRM-092.
+- 2026-11-13: CRM-092 implemented on branch `crm-092-authorization-docs`: verified `docs/authorization.md` (CRM-055) still satisfies the issue — re-ran authz-inventory + guard + route-audit suites 19/19 green, so the generated matrix matches contracts today; no doc changes needed. See D-133. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-093.
