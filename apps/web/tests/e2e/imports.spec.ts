@@ -120,6 +120,17 @@ test("upload a CSV, watch it complete, and see it in the list", async ({ page })
   expect(problems).toEqual([]);
 });
 
+test("an unknown import id shows a friendly not-found page", async ({ page }) => {
+  await ownerWithOrg(page);
+  await page.goto("/app/imports/7d1f4f4e-3a3e-4c55-9d38-0f5f1a0b1c2d");
+  await expect(page.getByRole("heading", { name: "Import not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to imports" }).click();
+  await expect(page).toHaveURL(/\/app\/imports$/);
+
+  await page.goto("/app/imports/not-a-uuid");
+  await expect(page.getByRole("heading", { name: "Import not found" })).toBeVisible();
+});
+
 test("validation is immediate and a rejected row produces a downloadable report", async ({
   page,
 }) => {

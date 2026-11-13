@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { downloadRejectReport } from "@/features/imports/actions";
@@ -32,6 +33,7 @@ export default async function ImportDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { importId } = await params;
+  if (!z.uuid().safeParse(importId).success) notFound();
   const query = await searchParams;
   const notice = query["notice"];
   const download = query["download"];
