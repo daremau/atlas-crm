@@ -11,6 +11,7 @@ import { ApiErrorPanel } from "@/features/organizations/api-error-panel";
 import { getOrganizationContext } from "@/features/organizations/api";
 import { roleLabel } from "@/features/organizations/roles";
 import { canCreateDeal } from "@/features/deals/permissions";
+import { canCreateTask } from "@/features/tasks/permissions";
 import { getCurrentMembership } from "@/features/organizations/api";
 import { getSignedInUserId } from "@/features/shared/session-data";
 import { ApiError } from "@/lib/api/errors";
@@ -68,8 +69,11 @@ export default async function AppHome() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <RecentDeals deals={dashboard.recentDeals} />
-        <DueSoonTasks tasks={dashboard.tasksDueSoon} />
+        <RecentDeals deals={dashboard.recentDeals} canCreate={canWrite} />
+        <DueSoonTasks
+          tasks={dashboard.tasksDueSoon}
+          canCreate={canCreateTask(membership?.capabilities ?? [])}
+        />
       </div>
     </main>
   );

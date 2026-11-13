@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-082 Empty states
+CRM-083 Error states
 
 ---
 
@@ -115,7 +115,7 @@ CRM-082 Empty states
 - [x] CRM-079 Import stress test (measured, not invented)
 - [x] CRM-080 Application navigation
 - [x] CRM-081 Loading states
-- [ ] CRM-082 Empty states
+- [x] CRM-082 Empty states
 - [ ] CRM-083 Error states
 - [ ] CRM-084 Responsive pass
 - [ ] CRM-085 Keyboard pass
@@ -312,6 +312,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-121 Finished shell gaps are structural, not visual (CRM-080).** The audited shell already had sidebar/top-bar/switcher/sign-out/keyboard coverage; the two real gaps were a missing `Breadcrumbs` landmark (added to the 4 detail pages, replacing the equivalent back-links with the same hrefs) and an `Account` that was not a menu (now a Base UI menu: email trigger, "Signed in as" label, server-action Sign out item in a real form — `formAction` without a form does nothing per HTML, hence the wrapper). Visual polish stays in CRM-084/086; not-found pages keep their back-links (error states are CRM-083).
 - **D-120 Import streaming holds at the 10 MiB cap (CRM-079).** True path (API → Storage → BullMQ → worker): 231,394-row / 10.49 MB CSV in 35.2 s end to end (~6.6k rows/s flat), 0 failed; worker peak 354 MB, API peak 248 MB; a 10k-row control did not move the worker high-water mark — memory is batch-bounded (500-row batches), not file-bound. A first run's 7,653 rejects were a generator bug (space in synthesized emails), which proved the reject path at volume. Numbers + environment in `docs/performance.md`; stress orgs wiped with `db:reset`.
 - **D-122 Loading-state consistency is tested, not eyeballed (CRM-081).** 12 `loading.tsx` existed as real skeletons; the dashboard fallback was a bare line and deal/task/automation-rule details had none (added, mirroring the company/contact shape), and the tasks list used hand-rolled pulse divs without the busy announcement (unified — caught by the new test). `loading-states.test.ts` auto-discovers every boundary under `app/` and pins the contract: `main[aria-busy]`, one sr-only `role=status` naming the screen, ≥2 `Skeleton` blocks. TSX cannot render under the unit transform (`jsx: preserve`), so the pin is source-level and honest about it.
+- **D-123 Dashboard empties link their primary action (CRM-082).** Every list already paired guidance with a role-aware action except the dashboard's two lists, which named creation in prose ("No deals yet. Create one to see it here.") without a link. `RecentDeals`/`DueSoonTasks` take `canCreate` and link to the new-record pages, with the imports-page text-only fallback for members who cannot create; the empty-org e2e test now clicks through both links.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -482,3 +483,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-12: CRM-079 implemented on branch `crm-079-import-stress-test`: ran a 10.49 MB / 231,394-row CSV through the true import path (API + worker dev servers, local stack) — COMPLETED in 35.2 s (~6.6k rows/s flat), 0 failed; worker peak 354 MB, API peak 248 MB; 10k-row control left the worker HWM unmoved (batch-bounded, not file-bound). Numbers + environment in `docs/performance.md`; stress orgs wiped with `db:reset`. See D-120. Verified: `db:reset`, `db:lint`, `db:test` 823 PASS, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #194. Next: CRM-080.
 - 2026-11-12: CRM-080 implemented on branch `crm-080-application-navigation`: audited the app shell (sidebar/top-bar/nav-sheet/switcher/sign-out all present and keyboard-tested; breadcrumbs entirely absent; user menu not a menu) and closed both structural gaps — new `Breadcrumbs` landmark component on the 4 detail pages (replacing equivalent back-links, same hrefs) and `Account` as a Base UI menu with the server-action Sign out in a real form (`formAction` without a form does nothing — caught by e2e). Plus: breadcrumb landmark tests ×4, user-menu keyboard/focus-return test, adapted sign-out test. See D-121. Verified: new tests green on dev servers (breadcrumbs ×4, user-menu keyboard + sign-out, revoke-dialog keyboard); 6-file regression 98 passed + 1 real breakage caught and fixed (tasks keyboard test used the replaced back-link — now the breadcrumb parent); tasks.spec re-run 16/16. `format:check`, web `lint`/`typecheck`, `build` 10/10 below. CI run: checks, integration green; e2e needed one job re-run (banner focus flake, green locally 6/6 and in all prior runs) — all SUCCESS, merged via PR #195. Next: CRM-081.
 - 2026-11-12: CRM-081 implemented on branch `crm-081-loading-states`: dashboard fallback upgraded to a cards/charts/lists skeleton, new `loading.tsx` for deal/task/automation-rule details, tasks list unified to the shared `Skeleton` + busy announcement (caught by the new test), plus auto-discovering `loading-states.test.ts` pinning the contract for all 15 boundaries (render-based pinning impossible under `jsx: preserve` — documented). See D-122. Verified: new test 16/16, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #196. Next: CRM-082.
+- 2026-11-12: CRM-082 implemented on branch `crm-082-empty-states`: reviewed every list surface — all complete except the dashboard's two lists, which named the action in prose without a link — and linkified them role-aware (`Create one` → `/app/deals/new`, `Create a task` → `/app/tasks/new`, text-only fallback like imports). Extended the empty-org e2e test to click through both links (hrefs + navigation + axe + no-overflow). See D-123. Verified: dashboard spec green on dev servers, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-083.
