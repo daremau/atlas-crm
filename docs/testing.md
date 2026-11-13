@@ -47,3 +47,16 @@ pnpm lint && pnpm typecheck && pnpm build   # minimum bar before every commit
 CI (`e2e` job) runs the full Playwright suite with one CI-only retry for
 cold-start flakes; a genuine bug fails the retry deterministically. Coverage is
 report-only by design (D-108).
+
+## Required checks (CRM-100)
+
+The 7 gates map onto the 3 CI jobs exactly: `checks` runs format, lint,
+typecheck, unit, build and coverage; `integration` runs the integration suites;
+`e2e` runs Playwright on production builds. All three must be required on
+`main` (Settings → Branches → Add rule: require pull request, require status
+checks `checks`/`integration`/`e2e` with strict/up-to-date, block force-pushes
+and deletions). Direct pushes stay allowed for the supervisor's PROGRESS-only
+commits (AGENTS.md §2/§12) — the required checks gate PR merges, which is where
+all feature work lands. Note: on a private Free-plan repo the protection API
+answers 403 (requires Pro or a public repo), so the owner applies this rule by
+hand; the rule above is the documented target state.
