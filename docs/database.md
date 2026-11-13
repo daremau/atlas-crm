@@ -54,7 +54,7 @@ Full policy text lives in `docs/security/rls-audit.md`; the shape:
   `search_path = ''`, schema-qualify everything, revoke `execute` from
   `public, anon`, and raise stable `P0001` domain codes the API maps to Problem
   Details — raw Postgres errors never reach clients.
-- `audit_events` is append-only: no update/delete policies, RPCs are the only writers.
+- `audit_events` is append-only: no update/delete policies, RPCs and audit triggers are the only writers. Entity types cover deal, task, company, contact, member, invitation and organization (extended in stages; `\d audit_events` is authoritative).
 
 ## Indexes
 

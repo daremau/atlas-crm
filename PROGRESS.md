@@ -15,10 +15,11 @@ None
 
 - 2026-11-13: GitHub Actions assigns no runners repo-wide (all jobs fail in ~2s with empty `runner_name`, no steps/logs; affects `main` runs 43423101812/43423131441 and PR #210 attempts 1–3). Started ~12:11 UTC. Needs owner (billing/Actions settings) or GitHub incident resolution. PR #210 (CRM-095) is implemented + locally verified but cannot get CI acceptance; merging is held until CI is green. Continuing with local work on CRM-096+ meanwhile.
 - 2026-11-13: CRM-099 Deployment documentation is blocked on CRM-103 (deployment configuration), which itself requires human cloud accounts/credentials. Writing "deployment from zero" without the deployment it documents would be invented, not verified — skipping to the next unblocked issue per AGENTS.md §2.
+- 2026-11-13: CRM-103 Deployment configuration is blocked — it requires human cloud accounts/credentials per its own notes (Vercel, container host, managed Supabase/Redis). Blocking CRM-099, CRM-104 and CRM-105 with it; continuing with M4 portfolio work that needs no cloud.
 
 ## Next
 
-CRM-103 Deployment configuration _(likely needs human: cloud credentials)_
+CRM-107 Architecture diagram
 
 ---
 
@@ -143,7 +144,7 @@ CRM-103 Deployment configuration _(likely needs human: cloud credentials)_
 
 ### M4 — Portfolio Release
 
-- [ ] CRM-106 Screenshots
+- [x] CRM-106 Screenshots
 - [ ] CRM-107 Architecture diagram
 - [ ] CRM-108 Final README
 - [ ] CRM-109 Repository cleanup
@@ -333,6 +334,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-140 Required checks are documented, not yet enforceable (CRM-100).** 7 gates → 3 CI jobs mapped in `docs/testing.md` ("Required checks"); the target rule (PR + strict `checks`/`integration`/`e2e` + no force-push/deletion, direct pushes still allowed for supervisor PROGRESS commits) cannot be applied by API — private Free-plan repos get 403, so the owner applies it by hand. No workflow changes needed.
 - **D-141 Dockerfiles expose packaging bugs (CRM-101).** `apps/api/Dockerfile` (multi-stage, `pnpm deploy --prod --legacy`, non-root `nodejs`, `HEALTHCHECK` on `/health/live`) + root `.dockerignore` (the file must live at the context root — an `apps/api/.dockerignore` is silently ignored). Building the image caught a real defect: `outbox-dispatcher.ts` imports `@opentelemetry/api` at runtime but it was a devDependency (hoisting hid it everywhere else) — moved to dependencies. Verified by running the container: `/health/live` ok, `/me` 401 Problem Details, `healthy`, 309 MB, no vitest.
 - **D-142 Worker image omits the probe on purpose (CRM-102).** `apps/worker/Dockerfile` mirrors the API's minus `EXPOSE`/`HEALTHCHECK` — no HTTP surface exists, so liveness is the process plus heartbeat logs; a probe would duplicate that signal. Unlike the API, no devDep bug surfaced (all runtime imports were proper deps). Verified by running the container: `worker started`, heartbeats, still `running`, nodejs user, 292 MB.
+- **D-143 Screenshots are shot, not staged (CRM-106).** Playwright script signs in as the seed owner and captures 6 screens at 1440px into `docs/images/` (README shows 3 + links); every image reviewed while shooting. Same session caught a real doc bug: audit `entity_type` is deal/task/company/contact/member/invitation/organization (extended over time), not deal-only — fixed in `docs/database.md` + `seed.sql` comment. Taken pre-#105 due to the cloud blocker; retake only if the UI changes.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -523,3 +525,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-100 implemented on branch `crm-100-final-ci`: "Required checks" subsection in `docs/testing.md` (7 gates → 3 jobs mapping + target branch-protection rule); rule cannot be applied by API (403 on private Free-plan repo — owner applies by hand). See D-140. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-101.
 - 2026-11-13: CRM-101 implemented on branch `crm-101-api-dockerfile`: `apps/api/Dockerfile` (multi-stage, pnpm deploy --legacy, non-root, HEALTHCHECK) + root `.dockerignore`; fixed real defect found by the build (`@opentelemetry/api` runtime import was a devDependency — moved to dependencies + lockfile). Verified: image builds, container healthy (`/health/live` ok, `/me` 401 Problem Details, nodejs user, 309 MB, no vitest). See D-141. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-102.
 - 2026-11-13: CRM-102 implemented on branch `crm-102-worker-dockerfile`: `apps/worker/Dockerfile` (same standards as API minus EXPOSE/HEALTHCHECK — no HTTP surface, heartbeats are the signal). Verified: image builds, container boots (`worker started`), heartbeats, still `running`, nodejs user, 292 MB; no devDep bug this time. See D-142. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-103 (blocked — human cloud credentials).
+- 2026-11-13: CRM-106 implemented on branch `crm-106-screenshots`: 6 Playwright screenshots at 1440px as seed owner into `docs/images/` (all reviewed), README gallery (3 + links); fixed real doc bug found while shooting (audit entity_type extended beyond deal). See D-143. Verified: images open and show the right screens, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-107.

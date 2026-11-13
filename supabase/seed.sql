@@ -209,7 +209,8 @@ select pg_temp.seed_id('activity-' || g),
   now() - (((g * 11) % 90) || ' days')::interval
 from generate_series(1, 200) g;
 
--- Audit history mirroring the writes (entity_type is deal-only by constraint).
+-- Audit history mirroring the writes (append-only; entity types cover deal, task,
+-- company, contact, member, invitation and organization).
 -- Names come from the deals table so they can never drift from the seed above.
 insert into public.audit_events (id, organization_id, actor_id, entity_type, entity_id,
   action, after_data, created_at)
