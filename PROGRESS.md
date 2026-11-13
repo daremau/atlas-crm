@@ -18,7 +18,7 @@ None
 
 ## Next
 
-CRM-101 Production Dockerfile — API
+CRM-102 Production Dockerfile — Worker
 
 ---
 
@@ -135,7 +135,7 @@ CRM-101 Production Dockerfile — API
 - [x] CRM-098 Testing documentation
 - [ ] CRM-099 Deployment documentation
 - [x] CRM-100 Final CI
-- [ ] CRM-101 Production Dockerfile API
+- [x] CRM-101 Production Dockerfile API
 - [ ] CRM-102 Production Dockerfile Worker
 - [ ] CRM-103 Deployment configuration _(likely needs human: cloud credentials)_
 - [ ] CRM-104 Database migration deployment
@@ -331,6 +331,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-138 Concurrency stays deal-scoped until another entity earns it (CRM-097).** `docs/adr/0005-optimistic-concurrency.md`: `deals.version` checked-and-bumped in one statement (409 otherwise, `DEAL_ARCHIVED` when archive won first), losers resolve explicitly in the review panel, 3-way race pinned (one 200 + two 409s); other entities deliberately excluded.
 - **D-139 Testing doc executes its own commands (CRM-098).** `docs/testing.md` covers 6 harnesses + enforced rules + copy-paste commands; acceptance was running them: `db:test` 823 PASS, `db:lint` clean, `test:unit` 17/17, `test:coverage` exit 0 (TSX-exclusion warnings are known/jsx-preserve behavior), Playwright present; integration (744) + e2e green within the last day via recent runs + CI.
 - **D-140 Required checks are documented, not yet enforceable (CRM-100).** 7 gates → 3 CI jobs mapped in `docs/testing.md` ("Required checks"); the target rule (PR + strict `checks`/`integration`/`e2e` + no force-push/deletion, direct pushes still allowed for supervisor PROGRESS commits) cannot be applied by API — private Free-plan repos get 403, so the owner applies it by hand. No workflow changes needed.
+- **D-141 Dockerfiles expose packaging bugs (CRM-101).** `apps/api/Dockerfile` (multi-stage, `pnpm deploy --prod --legacy`, non-root `nodejs`, `HEALTHCHECK` on `/health/live`) + root `.dockerignore` (the file must live at the context root — an `apps/api/.dockerignore` is silently ignored). Building the image caught a real defect: `outbox-dispatcher.ts` imports `@opentelemetry/api` at runtime but it was a devDependency (hoisting hid it everywhere else) — moved to dependencies. Verified by running the container: `/health/live` ok, `/me` 401 Problem Details, `healthy`, 309 MB, no vitest.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -519,3 +520,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-097 implemented on branch `crm-097-concurrency-adr`: new `docs/adr/0005-optimistic-concurrency.md` (Status/Context/Decision/Consequences; version check, 409 + review panel, deal-scoped). See D-138. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-098.
 - 2026-11-13: CRM-098 implemented on branch `crm-098-testing-docs`: new `docs/testing.md` (6 harnesses, enforced rules, command block — each command executed: db:test 823 PASS, test:unit 17/17, coverage exit 0, integration 744 + e2e via recent green runs). See D-139. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-099.
 - 2026-11-13: CRM-100 implemented on branch `crm-100-final-ci`: "Required checks" subsection in `docs/testing.md` (7 gates → 3 jobs mapping + target branch-protection rule); rule cannot be applied by API (403 on private Free-plan repo — owner applies by hand). See D-140. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-101.
+- 2026-11-13: CRM-101 implemented on branch `crm-101-api-dockerfile`: `apps/api/Dockerfile` (multi-stage, pnpm deploy --legacy, non-root, HEALTHCHECK) + root `.dockerignore`; fixed real defect found by the build (`@opentelemetry/api` runtime import was a devDependency — moved to dependencies + lockfile). Verified: image builds, container healthy (`/health/live` ok, `/me` 401 Problem Details, nodejs user, 309 MB, no vitest). See D-141. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-102.

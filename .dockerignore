@@ -1,0 +1,12 @@
+# Shared build context ignores for all production Dockerfiles (CRM-101).
+node_modules
+dist
+.turbo
+.next
+coverage
+test-results
+playwright-report
+*.test.ts
+*.int.test.ts
+.env*
+supabase/.temp
