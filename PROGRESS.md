@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-085 Keyboard pass
+CRM-086 Visual consistency
 
 ---
 
@@ -118,7 +118,7 @@ CRM-085 Keyboard pass
 - [x] CRM-082 Empty states
 - [x] CRM-083 Error states
 - [x] CRM-084 Responsive pass
-- [ ] CRM-085 Keyboard pass
+- [x] CRM-085 Keyboard pass
 - [ ] CRM-086 Visual consistency
 - [ ] CRM-087 Deterministic seed
 - [ ] CRM-088 Realistic deal distribution
@@ -315,6 +315,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-123 Dashboard empties link their primary action (CRM-082).** Every list already paired guidance with a role-aware action except the dashboard's two lists, which named creation in prose ("No deals yet. Create one to see it here.") without a link. `RecentDeals`/`DueSoonTasks` take `canCreate` and link to the new-record pages, with the imports-page text-only fallback for members who cannot create; the empty-org e2e test now clicks through both links.
 - **D-124 Missing friendly not-found pages (CRM-083).** All 22 app pages caught API failures, but `automations/[ruleId]` and `imports/[importId]` fell back to Next's generic 404 (the 4 entity details have friendly pages). Added both, mirroring the company pattern — and the same audit caught that those pages, unlike every detail page, skipped the `z.uuid()` guard, so malformed ids now 404 there too.
 - **D-125 Responsive gaps were the untested screens, not the layouts (CRM-084).** 14 specs already pin 390/768/1440 no-scroll plus sheets/menus/touch targets; the audit found four screens with zero viewport coverage and no layout bugs to fix — added: filters apply at 390px, conflict review panel at 390px (no-scroll + buttons operable by keyboard), auth forms at 390px (render + working sign-up), and a tablet Move-menu card move at 768px (operability, not just no-scroll).
+- **D-126 Keyboard walkthroughs are end-to-end (CRM-085).** Component-level keyboard coverage was already strong (dialogs, menus, combobox, board, palette, review panel); the gap was mouse-free _workflows_. Added four: automations rule create (Tab order incl. a bounded Tab-until-submit loop instead of hardcoded stops), auth sign-in submit, deals filter apply via blur-commit, member invite. `apps/web/tests/e2e/README.md` gains the walkthrough table (workflow → keys → owning test) as the documented acceptance. Imports upload excluded with reason: file choice is an OS picker.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -488,3 +489,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-12: CRM-082 implemented on branch `crm-082-empty-states`: reviewed every list surface — all complete except the dashboard's two lists, which named the action in prose without a link — and linkified them role-aware (`Create one` → `/app/deals/new`, `Create a task` → `/app/tasks/new`, text-only fallback like imports). Extended the empty-org e2e test to click through both links (hrefs + navigation + axe + no-overflow). See D-123. Verified: dashboard spec green on dev servers, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #197. Next: CRM-083.
 - 2026-11-12: CRM-083 implemented on branch `crm-083-error-states`: audited all 22 app pages (ApiErrorPanel + request id everywhere, 404s routed) and closed the two real gaps — friendly not-found pages for the automation-rule and import-job routes (which fell back to Next's generic 404), plus the missing `z.uuid()` guards those pages lacked versus every detail page. E2E: unknown + malformed id tests for both routes. See D-124. Verified: new tests green, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: e2e green, but `integration` caught a pre-existing flaky assertion (`not.toContain("1250")` on random-hex payloads) — fixed by asserting amount-freedom by key instead of substring; re-run all green. Merged via PR #198. Next: CRM-084.
 - 2026-11-12: CRM-084 implemented on branch `crm-084-responsive-pass`: audited all 19 e2e specs (14 already pin viewports) and covered the 4 untested screens — filters apply at 390px, conflict review panel at 390px with keyboard-operable buttons, auth forms at 390px with working sign-up, tablet Move-menu card move at 768px — with no layout bugs to fix (one test-found correction: deals list renders cards, not table rows, on phones). See D-125. Verified: new tests green on dev servers, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #199. Next: CRM-085.
+- 2026-11-12: CRM-085 implemented on branch `crm-085-keyboard-pass`: added 4 keyboard-only workflow tests (automations rule create with Tab order, auth sign-in submit, deals filter apply via blur-commit, member invite) plus the README walkthrough table as the documented acceptance; imports upload excluded with reason (OS file picker). Test-found fixes while building: missing Tab stops (description field, priority/due/enabled — now a bounded Tab-until-submit loop) and ambiguous `getByLabel("Role")` (now exact). See D-126. Verified: 4 new keyboard tests green on dev servers (auth full file 7/7 incl. keyboard test; filters, automations, members keyboard tests green; isolated auth grep fails by design — serial sign-up skipped), `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-086.

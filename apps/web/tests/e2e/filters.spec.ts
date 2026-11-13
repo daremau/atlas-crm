@@ -125,6 +125,26 @@ test("value range filters narrow the deals server-side", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("keyboard only: tab to a filter, type, and Tab out to commit", async ({ page }) => {
+  const problems = watchForProblems(page);
+  const { email, slug } = await ownerWithOrg(page);
+  await apiCreateDeal(email, slug, { name: "Keyboard Cheap", value: "10" });
+  await apiCreateDeal(email, slug, { name: "Keyboard Steep", value: "200" });
+  await page.goto("/app/deals");
+  await expect(dataRows(page)).toHaveCount(2, { timeout: 20000 });
+
+  await page.getByLabel("Min value").focus();
+  await expect(page.getByLabel("Min value")).toBeFocused();
+  await page.keyboard.type("100");
+  // Blur commits synchronously (no debounce to race): Tab moves on and the URL updates.
+  await page.keyboard.press("Tab");
+  await page.waitForURL(/minValue=100/);
+  await expect(dataRows(page).filter({ hasText: "Keyboard Steep" })).toHaveCount(1, {
+    timeout: 20000,
+  });
+  expect(problems).toEqual([]);
+});
+
 test("close-date range filters narrow the deals server-side", async ({ page }) => {
   const problems = watchForProblems(page);
   const { email, slug } = await ownerWithOrg(page);
