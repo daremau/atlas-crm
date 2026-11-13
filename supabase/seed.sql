@@ -121,16 +121,14 @@ cross join lateral (
     (array['Engineer','Manager','Director','Founder','Analyst','Designer'])[1 + ((g - 1) % 6)] as job
 ) names;
 
--- 60 deals: 10 per stage across all 6, values/dates/owners spread.
+-- 60 deals: funnel-shaped (18/14/11/8/5/4), plausible company-based names,
+-- stage-weighted values, near-present closes for open stages.
 insert into public.deals (id, organization_id, pipeline_id, pipeline_stage_id, company_id,
   primary_contact_id, owner_id, name, value, currency, expected_close_date, closed_at, created_at, updated_at)
 select pg_temp.seed_id('deal-' || g),
   '55555555-5555-4555-8555-555555555555',
-  (select p.id from public.pipelines p
-    where p.organization_id = '55555555-5555-4555-8555-555555555555' and p.is_default),
-  (select s.id from public.pipeline_stages s
-    where s.organization_id = '55555555-5555-4555-8555-555555555555'
-    order by s.position limit 1 offset ((g - 1) % 6)),
+  '66666666-6666-4666-8666-666666666666',
+  ('66666666-6666-4666-8666-66666666666' || (stage_pos + 1))::uuid,
   pg_temp.seed_id('company-' || (1 + ((g - 1) % 25))),
   pg_temp.seed_id('contact-' || (1 + ((g - 1) % 120))),
   case (g % 4)
@@ -138,14 +136,24 @@ select pg_temp.seed_id('deal-' || g),
     when 1 then '22222222-2222-4222-8222-222222222222'
     when 2 then '33333333-3333-4333-8333-333333333333'
     else '44444444-4444-4444-8444-444444444444'::uuid end::uuid,
-  'Demo deal ' || g,
-  (((g * 1379) % 90000) + 1000)::numeric(14,2),
+  co.name || ' — ' || motion,
+  ((stage_pos * 9000) + ((g * 1379) % 18000) + 3000)::numeric(14,2),
   'USD',
-  (now() + ((((g * 7) % 90) - 30) || ' days')::interval)::date,
-  case when (g - 1) % 6 in (4, 5) then now() - (((g * 3) % 60) || ' days')::interval end,
-  now() - ((60 - g) || ' days')::interval,
-  now() - ((60 - g) || ' days')::interval
-from generate_series(1, 60) g;
+  case when stage_pos >= 4
+    then (now() - (((g * 3) % 30) || ' days')::interval)::date
+    else (now() + ((((g * 7) % 45) - 10) || ' days')::interval)::date end,
+  case when stage_pos >= 4 then now() - (((g * 3) % 60) || ' days')::interval end,
+  now() - ((90 - g) || ' days')::interval,
+  now() - ((90 - g) || ' days')::interval
+from generate_series(1, 60) g
+cross join lateral (
+  select case when g <= 18 then 0 when g <= 32 then 1 when g <= 43 then 2
+    when g <= 51 then 3 when g <= 56 then 4 else 5 end as stage_pos,
+    (array['Platform renewal','Enterprise rollout','Pilot expansion','Support contract',
+      'Migration project','License upgrade','Onboarding package','Annual renewal'])[1 + ((g - 1) % 8)] as motion
+) shape
+join public.companies co on co.id = pg_temp.seed_id('company-' || (1 + ((g - 1) % 25)))
+  and co.organization_id = '55555555-5555-4555-8555-555555555555';
 
 -- 50 tasks: every third completed, priorities cycle, links spread across deals/contacts.
 insert into public.tasks (id, organization_id, deal_id, contact_id, assigned_to, created_by,
@@ -169,8 +177,17 @@ select pg_temp.seed_id('task-' || g),
   now() - ((50 - g) || ' days')::interval
 from generate_series(1, 50) g
 cross join lateral (
-  select (array['Call back','Send proposal to','Follow up with','Prepare demo for','Review contract with','Check in on'])[1 + ((g - 1) % 6)]
-    || ' demo contact ' || (1 + ((g - 1) % 120)) as task_title
+  select case
+    when g % 2 = 1 then
+      (array['Call back','Follow up with','Prepare demo for','Review contract with','Check in on','Send proposal to'])[1 + ((g - 1) % 6)]
+      || ' ' || c.first_name || ' ' || c.last_name
+    else
+      (array['Follow up: ','Prepare: ','Review: ','Check in: ','Call about: ','Proposal for: '])[1 + ((g - 1) % 6)]
+      || d.name
+  end as task_title
+  from (select 1) x
+  left join public.contacts c on c.id = pg_temp.seed_id('contact-' || (1 + ((g - 1) % 120)))
+  left join public.deals d on d.id = pg_temp.seed_id('deal-' || (1 + ((g - 1) % 60)))
 ) t;
 
 -- 200 activities: types cycle, targets round-robin across deals/contacts/companies.
@@ -193,17 +210,19 @@ select pg_temp.seed_id('activity-' || g),
 from generate_series(1, 200) g;
 
 -- Audit history mirroring the writes (entity_type is deal-only by constraint).
+-- Names come from the deals table so they can never drift from the seed above.
 insert into public.audit_events (id, organization_id, actor_id, entity_type, entity_id,
   action, after_data, created_at)
 select pg_temp.seed_id('audit-created-' || g),
   '55555555-5555-4555-8555-555555555555',
   '11111111-1111-4111-8111-111111111111',
   'deal',
-  pg_temp.seed_id('deal-' || g),
+  d.id,
   'deal.created',
-  jsonb_build_object('name', 'Demo deal ' || g),
-  now() - ((60 - g) || ' days')::interval
-from generate_series(1, 60) g;
+  jsonb_build_object('name', d.name),
+  d.created_at
+from generate_series(1, 60) g
+join public.deals d on d.id = pg_temp.seed_id('deal-' || g);
 
 insert into public.audit_events (id, organization_id, actor_id, entity_type, entity_id,
   action, before_data, after_data, created_at)
@@ -215,12 +234,13 @@ select pg_temp.seed_id('audit-updated-' || g),
     when 2 then '33333333-3333-4333-8333-333333333333'
     else '44444444-4444-4444-8444-444444444444'::uuid end::uuid,
   'deal',
-  pg_temp.seed_id('deal-' || g),
+  d.id,
   'deal.updated',
-  jsonb_build_object('name', 'Demo deal ' || g),
-  jsonb_build_object('name', 'Demo deal ' || g || ' (revised)'),
+  jsonb_build_object('name', d.name),
+  jsonb_build_object('name', d.name || ' (revised)'),
   now() - ((20 - (g % 20)) || ' days')::interval
-from generate_series(1, 20) g;
+from generate_series(1, 20) g
+join public.deals d on d.id = pg_temp.seed_id('deal-' || g);
 
 -- 2 automation rules: one enabled, one disabled (payload shapes mirror automations.int.test.ts).
 insert into public.automation_rules (id, organization_id, name, enabled, conditions, actions,
