@@ -13,7 +13,7 @@ None
 
 ## Blocked
 
-None
+- 2026-11-13: GitHub Actions assigns no runners repo-wide (all jobs fail in ~2s with empty `runner_name`, no steps/logs; affects `main` runs 43423101812/43423131441 and PR #210 attempts 1–3). Started ~12:11 UTC. Needs owner (billing/Actions settings) or GitHub incident resolution. PR #210 (CRM-095) is implemented + locally verified but cannot get CI acceptance; merging is held until CI is green. Continuing with local work on CRM-096+ meanwhile.
 
 ## Next
 
@@ -128,7 +128,7 @@ CRM-096 Queue ADR
 - [x] CRM-092 Authorization documentation
 - [x] CRM-093 Outbox ADR
 - [x] CRM-094 Modular monolith ADR
-- [x] CRM-095 Supabase ADR
+- [ ] CRM-095 Supabase ADR (implemented + locally green; CI acceptance blocked, see above)
 - [ ] CRM-096 Queue ADR
 - [ ] CRM-097 Concurrency ADR
 - [ ] CRM-098 Testing documentation
