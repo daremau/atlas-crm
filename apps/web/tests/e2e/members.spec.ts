@@ -111,6 +111,25 @@ test("demoting yourself as the last owner shows a plain-language message", async
   await expect(page.getByLabel("Role for E2E User")).toHaveValue("OWNER");
 });
 
+test("keyboard only: tab through the invite form and invite a member", async ({ page }) => {
+  await ownerWithOrg(page);
+  await openMembers(page);
+
+  await page.getByLabel("Email", { exact: true }).focus();
+  await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
+  const address = uniqueEmail();
+  await page.keyboard.type(address);
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Role", { exact: true })).toBeFocused();
+  // Native select: one ArrowDown moves from the default to the next role.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Create invitation" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`Invitation link for ${address}`)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: address })).toBeVisible();
+});
+
 test("a sales rep sees the list without any manage controls", async ({ page, browser }) => {
   const slug = await ownerWithOrg(page);
   const name = `Viewer ${uniqueSuffix()}`;

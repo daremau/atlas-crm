@@ -37,6 +37,22 @@ test("sign up, sign out, protected again, sign in, redirect away from auth pages
   await expect(page).toHaveURL(/\/app$/);
 });
 
+test("keyboard only: tab through sign-in and submit with Enter", async ({ page }) => {
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
+
+  await page.getByLabel("Email").focus();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await page.keyboard.type(email);
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Password")).toBeFocused();
+  await page.keyboard.type(password);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/app$/);
+});
+
 test("wrong password shows a generic error", async ({ page }) => {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
