@@ -54,6 +54,9 @@ function watchForProblems(page: Page): string[] {
 const dataRows = (page: Page) =>
   page.getByRole("row").filter({ hasNot: page.getByRole("columnheader") });
 
+const noHorizontalScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
 /**
  * Fills a filter field and tabs out: the blur flush commits synchronously, so the test never
  * depends on the debounce timer surviving a remount.
@@ -183,5 +186,26 @@ test("board Create deal preselects the viewed pipeline and industry matches case
   await page.waitForURL(/industry=retail/);
   await expect(page.getByRole("link", { name: "Retail Co" })).toBeVisible();
   await expectNoSeriousAxeViolations(page);
+  expect(problems).toEqual([]);
+});
+
+test("phone width: filters apply without sideways scrolling", async ({ page }) => {
+  const problems = watchForProblems(page);
+  const { email, slug } = await ownerWithOrg(page);
+  await apiCreateDeal(email, slug, { name: "Cheap", value: "10" });
+  await apiCreateDeal(email, slug, { name: "Steep", value: "200" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app/deals");
+  // Phone width renders cards instead of the table.
+  await expect(page.getByRole("link", { name: "Steep" })).toBeVisible();
+  await expect(page.getByRole("table")).toBeHidden();
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  // The filter grid collapses to one column and stays usable: narrowing works.
+  await fillFilter(page, "Min value", "100");
+  await page.waitForURL(/minValue=100/);
+  await expect(page.getByRole("link", { name: "Steep" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cheap" })).toHaveCount(0);
+  expect(await noHorizontalScroll(page)).toBe(true);
   expect(problems).toEqual([]);
 });

@@ -136,6 +136,21 @@ test("dragging a card with the mouse moves it at once and the move survives a re
   await expect(page.getByText("Qualified", { exact: true })).toBeVisible();
 });
 
+test("tablet width: the Move to menu moves a card to another column", async ({ page }) => {
+  const { email, slug } = await ownerWithOrg(page);
+  await apiCreateDeal(email, slug, { name: "Tablet deal" });
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/app/deals/board");
+  await expect(column(page, "Lead").getByRole("link", { name: "Tablet deal" })).toBeVisible();
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  // The columns scroll inside their container while the menu stays operable.
+  await menuButton(page, "Tablet deal").click();
+  await page.getByRole("menuitem", { name: "Proposal" }).click();
+  await expect(column(page, "Proposal").getByRole("link", { name: "Tablet deal" })).toBeVisible();
+  expect(await noHorizontalScroll(page)).toBe(true);
+});
+
 test("the Move to menu works from the keyboard, announces the move and keeps focus", async ({
   page,
 }) => {

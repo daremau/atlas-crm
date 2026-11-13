@@ -66,6 +66,44 @@ async function openBoth(page: Page, pageB: Page, url: string) {
   await edit(pageB).click();
 }
 
+test("phone width: the review panel fits without sideways scrolling and both buttons work", async ({
+  page,
+  browser,
+}) => {
+  const { email, slug, pageB, close } = await pairOnOrg(page, browser);
+  try {
+    const deal = await apiCreateDeal(email, slug, { name: "Narrow", value: "100" });
+    await openBoth(page, pageB, `/app/deals/${deal.id}`);
+    await pageB.setViewportSize({ width: 390, height: 844 });
+
+    await page.getByLabel("Name").fill("Narrow (A)");
+    await save(page).click();
+    await expect(page.getByRole("heading", { name: "Narrow (A)", level: 1 })).toBeVisible();
+
+    await pageB.getByLabel("Value").fill("5");
+    await save(pageB).click();
+    await expect(panelHeading(pageB, "deal")).toBeFocused();
+
+    const pageFits = await pageB.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+    expect(pageFits).toBe(true);
+    await expect(applyButton(pageB)).toBeVisible();
+    await expect(discardButton(pageB)).toBeVisible();
+    // Keyboard alone dismisses the panel: tab from the heading until Discard is focused.
+    await panelHeading(pageB, "deal").focus();
+    for (let i = 0; i < 8; i += 1) {
+      if (await discardButton(pageB).evaluate((el) => el === document.activeElement)) break;
+      await pageB.keyboard.press("Tab");
+    }
+    await expect(discardButton(pageB)).toBeFocused();
+    await pageB.keyboard.press("Enter");
+    await expect(panelHeading(pageB, "deal")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
 test("a stale save lists what changed, applies on top of the latest version and then saves", async ({
   page,
   browser,
