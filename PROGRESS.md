@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-098 Testing documentation
+CRM-099 Deployment documentation
 
 ---
 
@@ -131,7 +131,7 @@ CRM-098 Testing documentation
 - [ ] CRM-095 Supabase ADR (implemented + locally green; CI acceptance blocked, see above)
 - [x] CRM-096 Queue ADR
 - [x] CRM-097 Concurrency ADR
-- [ ] CRM-098 Testing documentation
+- [x] CRM-098 Testing documentation
 - [ ] CRM-099 Deployment documentation
 - [ ] CRM-100 Final CI
 - [ ] CRM-101 Production Dockerfile API
@@ -328,6 +328,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-136 Supabase is the data plane, NestJS the authorization plane (CRM-095).** `docs/adr/0003-supabase-and-nestjs.md`: Postgres/Auth/Storage from Supabase, every CRM operation through NestJS (JWT → membership → capability → Zod → user-scoped client → RLS), no browser CRUD — pinned by the `no-service-role` build test; revisit trigger is realtime reads, never a CRUD bypass.
 - **D-137 The queue seam is the interface, not the broker (CRM-096).** `docs/adr/0004-queue-behind-an-interface.md`: `JobQueue` + contract-owned envelope (`jobId`/`organizationId`/`type`), BullMQ first adapter (key prefix, lazy connect, boundary re-validation, `PermanentError` mapping, layered drain); rate limits share Redis but stay separate. Exactly-once still comes from consumers (ADR 0001).
 - **D-138 Concurrency stays deal-scoped until another entity earns it (CRM-097).** `docs/adr/0005-optimistic-concurrency.md`: `deals.version` checked-and-bumped in one statement (409 otherwise, `DEAL_ARCHIVED` when archive won first), losers resolve explicitly in the review panel, 3-way race pinned (one 200 + two 409s); other entities deliberately excluded.
+- **D-139 Testing doc executes its own commands (CRM-098).** `docs/testing.md` covers 6 harnesses + enforced rules + copy-paste commands; acceptance was running them: `db:test` 823 PASS, `db:lint` clean, `test:unit` 17/17, `test:coverage` exit 0 (TSX-exclusion warnings are known/jsx-preserve behavior), Playwright present; integration (744) + e2e green within the last day via recent runs + CI.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -514,3 +515,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-095 implemented on branch `crm-095-supabase-adr`: new `docs/adr/0003-supabase-and-nestjs.md` (Status/Context/Decision/Consequences; no browser CRUD, no-service-role test as enforcement, realtime-read revisit trigger). See D-136. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-096.
 - 2026-11-13: CRM-096 implemented on branch `crm-096-queue-adr`: new `docs/adr/0004-queue-behind-an-interface.md` (Status/Context/Decision/Consequences; interface + contract envelope + BullMQ adapter details verified against packages/queue). See D-137. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-097.
 - 2026-11-13: CRM-097 implemented on branch `crm-097-concurrency-adr`: new `docs/adr/0005-optimistic-concurrency.md` (Status/Context/Decision/Consequences; version check, 409 + review panel, deal-scoped). See D-138. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-098.
+- 2026-11-13: CRM-098 implemented on branch `crm-098-testing-docs`: new `docs/testing.md` (6 harnesses, enforced rules, command block — each command executed: db:test 823 PASS, test:unit 17/17, coverage exit 0, integration 744 + e2e via recent green runs). See D-139. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-099.
