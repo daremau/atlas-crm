@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-090 Architecture documentation
+CRM-091 Database documentation
 
 ---
 
@@ -123,7 +123,7 @@ CRM-090 Architecture documentation
 - [x] CRM-087 Deterministic seed
 - [x] CRM-088 Realistic deal distribution
 - [x] CRM-089 Demo credentials (local only)
-- [ ] CRM-090 Architecture documentation
+- [x] CRM-090 Architecture documentation
 - [ ] CRM-091 Database documentation
 - [ ] CRM-092 Authorization documentation
 - [ ] CRM-093 Outbox ADR
@@ -320,6 +320,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-128 Deterministic seed has no RNG at all (CRM-087).** `supabase/seed.sql` (runs on every `pnpm seed`/`db:reset`) inserts 4 auth.users (owner/admin/manager/rep @atlas.local, bcrypt `Demo1234!`), 1 org + memberships, 25 companies, 120 contacts, 60 deals (10/stage), 50 tasks, 200 activities, ~80 audit rows, 2 automation rules. IDs are literals or `md5('atlas-seed-<kind>-<n>')`; pipeline/stages use fixed IDs instead of `private.create_default_pipeline` (its `gen_random_uuid()` would differ per reset). Two findings while building: GoTrue scans token columns into non-nullable strings, so seed sets them to `''` (NULLs 500 sign-in — caught by the login check); timestamps are `now()`-relative by design (demo dates must stay current), so determinism is verified on business columns + counts with `*_at` normalized. CRM-088 keeps its scope (plausibility tuning + dashboard look); CRM-089 gets 4 login-ready accounts.
 - **D-129 Demo deals are funnel-shaped with company-based names (CRM-088).** Kept 60 rows, retuned to Lead 18 / Qualified 14 / Proposal 11 / Negotiation 8 / Won 5 / Lost 4 with stage-weighted values ($3–21k early → $40–59k late), names derived from the linked company (`<Company> — <motion>`), near-present closes for open stages; task titles now use contact/deal names instead of "demo contact N". Audit `after_data` names come from the deals table so they can't drift. Verified through the real dashboard API as the seed owner: $1.17M open, $225k November revenue, 31 closing this month, funnel counts exact.
 - **D-130 Demo credentials live in exactly one documented place (CRM-089).** The 4 @atlas.local accounts + `Demo1234!` are listed in README "Demo accounts (local only)" with the local-only statement; credential audit (no prod hostnames, no committed keys/tokens, no non-test password literals) recorded in the PR. CI placeholders and the `no-service-role` build test stay the enforcement.
+- **D-131 Architecture doc consolidates, never invents (CRM-090).** `docs/architecture.md` holds 4 Mermaid diagrams (components, request sequence, async outbox flow, deployment) plus the module/layer conventions, each node verified against the tree (no "24 modules"-style claims that rot); deep dives stay in `security.md`, `observability.md`, `performance.md`, `rls-audit.md`, `seed.sql` and the supervisor playbook.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -498,3 +499,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-087 implemented on branch `crm-087-deterministic-seed`: static `supabase/seed.sql` (1 org, 4 users, 25 companies, 120 contacts, 60 deals at 10/stage, 50 tasks, 200 activities, ~80 audit rows, 2 automation rules); no RNG — fixed + md5-derived UUIDs, fixed pipeline/stage IDs, now()-relative timestamps. Verified: two consecutive `db:reset` snapshots identical on business columns + counts (768 lines), spec counts match, owner login via Auth API works, `db:lint`, `db:test` 823 PASS, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 744/744). Test-found fixes: GoTrue `''` tokens (NULLs 500 sign-in) and fixed stage IDs (gen_random_uuid would differ per reset). See D-128. CI run: checks, integration and e2e all SUCCESS — merged via PR #202. Next: CRM-088.
 - 2026-11-13: CRM-088 implemented on branch `crm-088-realistic-deals`: retuned seed deals to a funnel (18/14/11/8/5/4) with company-based names, stage-weighted values and near-present closes; task titles use real contact/deal names; audit names derived from the deals table. Verified: per-stage counts + value bands in SQL, dashboard API as seed owner ($1.17M open, $225k Nov revenue, 31 closing, funnel exact), two-reset determinism snapshot still identical, `db:lint`, `db:test` 823 PASS, `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10, full `test:integration` (queue 6/6, worker 22/22, api 744/744). CI run: checks, integration and e2e all SUCCESS — merged via PR #203. See D-129. Next: CRM-089.
 - 2026-11-13: CRM-089 implemented on branch `crm-089-demo-credentials`: README "Demo accounts (local only)" subsection (4 emails + password + seed provenance + no-production-credentials statement); repo-wide credential audit clean (no prod hostnames, no committed keys, no non-test password literals). See D-130. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #204. Next: CRM-090.
+- 2026-11-13: CRM-090 implemented on branch `crm-090-architecture-docs`: new `docs/architecture.md` with 4 Mermaid diagrams (components, request sequence, async outbox flow, deployment) + layer conventions, every node verified against the tree, deep dives cross-linked. See D-131. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-091.
