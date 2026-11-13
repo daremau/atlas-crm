@@ -13,11 +13,11 @@ None
 
 ## Blocked
 
-None
+- 2026-11-13: GitHub Actions assigns no runners repo-wide (all jobs fail in ~2s with empty `runner_name`, no steps/logs; affects `main` runs 43423101812/43423131441 and PR #210 attempts 1–3). Started ~12:11 UTC. Needs owner (billing/Actions settings) or GitHub incident resolution. PR #210 (CRM-095) is implemented + locally verified but cannot get CI acceptance; merging is held until CI is green. Continuing with local work on CRM-096+ meanwhile.
 
 ## Next
 
-CRM-095 Supabase ADR
+CRM-096 Queue ADR
 
 ---
 
@@ -128,7 +128,7 @@ CRM-095 Supabase ADR
 - [x] CRM-092 Authorization documentation
 - [x] CRM-093 Outbox ADR
 - [x] CRM-094 Modular monolith ADR
-- [ ] CRM-095 Supabase ADR
+- [ ] CRM-095 Supabase ADR (implemented + locally green; CI acceptance blocked, see above)
 - [ ] CRM-096 Queue ADR
 - [ ] CRM-097 Concurrency ADR
 - [ ] CRM-098 Testing documentation
@@ -325,6 +325,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-133 Authorization doc needed no changes (CRM-092).** `docs/authorization.md` from CRM-055 already satisfies this issue (roles, generated route/capability matrix, enforcement layers, service-enforced row). Re-ran the proof today: `authz-inventory` (generated doc matches running app) plus guard + route-audit suites, 19/19 green — the matrix matches contracts as of this commit.
 - **D-134 ADRs consolidate, numbered from the outbox (CRM-093).** `docs/adr/` starts with `0001-transactional-outbox.md` (Status/Context/Decision/Consequences); no new facts — every claim traces to D-077/078/079/093/094/111. Format and numbering established for CRM-094–097.
 - **D-135 Monolith split has a named trigger, not a date (CRM-094).** `docs/adr/0002-modular-monolith.md`: one API + one worker process, seams are the layer rules and the `JobQueue` interface, Postgres is the transactional boundary; split trigger is an independent-scaling worker workload (worker splits first). Worker dirs verified as `automations/events/imports` + dispatcher/lifecycle.
+- **D-136 Supabase is the data plane, NestJS the authorization plane (CRM-095).** `docs/adr/0003-supabase-and-nestjs.md`: Postgres/Auth/Storage from Supabase, every CRM operation through NestJS (JWT → membership → capability → Zod → user-scoped client → RLS), no browser CRUD — pinned by the `no-service-role` build test; revisit trigger is realtime reads, never a CRUD bypass.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -508,3 +509,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-092 implemented on branch `crm-092-authorization-docs`: verified `docs/authorization.md` (CRM-055) still satisfies the issue — re-ran authz-inventory + guard + route-audit suites 19/19 green, so the generated matrix matches contracts today; no doc changes needed. See D-133. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks + integration green, e2e needed one job re-run (known banner-focus flake, also seen in CRM-080; green locally) — all SUCCESS, merged via PR #207. Next: CRM-093.
 - 2026-11-13: CRM-093 implemented on branch `crm-093-outbox-adr`: new `docs/adr/0001-transactional-outbox.md` (Status/Context/Decision/Consequences, claims traced to D-077/078/079/093/094/111) establishing `docs/adr/` numbering + format. See D-134. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks + integration green, e2e needed one job re-run (known banner-focus flake) — all SUCCESS, merged via PR #208. Next: CRM-094.
 - 2026-11-13: CRM-094 implemented on branch `crm-094-monolith-adr`: new `docs/adr/0002-modular-monolith.md` (Status/Context/Decision/Consequences; worker dirs verified). See D-135. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI run: checks, integration and e2e all SUCCESS — merged via PR #209. Next: CRM-095.
+- 2026-11-13: CRM-095 implemented on branch `crm-095-supabase-adr`: new `docs/adr/0003-supabase-and-nestjs.md` (Status/Context/Decision/Consequences; no browser CRUD, no-service-role test as enforcement, realtime-read revisit trigger). See D-136. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. Next: CRM-096.
