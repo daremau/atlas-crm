@@ -93,7 +93,20 @@ test("empty organization gets zeros and empty states, clean at 390px", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app");
   await expect(page.getByText("$0.00").first()).toBeVisible();
-  await expect(page.getByText("No deals yet. Create one to see it here.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create one" })).toHaveAttribute(
+    "href",
+    "/app/deals/new",
+  );
+  await page.getByRole("link", { name: "Create one" }).click();
+  await expect(page).toHaveURL(/\/app\/deals\/new$/);
+  await page.goto("/app");
+  await expect(page.getByRole("link", { name: "Create a task" })).toHaveAttribute(
+    "href",
+    "/app/tasks/new",
+  );
+  await page.getByRole("link", { name: "Create a task" }).click();
+  await expect(page).toHaveURL(/\/app\/tasks\/new$/);
+  await page.goto("/app");
   await expect(page.getByText("Nothing due in the next seven days.")).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

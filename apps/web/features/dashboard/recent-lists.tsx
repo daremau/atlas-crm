@@ -7,7 +7,7 @@ import { formatMoney } from "@/features/deals/money";
  * The two dashboard lists (server-rendered): five recently updated deals and five tasks due
  * soon, each linking to its detail page. Empty states guide toward creating records.
  */
-export function RecentDeals({ deals }: { deals: DashboardDeal[] }) {
+export function RecentDeals({ deals, canCreate }: { deals: DashboardDeal[]; canCreate: boolean }) {
   return (
     <section aria-label="Recently updated deals" className="flex min-w-0 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -21,7 +21,20 @@ export function RecentDeals({ deals }: { deals: DashboardDeal[] }) {
       </div>
       {deals.length === 0 ? (
         <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
-          No deals yet. Create one to see it here.
+          No deals yet.{" "}
+          {canCreate ? (
+            <>
+              <Link
+                href="/app/deals/new"
+                className="font-medium underline underline-offset-4 outline-none hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Create one
+              </Link>{" "}
+              to see it here.
+            </>
+          ) : (
+            "Deals you can see will appear here."
+          )}
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
@@ -49,7 +62,7 @@ export function RecentDeals({ deals }: { deals: DashboardDeal[] }) {
   );
 }
 
-export function DueSoonTasks({ tasks }: { tasks: DashboardTask[] }) {
+export function DueSoonTasks({ tasks, canCreate }: { tasks: DashboardTask[]; canCreate: boolean }) {
   return (
     <section aria-label="Tasks due soon" className="flex min-w-0 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -63,7 +76,15 @@ export function DueSoonTasks({ tasks }: { tasks: DashboardTask[] }) {
       </div>
       {tasks.length === 0 ? (
         <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
-          Nothing due in the next seven days.
+          Nothing due in the next seven days.{" "}
+          {canCreate ? (
+            <Link
+              href="/app/tasks/new"
+              className="font-medium underline underline-offset-4 outline-none hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Create a task
+            </Link>
+          ) : null}
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
