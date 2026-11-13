@@ -14,10 +14,11 @@ None
 ## Blocked
 
 - 2026-11-13: GitHub Actions assigns no runners repo-wide (all jobs fail in ~2s with empty `runner_name`, no steps/logs; affects `main` runs 43423101812/43423131441 and PR #210 attempts 1–3). Started ~12:11 UTC. Needs owner (billing/Actions settings) or GitHub incident resolution. PR #210 (CRM-095) is implemented + locally verified but cannot get CI acceptance; merging is held until CI is green. Continuing with local work on CRM-096+ meanwhile.
+- 2026-11-13: CRM-099 Deployment documentation is blocked on CRM-103 (deployment configuration), which itself requires human cloud accounts/credentials. Writing "deployment from zero" without the deployment it documents would be invented, not verified — skipping to the next unblocked issue per AGENTS.md §2.
 
 ## Next
 
-CRM-099 Deployment documentation
+CRM-101 Production Dockerfile — API
 
 ---
 
@@ -133,7 +134,7 @@ CRM-099 Deployment documentation
 - [x] CRM-097 Concurrency ADR
 - [x] CRM-098 Testing documentation
 - [ ] CRM-099 Deployment documentation
-- [ ] CRM-100 Final CI
+- [x] CRM-100 Final CI
 - [ ] CRM-101 Production Dockerfile API
 - [ ] CRM-102 Production Dockerfile Worker
 - [ ] CRM-103 Deployment configuration _(likely needs human: cloud credentials)_
@@ -329,6 +330,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-137 The queue seam is the interface, not the broker (CRM-096).** `docs/adr/0004-queue-behind-an-interface.md`: `JobQueue` + contract-owned envelope (`jobId`/`organizationId`/`type`), BullMQ first adapter (key prefix, lazy connect, boundary re-validation, `PermanentError` mapping, layered drain); rate limits share Redis but stay separate. Exactly-once still comes from consumers (ADR 0001).
 - **D-138 Concurrency stays deal-scoped until another entity earns it (CRM-097).** `docs/adr/0005-optimistic-concurrency.md`: `deals.version` checked-and-bumped in one statement (409 otherwise, `DEAL_ARCHIVED` when archive won first), losers resolve explicitly in the review panel, 3-way race pinned (one 200 + two 409s); other entities deliberately excluded.
 - **D-139 Testing doc executes its own commands (CRM-098).** `docs/testing.md` covers 6 harnesses + enforced rules + copy-paste commands; acceptance was running them: `db:test` 823 PASS, `db:lint` clean, `test:unit` 17/17, `test:coverage` exit 0 (TSX-exclusion warnings are known/jsx-preserve behavior), Playwright present; integration (744) + e2e green within the last day via recent runs + CI.
+- **D-140 Required checks are documented, not yet enforceable (CRM-100).** 7 gates → 3 CI jobs mapped in `docs/testing.md` ("Required checks"); the target rule (PR + strict `checks`/`integration`/`e2e` + no force-push/deletion, direct pushes still allowed for supervisor PROGRESS commits) cannot be applied by API — private Free-plan repos get 403, so the owner applies it by hand. No workflow changes needed.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
@@ -516,3 +518,4 @@ Checked 2026-10-01 on the primary dev machine: Node v24.15.0, pnpm 10.32.1, Dock
 - 2026-11-13: CRM-096 implemented on branch `crm-096-queue-adr`: new `docs/adr/0004-queue-behind-an-interface.md` (Status/Context/Decision/Consequences; interface + contract envelope + BullMQ adapter details verified against packages/queue). See D-137. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-097.
 - 2026-11-13: CRM-097 implemented on branch `crm-097-concurrency-adr`: new `docs/adr/0005-optimistic-concurrency.md` (Status/Context/Decision/Consequences; version check, 409 + review panel, deal-scoped). See D-138. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-098.
 - 2026-11-13: CRM-098 implemented on branch `crm-098-testing-docs`: new `docs/testing.md` (6 harnesses, enforced rules, command block — each command executed: db:test 823 PASS, test:unit 17/17, coverage exit 0, integration 744 + e2e via recent green runs). See D-139. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-099.
+- 2026-11-13: CRM-100 implemented on branch `crm-100-final-ci`: "Required checks" subsection in `docs/testing.md` (7 gates → 3 jobs mapping + target branch-protection rule); rule cannot be applied by API (403 on private Free-plan repo — owner applies by hand). See D-140. Verified: `format:check`, `lint`/`typecheck`/`test:unit` 17/17, `build` 10/10. CI acceptance pending (Actions runner outage — merges held until green). Next: CRM-101.
