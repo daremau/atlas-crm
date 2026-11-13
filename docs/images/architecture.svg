@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="520" viewBox="0 0 860 520" font-family="system-ui, -apple-system, sans-serif">
+  <title>Atlas CRM architecture</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#525252"/>
+    </marker>
+  </defs>
+
+  <!-- Client plane -->
+  <rect x="20" y="20" width="820" height="80" rx="12" fill="#fafafa" stroke="#e5e5e5"/>
+  <text x="36" y="44" font-size="12" fill="#737373" font-weight="600">CLIENT</text>
+  <rect x="60" y="54" width="220" height="30" rx="8" fill="#ffffff" stroke="#d4d4d4"/>
+  <text x="170" y="74" font-size="13" fill="#171717" text-anchor="middle">Browser (session cookie)</text>
+
+  <!-- Apps plane -->
+  <rect x="20" y="120" width="820" height="170" rx="12" fill="#fafafa" stroke="#e5e5e5"/>
+  <text x="36" y="144" font-size="12" fill="#737373" font-weight="600">APPS</text>
+  <rect x="60" y="158" width="220" height="110" rx="8" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="170" y="182" font-size="13" fill="#171717" text-anchor="middle" font-weight="600">apps/web — Next.js</text>
+  <text x="170" y="200" font-size="11" fill="#525252" text-anchor="middle">SSR, Server Actions</text>
+  <text x="170" y="216" font-size="11" fill="#525252" text-anchor="middle">read-only route handlers</text>
+  <text x="170" y="232" font-size="11" fill="#525252" text-anchor="middle">auth/session only</text>
+  <rect x="320" y="158" width="220" height="110" rx="8" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="430" y="182" font-size="13" fill="#171717" text-anchor="middle" font-weight="600">apps/api — NestJS</text>
+  <text x="430" y="200" font-size="11" fill="#525252" text-anchor="middle">JWT → guard → Zod → service</text>
+  <text x="430" y="216" font-size="11" fill="#525252" text-anchor="middle">user-scoped client (RLS)</text>
+  <text x="430" y="232" font-size="11" fill="#525252" text-anchor="middle">Problem Details + requestId</text>
+  <rect x="580" y="158" width="220" height="110" rx="8" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+  <text x="690" y="182" font-size="13" fill="#171717" text-anchor="middle" font-weight="600">apps/worker</text>
+  <text x="690" y="200" font-size="11" fill="#525252" text-anchor="middle">imports, events</text>
+  <text x="690" y="216" font-size="11" fill="#525252" text-anchor="middle">automations, dispatcher</text>
+  <text x="690" y="232" font-size="11" fill="#525252" text-anchor="middle">explicit organization_id</text>
+
+  <!-- Data plane -->
+  <rect x="20" y="310" width="820" height="120" rx="12" fill="#fafafa" stroke="#e5e5e5"/>
+  <text x="36" y="334" font-size="12" fill="#737373" font-weight="600">DATA</text>
+  <rect x="60" y="348" width="220" height="60" rx="8" fill="#ffffff" stroke="#d4d4d4"/>
+  <text x="170" y="370" font-size="13" fill="#171717" text-anchor="middle" font-weight="600">Supabase Postgres</text>
+  <text x="170" y="388" font-size="11" fill="#525252" text-anchor="middle">RLS, constraints, RPC</text>
+  <rect x="320" y="348" width="220" height="60" rx="8" fill="#ffffff" stroke="#d4d4d4"/>
+  <text x="430" y="370" font-size="13" fill="#171717" text-anchor="middle" font-weight="600">Supabase Auth + Storage</text>
+  <text x="430" y="388" font-size="11" fill="#525252" text-anchor="middle">JWT, private buckets</text>
+  <rect x="580" y="348" width="220" height="60" rx="8" fill="#ffffff" stroke="#d4d4d4"/>
+  <text x="690" y="370" font-size="13" fill="#171717" text-anchor="middle" font-weight="600">Redis (BullMQ)</text>
+  <text x="690" y="388" font-size="11" fill="#525252" text-anchor="middle">queue + rate limits</text>
+
+  <!-- Shared packages strip -->
+  <rect x="20" y="450" width="820" height="50" rx="12" fill="#fafafa" stroke="#e5e5e5"/>
+  <text x="36" y="481" font-size="12" fill="#737373">packages: contracts · database-types · config · logger · tracing · queue · testing</text>
+
+  <!-- Edges -->
+  <line x1="170" y1="84" x2="170" y2="152" stroke="#525252" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="178" y="122" font-size="10" fill="#737373">HTTPS</text>
+  <line x1="280" y1="213" x2="320" y2="213" stroke="#525252" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="281" y="197" font-size="10" fill="#737373">REST + JWT</text>
+  <line x1="430" y1="268" x2="170" y2="344" stroke="#525252" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="470" y1="268" x2="430" y2="344" stroke="#525252" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="690" y1="268" x2="690" y2="344" stroke="#525252" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="560" y="315" font-size="10" fill="#737373">user-scoped (RLS) / service-role (explicit org)</text>
+</svg>
