@@ -158,3 +158,29 @@ already optimal, so there is nothing to fix at this scale — combining the
 OPEN-stage scans would save one pass over the same rows at the cost of a less
 auditable query, and materialization would trade freshness for a sub-second
 dashboard. Trigger for action: dashboard p95 > 500 ms or 100k+ rows/org.
+
+## CRM-079: import stress test (10 MiB CSV, true path)
+
+Environment: this laptop (Fedora, 16 vCPU, 16 GiB RAM), Node v24.15.0, local
+Supabase (Docker) + Redis, API + worker dev servers. CSV generated deterministically
+(`random.seed(79)`; one-off script, not committed): 10,485,599 bytes (< 10 MiB cap),
+231,394 rows, all valid. Path: API multipart upload → Storage → BullMQ → worker
+streaming handler (500-row batches) → completion poll.
+
+| Measure                               | Value                                         |
+| ------------------------------------- | --------------------------------------------- |
+| File                                  | 10,485,599 bytes, 231,394 rows                |
+| Upload (`POST /imports`, 201)         | 150 ms                                        |
+| End to end (upload → COMPLETED poll)  | 35.2 s (~6,600 rows/s sustained, no slowdown) |
+| Result                                | `COMPLETED`, 231,394 successful, 0 failed     |
+| Worker peak RSS (VmHWM)               | 354 MB                                        |
+| API peak RSS (VmHWM)                  | 248 MB                                        |
+| Small-file control (10k rows, 0.4 MB) | 3.1 s, worker HWM unmoved                     |
+
+Verdict: no change. Memory is batch-bounded, not file-bound — a 23× smaller file
+did not move the worker high-water mark, and throughput holds flat across
+456 batches (progress logs every 500 rows, reject report only on failures).
+A first run with 7,653 rejects turned out to be a generator bug (space in
+synthesized emails: `yann.von neumann24@…`), which usefully proved the reject
+path at volume (report written, run still COMPLETED). Trigger for action:
+p95 import duration regression or OOM-class peaks on the same 10 MiB shape.

@@ -17,7 +17,7 @@ None
 
 ## Next
 
-CRM-079 Import stress test
+CRM-080 Application navigation
 
 ---
 
@@ -112,7 +112,7 @@ CRM-079 Import stress test
 - [x] CRM-076 Index review (EXPLAIN ANALYZE)
 - [x] CRM-077 Search optimization
 - [x] CRM-078 Dashboard optimization
-- [ ] CRM-079 Import stress test (measured, not invented)
+- [x] CRM-079 Import stress test (measured, not invented)
 - [ ] CRM-080 Application navigation
 - [ ] CRM-081 Loading states
 - [ ] CRM-082 Empty states
@@ -309,6 +309,7 @@ Binding unless superseded by a later entry. Promote significant ones to `docs/ad
 - **D-117 No unjustified indexes (CRM-076).** 2 orgs × 5k deals measured as a member (RLS on): every significant path is an index/bitmap scan except the pipeline-filtered deal list, whose nested-loop shape (82ms/57k buffers) comes from RLS-driven misestimates (per-row policy quals → ~2-row estimate → 5000× `pipelines_pkey` probes), not a missing index — proven by the no-RLS control where a tested composite is picked (0.115ms). The migration was written, measured, and reverted: an unpicked index is write amplification. Finding F-076-1 recorded with its revisit trigger (multi-pipeline orgs / CRM-078 restructure) instead. Ad-hoc `generate_series` data used, then `db:reset`; #87 still owns the committed seed.
 - **D-118 Search needs no change at 10k rows/org (CRM-077).** Benchmarked the exact repository selects as a member: worst single select 67 ms (email, synthetic skew), typical 0.2–32 ms, end-to-end 14–57 ms. Trigram GINs exist and are valid (no-RLS control picks ordered/unique paths in 0.06–0.26 ms); under RLS the same `is_org_member` misestimates as F-076-1 make the planner scan-the-org-prefix + filter + sort. No product change (no min-length guard for a 67 ms case) and no index churn (everything needed exists) — recorded with a trigger (100k+ rows/org or p95 > 500 ms → estimate repair, CRM-078 territory). Same ad-hoc data approach as CRM-076, wiped with `db:reset`.
 - **D-119 Dashboard needs no change at 5k deals/org (CRM-078).** Per-subquery EXPLAIN as a member: whole RPC 80 ms; biggest pieces are the open-value sum (18 ms) and deals-by-stage (29 ms), both bitmap + nested loop on existing indexes with optimal shapes despite 6×-low RLS estimates. Combining OPEN-stage scans or materializing would trade auditability/freshness for a sub-second dashboard — declined with a trigger (p95 > 500 ms or 100k+ rows/org).
+- **D-120 Import streaming holds at the 10 MiB cap (CRM-079).** True path (API → Storage → BullMQ → worker): 231,394-row / 10.49 MB CSV in 35.2 s end to end (~6.6k rows/s flat), 0 failed; worker peak 354 MB, API peak 248 MB; a 10k-row control did not move the worker high-water mark — memory is batch-bounded (500-row batches), not file-bound. A first run's 7,653 rejects were a generator bug (space in synthesized emails), which proved the reject path at volume. Numbers + environment in `docs/performance.md`; stress orgs wiped with `db:reset`.
 
 ## Open Questions (decide in the named issue, then record as a decision)
 
