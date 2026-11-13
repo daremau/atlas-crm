@@ -94,7 +94,8 @@ test("managers do not see the automations link or controls", async ({ page }) =>
   const manager = await seedMember(slug, "Mia Manager", "MANAGER");
 
   // The owner is signed in on this page: end that session before signing in as the manager.
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await signIn(page, manager.email);
   const nav = page.getByRole("navigation", { name: "Main" });

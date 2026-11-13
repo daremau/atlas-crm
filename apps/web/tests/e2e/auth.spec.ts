@@ -19,7 +19,8 @@ test("sign up, sign out, protected again, sign in, redirect away from auth pages
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText(email)).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 
   await page.goto("/app");

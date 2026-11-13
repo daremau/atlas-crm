@@ -123,7 +123,10 @@ function Account({ email, signOutAction }: { email: string; signOutAction: () =>
               associated form does nothing per HTML): the menu item renders the submit button.
             */}
             <form action={signOutAction}>
-              <BaseMenu.Item render={<button type="submit" className={menuItemClass} />}>
+              <BaseMenu.Item
+                nativeButton
+                render={<button type="submit" className={menuItemClass} />}
+              >
                 <LogOut aria-hidden className="size-4 shrink-0" />
                 Sign out
               </BaseMenu.Item>
