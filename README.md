@@ -25,6 +25,8 @@ pnpm infra:start && pnpm env:local && pnpm seed && pnpm dev
 
 These accounts exist only against the local stack and must never be used anywhere else ([CRM-089](https://github.com/daremau/atlas-crm/issues/89)).
 
+Use the sun or moon button in the header to switch between light and dark mode. Atlas remembers your choice in the browser.
+
 ## Screenshots
 
 Seeded demo, owner view:

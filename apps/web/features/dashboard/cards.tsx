@@ -20,21 +20,21 @@ export function DashboardCards({ dashboard }: { dashboard: Dashboard }) {
       value: formatMoney(dashboard.wonRevenue, "USD"),
       hint: "Active deals in won stages",
       icon: TrendingUp,
-      tone: "bg-emerald-100 text-emerald-800",
+      tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
     },
     {
       label: "Closing this month",
       value: String(dashboard.closingThisMonth),
       hint: "Open deals with a close date this month",
       icon: CalendarDays,
-      tone: "bg-sky-100 text-sky-800",
+      tone: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
     },
     {
       label: "Overdue tasks",
       value: String(dashboard.overdueTasks),
       hint: "Open tasks past their due date",
       icon: CircleAlert,
-      tone: "bg-amber-100 text-amber-900",
+      tone: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
     },
   ];
   return (

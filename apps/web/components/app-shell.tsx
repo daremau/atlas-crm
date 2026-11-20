@@ -25,6 +25,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme";
 import { NAV_ITEMS, isNavActive } from "@/features/shell/nav";
 import { CommandPalette } from "@/features/search/command-palette";
 
@@ -243,8 +244,11 @@ export function AppShell({
               ⌘K
             </kbd>
           </button>
-          <div className="hidden min-w-0 max-w-64 lg:block">
-            <Account email={userEmail} signOutAction={signOutAction} />
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
+            <ThemeToggle className="size-11 lg:size-9" />
+            <div className="hidden min-w-0 max-w-64 lg:block">
+              <Account email={userEmail} signOutAction={signOutAction} />
+            </div>
           </div>
         </header>
         {children}
