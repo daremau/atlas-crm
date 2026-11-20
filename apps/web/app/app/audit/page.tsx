@@ -38,9 +38,9 @@ export default async function AuditPage({
   // Only audit.read holders see the page at all; the API is never called without it.
   if (membership === null || !can(membership.capabilities, "audit.read")) {
     return (
-      <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
-        <div className="rounded-xl border border-border p-6">
+      <main className="workspace-page gap-5">
+        <h1 className="workspace-title">Audit log</h1>
+        <div className="surface p-6">
           <h2 className="text-lg font-semibold">You don&apos;t have access to the audit log</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Only owners, admins and managers can read the audit history.
@@ -89,11 +89,11 @@ export default async function AuditPage({
     page.nextCursor === null ? null : listHref(withChange(params, { cursor: page.nextCursor }));
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+    <main className="workspace-page gap-5">
+      <h1 className="workspace-title">Audit log</h1>
       <AuditFilters params={params} members={members} currentUserId={userId} />
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-border p-6">
+        <div className="surface p-6">
           <h2 className="text-lg font-semibold">
             {filtered ? "No events match these filters" : "No audit events yet"}
           </h2>

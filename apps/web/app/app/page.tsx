@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
@@ -46,16 +47,17 @@ export default async function AppHome() {
   const canWrite = membership !== null && canCreateDeal(membership.capabilities);
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <main className="workspace-page gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <h1 className="workspace-title">Dashboard</h1>
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {current.name} · {roleLabel(current.role)}
           </p>
         </div>
         {canWrite ? (
           <Link href="/app/deals/new" className={buttonVariants({ size: "lg" })}>
+            <Plus aria-hidden />
             Create deal
           </Link>
         ) : null}
@@ -63,12 +65,12 @@ export default async function AppHome() {
 
       <DashboardCards dashboard={dashboard} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <StageChart groups={dashboard.dealsByStage} />
         <RevenueChart months={dashboard.revenueByMonth} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <RecentDeals deals={dashboard.recentDeals} canCreate={canWrite} />
         <DueSoonTasks
           tasks={dashboard.tasksDueSoon}

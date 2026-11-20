@@ -89,9 +89,7 @@ export function ContactDetail({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-            {contact.fullName}
-          </h1>
+          <h1 className="min-w-0 workspace-title [overflow-wrap:anywhere]">{contact.fullName}</h1>
           {archived ? <Badge variant="secondary">Archived</Badge> : null}
         </div>
         {canWrite && !editing ? (
@@ -115,7 +113,7 @@ export function ContactDetail({
       </div>
 
       {editing ? (
-        <section aria-labelledby="edit-heading" className="rounded-xl border border-border p-4">
+        <section aria-labelledby="edit-heading" className="surface p-4">
           <h2 id="edit-heading" className="mb-4 text-lg font-semibold">
             Edit contact
           </h2>
@@ -136,7 +134,7 @@ export function ContactDetail({
           />
         </section>
       ) : (
-        <dl className="grid grid-cols-1 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 surface p-4 sm:grid-cols-2">
           <Field label="Company">
             {contact.company === null ? (
               "None"

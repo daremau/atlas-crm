@@ -36,7 +36,10 @@ export function BoardFilters({
   }
 
   return (
-    <div className="flex flex-col gap-3" aria-busy={pending}>
+    <div
+      className="surface grid items-end gap-3 p-3 sm:p-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      aria-busy={pending}
+    >
       <SearchField
         id="board-search"
         label="Search deals"

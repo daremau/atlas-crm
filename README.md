@@ -29,9 +29,9 @@ These accounts exist only against the local stack and must never be used anywher
 
 Seeded demo, owner view:
 
-![Dashboard with pipeline figures, stage funnel and revenue chart](docs/images/01-dashboard.png)
-![Deal board with funnel-shaped columns](docs/images/02-board.png)
-![Deal detail with breadcrumb, tasks and activity timeline](docs/images/03-deal-detail.png)
+![Dashboard with pipeline figures, deal counts by stage, and monthly revenue](docs/images/01-dashboard.png)
+![Deal board with opportunities grouped by pipeline stage](docs/images/02-board.png)
+![Deal detail with related records, tasks, and activity logging](docs/images/03-deal-detail.png)
 
 More: [import form](docs/images/04-imports.png) · [automations](docs/images/05-automations.png) · [audit log](docs/images/06-audit.png).
 

@@ -21,6 +21,12 @@ None
 
 Blocked items only: CRM-099/103/104/105 (need owner cloud accounts/credentials). Everything else through CRM-110 is implemented and merged (PRs #210–#221, merged on local verification per owner instruction — Actions free minutes exhausted).
 
+## Portfolio interface
+
+The showcase refresh builds on CRM-086 and CRM-106. It applies a shared color palette and layout to the workspace, improves the dashboard charts and pipeline board, and carries the same styles through the record lists and sign-in screens. The README gallery uses six fresh captures from the production build with the local seed.
+
+Local CI passed on Node 24 with Redis and Supabase in Docker. The checks job included formatting, lint, type checking, 1,300 unit tests, the production build, and coverage. Integration passed 823 pgTAP assertions and 772 integration tests. Playwright passed all 184 production-build tests. The seeded demo also passed layout and accessibility checks at 390, 768, and 1440 px.
+
 ---
 
 ## Issues

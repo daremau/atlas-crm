@@ -36,16 +36,16 @@ export function BoardColumn({
       ref={setNodeRef}
       aria-labelledby={headingId}
       className={cn(
-        "flex w-72 shrink-0 snap-start flex-col gap-2 rounded-xl border border-border bg-muted/40 p-2",
+        "flex w-64 shrink-0 snap-start flex-col gap-2.5 rounded-xl border border-border bg-secondary/65 p-2.5",
         isOver && "border-ring ring-2 ring-ring/40",
       )}
     >
-      <header className="flex items-center justify-between gap-2 px-1 pt-1">
+      <header className="flex items-center justify-between gap-2 px-1 py-1">
         <h2 id={headingId} className="flex min-w-0 items-center gap-2 text-sm font-semibold">
           <StageBadge name={stage.name} type={stage.type} />
         </h2>
         <span
-          className="text-sm tabular-nums text-muted-foreground"
+          className="rounded-md bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums"
           aria-label={`${countLabel(cards.length, hasMore)} deals`}
         >
           {countLabel(cards.length, hasMore)}

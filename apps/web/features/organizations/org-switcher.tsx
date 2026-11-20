@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { Organization } from "@atlas/contracts";
@@ -32,12 +32,16 @@ export function OrgSwitcher({ orgs, currentId }: { orgs: Organization[]; current
         <Menu.Trigger
           aria-label={`${current?.name ?? "Select organization"} (switch organization)`}
           disabled={pending}
-          className="inline-flex h-9 max-w-56 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 lg:border-sidebar-border lg:bg-sidebar-accent lg:text-sidebar-foreground lg:hover:border-sidebar-ring lg:hover:bg-sidebar-accent lg:focus-visible:ring-sidebar-ring"
         >
-          <span className="truncate" title={current?.name}>
+          <Building2 aria-hidden className="size-4 shrink-0 text-primary lg:text-sidebar-primary" />
+          <span className="flex-1 truncate text-left" title={current?.name}>
             {current?.name ?? "Select organization"}
           </span>
-          <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronsUpDown
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground lg:text-sidebar-foreground/70"
+          />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner align="start" sideOffset={6}>

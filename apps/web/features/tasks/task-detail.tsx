@@ -112,9 +112,7 @@ export function TaskDetail({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-              {task.title}
-            </h1>
+            <h1 className="min-w-0 workspace-title [overflow-wrap:anywhere]">{task.title}</h1>
             {archived ? <Badge variant="secondary">Archived</Badge> : null}
             {completed ? <Badge variant="secondary">Completed</Badge> : null}
           </div>
@@ -166,7 +164,7 @@ export function TaskDetail({
       </div>
 
       {editing ? (
-        <section aria-labelledby="edit-heading" className="rounded-xl border border-border p-4">
+        <section aria-labelledby="edit-heading" className="surface p-4">
           <h2 id="edit-heading" className="mb-4 text-lg font-semibold">
             Edit task
           </h2>
@@ -188,7 +186,7 @@ export function TaskDetail({
           />
         </section>
       ) : (
-        <dl className="grid grid-cols-1 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 surface p-4 sm:grid-cols-2">
           <Field label="Assignee">{assigneeName}</Field>
           <Field label="Due">
             {task.dueAt === null ? "Not set" : <DueAt dueAt={task.dueAt} clock={clock} />}

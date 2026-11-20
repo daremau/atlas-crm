@@ -104,10 +104,10 @@ export function CompaniesTable({
 
   return (
     <div aria-busy={pending}>
-      <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+      <div className="surface hidden overflow-x-auto md:block">
         <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
           <caption className="sr-only">Companies</caption>
-          <thead className="bg-muted/50">
+          <thead className="bg-muted text-muted-foreground">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => {
@@ -119,7 +119,7 @@ export function CompaniesTable({
                       key={header.id}
                       scope="col"
                       aria-sort={sortable ? ariaSort(direction) : undefined}
-                      className="px-3 py-2 font-medium"
+                      className="px-4 py-2.5 font-medium"
                     >
                       {sortable ? (
                         <button
@@ -154,12 +154,12 @@ export function CompaniesTable({
           </thead>
           <tbody>
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="border-t border-border">
+              <tr key={row.id} className="border-t border-border hover:bg-muted/50">
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
                     className={cn(
-                      "px-3 py-2 align-middle [overflow-wrap:anywhere]",
+                      "px-4 py-2.5 align-middle [overflow-wrap:anywhere]",
                       cell.column.id === "name" ? "min-w-40" : undefined,
                     )}
                   >
@@ -172,7 +172,7 @@ export function CompaniesTable({
         </table>
       </div>
 
-      <ul className="flex flex-col divide-y divide-border rounded-xl border border-border md:hidden">
+      <ul className="flex flex-col divide-y divide-border surface md:hidden">
         {rows.map((row) => (
           <li key={row.id} className="flex flex-col gap-1 p-4">
             <NameCell row={row} />

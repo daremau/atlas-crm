@@ -26,26 +26,26 @@ export function DealCardView({
   return (
     <div
       className={cn(
-        "flex items-start gap-1 rounded-lg border border-border bg-card p-1 text-card-foreground",
+        "flex items-start gap-1 rounded-lg border border-border bg-card p-1 text-sm text-card-foreground shadow-xs",
         className,
       )}
     >
       {handle}
       <div className={cn("min-w-0 flex-1 py-2", handle === undefined && "pl-2")}>
         {asPreview ? (
-          <p className="font-medium [overflow-wrap:anywhere]">{card.name}</p>
+          <p className="font-semibold [overflow-wrap:anywhere]">{card.name}</p>
         ) : (
           <Link
             href={`/app/deals/${card.id}`}
-            className="font-medium underline-offset-4 outline-none [overflow-wrap:anywhere] hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="font-semibold underline-offset-4 outline-none [overflow-wrap:anywhere] hover:text-primary hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {card.name}
           </Link>
         )}
-        <dl className="mt-1 flex flex-col gap-0.5 text-sm text-muted-foreground">
+        <dl className="mt-1.5 flex flex-col gap-1 text-xs text-muted-foreground">
           <div className="flex gap-1">
             <dt className="sr-only">Value</dt>
-            <dd className="font-medium tabular-nums text-foreground">
+            <dd className="text-sm font-medium text-primary tabular-nums">
               {formatMoney(card.value, card.currency)}
             </dd>
           </div>

@@ -1,7 +1,33 @@
+import { ArrowRight, CalendarClock, Handshake } from "lucide-react";
 import Link from "next/link";
 import type { DashboardDeal, DashboardTask } from "@atlas/contracts";
 import { RelativeTime } from "@/components/list-parts";
 import { formatMoney } from "@/features/deals/money";
+
+function ListHeader({
+  title,
+  href,
+  icon: Icon,
+}: {
+  title: string;
+  href: string;
+  icon: typeof Handshake;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3 sm:px-5">
+      <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
+        <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+        {title}
+      </h2>
+      <Link
+        href={href}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        View all <ArrowRight aria-hidden className="size-3.5" />
+      </Link>
+    </div>
+  );
+}
 
 /**
  * The two dashboard lists (server-rendered): five recently updated deals and five tasks due
@@ -9,18 +35,10 @@ import { formatMoney } from "@/features/deals/money";
  */
 export function RecentDeals({ deals, canCreate }: { deals: DashboardDeal[]; canCreate: boolean }) {
   return (
-    <section aria-label="Recently updated deals" className="flex min-w-0 flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">Recently updated deals</h2>
-        <Link
-          href="/app/deals"
-          className="text-sm font-medium underline underline-offset-4 outline-none hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          View all
-        </Link>
-      </div>
+    <section aria-label="Recently updated deals" className="surface min-w-0">
+      <ListHeader title="Recently updated deals" href="/app/deals" icon={Handshake} />
       {deals.length === 0 ? (
-        <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+        <p className="p-4 text-sm text-muted-foreground sm:px-5">
           No deals yet.{" "}
           {canCreate ? (
             <>
@@ -37,9 +55,12 @@ export function RecentDeals({ deals, canCreate }: { deals: DashboardDeal[]; canC
           )}
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+        <ul className="divide-y divide-border">
           {deals.map((deal) => (
-            <li key={deal.id} className="flex min-w-0 items-center justify-between gap-3 p-3">
+            <li
+              key={deal.id}
+              className="flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-5"
+            >
               <div className="flex min-w-0 flex-col">
                 <Link
                   href={`/app/deals/${deal.id}`}
@@ -51,7 +72,7 @@ export function RecentDeals({ deals, canCreate }: { deals: DashboardDeal[]; canC
                   {deal.stageName} · <RelativeTime value={deal.updatedAt} />
                 </span>
               </div>
-              <span className="shrink-0 text-sm font-medium">
+              <span className="text-right text-sm font-semibold [overflow-wrap:anywhere] tabular-nums">
                 {formatMoney(deal.value, deal.currency)}
               </span>
             </li>
@@ -64,18 +85,10 @@ export function RecentDeals({ deals, canCreate }: { deals: DashboardDeal[]; canC
 
 export function DueSoonTasks({ tasks, canCreate }: { tasks: DashboardTask[]; canCreate: boolean }) {
   return (
-    <section aria-label="Tasks due soon" className="flex min-w-0 flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">Tasks due soon</h2>
-        <Link
-          href="/app/tasks?tab=due-soon"
-          className="text-sm font-medium underline underline-offset-4 outline-none hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          View all
-        </Link>
-      </div>
+    <section aria-label="Tasks due soon" className="surface min-w-0">
+      <ListHeader title="Tasks due soon" href="/app/tasks?tab=due-soon" icon={CalendarClock} />
       {tasks.length === 0 ? (
-        <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+        <p className="p-4 text-sm text-muted-foreground sm:px-5">
           Nothing due in the next seven days.{" "}
           {canCreate ? (
             <Link
@@ -87,9 +100,9 @@ export function DueSoonTasks({ tasks, canCreate }: { tasks: DashboardTask[]; can
           ) : null}
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+        <ul className="divide-y divide-border">
           {tasks.map((task) => (
-            <li key={task.id} className="flex min-w-0 items-center justify-between gap-3 p-3">
+            <li key={task.id} className="flex min-w-0 items-center px-4 py-3 sm:px-5">
               <div className="flex min-w-0 flex-col">
                 <Link
                   href={`/app/tasks/${task.id}`}

@@ -96,7 +96,7 @@ export function DealsFilters({
   }
 
   return (
-    <div className="flex flex-col gap-3" aria-busy={pending}>
+    <div className="surface flex flex-col gap-3 p-3 sm:p-4" aria-busy={pending}>
       <SearchField
         id="deal-search"
         label="Search deals"

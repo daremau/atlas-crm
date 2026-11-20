@@ -1,35 +1,36 @@
-"use client";
-
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { DashboardStage } from "@atlas/contracts";
 
-/**
- * Open deals per stage of the default pipeline (client component: Recharts renders SVG in the
- * browser). The data table is duplicated screen-reader-only so the chart is not the only way to
- * read the figures.
- */
 export function StageChart({ groups }: { groups: DashboardStage[] }) {
+  const maxCount = Math.max(1, ...groups.map((group) => group.count));
+
   return (
-    <section aria-label="Deals by stage" className="flex min-w-0 flex-col gap-2">
-      <h2 className="text-lg font-semibold tracking-tight">Deals by stage</h2>
-      <div className="h-64 w-full min-w-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={groups} margin={{ top: 4, right: 8, bottom: 24, left: -16 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="stageName" tick={{ fontSize: 12 }} interval={0} angle={-20} dy={8} />
-            <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-            <Tooltip />
-            <Bar dataKey="count" name="Deals" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <table className="sr-only">
-        <caption>Deals by stage</caption>
+    <section aria-label="Deals by stage" className="surface min-w-0 p-4 sm:p-5">
+      <h2 className="text-base font-semibold tracking-tight">Deals by stage</h2>
+      <table className="mt-3 w-full table-fixed border-separate border-spacing-y-2 text-sm">
+        <caption className="sr-only">Deals by stage</caption>
+        <colgroup>
+          <col className="w-28" />
+          <col />
+          <col className="w-12" />
+        </colgroup>
         <tbody>
           {groups.map((group) => (
             <tr key={group.stageId}>
-              <th scope="row">{group.stageName}</th>
-              <td>{group.count}</td>
+              <th
+                scope="row"
+                className="pr-3 text-left font-medium break-words text-muted-foreground"
+              >
+                {group.stageName}
+              </th>
+              <td>
+                <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-chart-1"
+                    style={{ width: `${String((group.count / maxCount) * 100)}%` }}
+                  />
+                </div>
+              </td>
+              <td className="pl-2 text-right text-xs font-semibold tabular-nums">{group.count}</td>
             </tr>
           ))}
         </tbody>
