@@ -89,9 +89,7 @@ export function CompanyDetail({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-            {company.name}
-          </h1>
+          <h1 className="min-w-0 workspace-title [overflow-wrap:anywhere]">{company.name}</h1>
           {archived ? <Badge variant="secondary">Archived</Badge> : null}
         </div>
         {canWrite && !editing ? (
@@ -115,7 +113,7 @@ export function CompanyDetail({
       </div>
 
       {editing ? (
-        <section aria-labelledby="edit-heading" className="rounded-xl border border-border p-4">
+        <section aria-labelledby="edit-heading" className="surface p-4">
           <h2 id="edit-heading" className="mb-4 text-lg font-semibold">
             Edit company
           </h2>
@@ -136,7 +134,7 @@ export function CompanyDetail({
           />
         </section>
       ) : (
-        <dl className="grid grid-cols-1 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 surface p-4 sm:grid-cols-2">
           <Field label="Owner">{ownerName}</Field>
           <Field label="Domain">{company.domain ?? "Not set"}</Field>
           <Field label="Website">

@@ -73,7 +73,7 @@ test("dashboard shows hand-checked figures, charts and lists", async ({ page }) 
   const figures = page.getByRole("region", { name: "Key figures" });
   await expect(figures.getByText("$1,001.00")).toBeVisible();
   await expect(figures.getByText("$250.00")).toBeVisible();
-  // Stage counts and revenue months are duplicated in screen-reader tables.
+  // Both charts expose their figures through accessible tables.
   const stages = page.getByRole("table", { name: "Deals by stage" });
   await expect(stages.getByRole("rowheader", { name: "Lead" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Revenue by month" })).toBeVisible();

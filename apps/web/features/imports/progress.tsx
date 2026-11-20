@@ -42,10 +42,7 @@ export function ImportProgress({ orgId, initial }: { orgId: string; initial: Imp
   }, [data.status, router]);
 
   return (
-    <section
-      aria-labelledby="import-progress-heading"
-      className="flex flex-col gap-2 rounded-xl border border-border p-4"
-    >
+    <section aria-labelledby="import-progress-heading" className="flex flex-col gap-2 surface p-4">
       <h2 id="import-progress-heading" className="text-lg font-semibold">
         Progress
       </h2>

@@ -69,14 +69,14 @@ export default async function ImportsPage({
   );
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-4xl flex-1 flex-col gap-4 px-4 py-8">
+    <main className="workspace-page gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Imports</h1>
+        <h1 className="workspace-title">Imports</h1>
         {canWrite && !empty ? createLink : null}
       </div>
 
       {empty ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+        <div className="flex flex-col items-start gap-3 surface p-6">
           <h2 className="text-lg font-semibold">No imports yet</h2>
           <p className="text-sm text-muted-foreground">
             {canWrite
@@ -86,7 +86,7 @@ export default async function ImportsPage({
           {canWrite ? createLink : null}
         </div>
       ) : page.items.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+        <div className="flex flex-col items-start gap-3 surface p-6">
           <h2 className="text-lg font-semibold">No more imports</h2>
           <Link href="/app/imports" className="text-sm font-medium underline underline-offset-4">
             Back to first page
@@ -100,7 +100,7 @@ export default async function ImportsPage({
           </p>
           <ul className="flex flex-col gap-3">
             {page.items.map((job) => (
-              <li key={job.id} className="rounded-xl border border-border p-4">
+              <li key={job.id} className="surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
                     href={`/app/imports/${job.id}`}

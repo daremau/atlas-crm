@@ -29,7 +29,7 @@ export function ImportUploadForm({ orgId }: { orgId: string }) {
 
   return (
     <form action={formAction} onSubmit={onSubmit} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 rounded-xl border border-border p-4">
+      <div className="flex flex-col gap-2 surface p-4">
         <label htmlFor="import-file" className="text-sm font-medium">
           CSV file
         </label>

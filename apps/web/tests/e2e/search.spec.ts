@@ -78,7 +78,8 @@ test("palette finds companies, contacts and deals and navigates to a hit", async
   const problems = watchForProblems(page);
   const { dealId } = await ownerWithSeededOrg(page);
   await page.goto("/app/companies");
-  await openPalette(page);
+  await expectNoSeriousAxeViolations(page);
+  await page.getByRole("button", { name: "Search records", exact: true }).click();
   await page.getByLabel("Search companies, contacts and deals").fill("palette");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Companies" })).toBeVisible();
@@ -130,7 +131,7 @@ test("palette has no horizontal overflow at a narrow viewport", async ({ page })
   await ownerWithSeededOrg(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app/companies");
-  await openPalette(page);
+  await page.getByRole("button", { name: "Search records", exact: true }).click();
   await page.getByLabel("Search companies, contacts and deals").fill("palette");
   await expect(
     page.getByRole("dialog").getByRole("link", { name: /Paloma Palette/ }),

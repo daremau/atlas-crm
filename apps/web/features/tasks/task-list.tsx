@@ -138,7 +138,7 @@ export function TaskList({ orgId, tasks, assigneeNames, editableIds, empty, now 
       {optimistic.length === 0 ? (
         empty
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+        <ul className="flex flex-col divide-y divide-border surface">
           {optimistic.map((task) => {
             const completed = task.status === "COMPLETED";
             const editable = editableIds.has(task.id);

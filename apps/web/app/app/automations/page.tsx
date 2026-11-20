@@ -20,7 +20,7 @@ const PAGE_SIZE = 50;
 function AccessPanel({ organizationName }: { organizationName: string }) {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">You can&apos;t manage automations</h1>
+      <h1 className="workspace-title">You can&apos;t manage automations</h1>
       <p className="text-muted-foreground">
         Automations are managed by owners and admins of {organizationName}. Ask one of them to make
         a change.
@@ -103,9 +103,9 @@ export default async function AutomationsPage({
   );
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-4xl flex-1 flex-col gap-4 px-4 py-8">
+    <main className="workspace-page gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
+        <h1 className="workspace-title">Automations</h1>
         {empty ? null : createLink}
       </div>
 
@@ -120,7 +120,7 @@ export default async function AutomationsPage({
       ) : null}
 
       {empty ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+        <div className="flex flex-col items-start gap-3 surface p-6">
           <h2 className="text-lg font-semibold">No automation rules yet</h2>
           <p className="text-sm text-muted-foreground">
             Run a rule when a deal changes stage: for example, create a review task when a deal
@@ -129,7 +129,7 @@ export default async function AutomationsPage({
           {createLink}
         </div>
       ) : page.items.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+        <div className="flex flex-col items-start gap-3 surface p-6">
           <h2 className="text-lg font-semibold">No more rules</h2>
           <Link
             href="/app/automations"
@@ -146,7 +146,7 @@ export default async function AutomationsPage({
           </p>
           <ul className="flex flex-col gap-3">
             {page.items.map((rule) => (
-              <li key={rule.id} className="flex flex-col gap-2 rounded-xl border border-border p-4">
+              <li key={rule.id} className="flex flex-col gap-2 surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
                     href={`/app/automations/${rule.id}`}

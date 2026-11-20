@@ -73,8 +73,8 @@ export default async function PipelineBoardPage({
 
   if (pipeline === undefined) {
     return (
-      <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Pipeline board</h1>
+      <main className="workspace-page gap-5">
+        <h1 className="workspace-title">Pipeline board</h1>
         <p className="text-sm text-muted-foreground">This organization has no pipeline yet.</p>
       </main>
     );
@@ -134,13 +134,9 @@ export default async function PipelineBoardPage({
   const filtered = hasBoardFilters(params);
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
+    <main className="workspace-page gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1
-          id="board-heading"
-          tabIndex={-1}
-          className="text-2xl font-semibold tracking-tight outline-none"
-        >
+        <h1 id="board-heading" tabIndex={-1} className="workspace-title outline-none">
           Deals
         </h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -162,7 +158,7 @@ export default async function PipelineBoardPage({
       />
 
       {cards.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+        <div className="flex flex-col items-start gap-3 surface p-6">
           {filtered ? (
             <>
               <h2 className="text-lg font-semibold">No deals match these filters</h2>

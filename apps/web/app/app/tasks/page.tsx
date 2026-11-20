@@ -139,13 +139,9 @@ export default async function TasksPage({
   );
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
+    <main className="workspace-page gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1
-          id="tasks-heading"
-          tabIndex={-1}
-          className="text-2xl font-semibold tracking-tight outline-none"
-        >
+        <h1 id="tasks-heading" tabIndex={-1} className="workspace-title outline-none">
           Tasks
         </h1>
         {canWrite && !trulyEmpty ? createLink : null}
@@ -179,7 +175,7 @@ export default async function TasksPage({
         editableIds={editableIds}
         now={new Date().toISOString()}
         empty={
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+          <div className="flex flex-col items-start gap-3 surface p-6">
             {params.cursor !== undefined ? (
               <>
                 <h2 className="text-lg font-semibold">No more tasks</h2>

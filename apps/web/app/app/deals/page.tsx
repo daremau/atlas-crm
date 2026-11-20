@@ -159,9 +159,9 @@ export default async function DealsPage({
   );
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-4 px-4 py-8">
+    <main className="workspace-page gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Deals</h1>
+        <h1 className="workspace-title">Deals</h1>
         <div className="flex flex-wrap items-center gap-3">
           <ViewSwitch
             active="list"
@@ -188,7 +188,7 @@ export default async function DealsPage({
       ) : null}
 
       {rows.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-6">
+        <div className="flex flex-col items-start gap-3 surface p-6">
           {params.cursor !== undefined ? (
             <>
               <h2 className="text-lg font-semibold">No more deals</h2>

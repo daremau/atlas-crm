@@ -34,7 +34,7 @@ export function AuditFilters({ params, members, currentUserId }: AuditFiltersPro
   }
 
   return (
-    <div className="flex flex-col gap-3" aria-busy={pending}>
+    <div className="surface flex flex-col gap-3 p-3 sm:p-4" aria-busy={pending}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="filter-entity">Entity</Label>

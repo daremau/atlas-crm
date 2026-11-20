@@ -143,14 +143,14 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
 
   return (
     <div>
-      <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+      <div className="surface hidden overflow-x-auto md:block">
         <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
           <caption className="sr-only">Audit events</caption>
-          <thead className="bg-muted/50">
+          <thead className="bg-muted text-muted-foreground">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => (
-                  <th key={header.id} scope="col" className="px-3 py-2 font-medium">
+                  <th key={header.id} scope="col" className="px-4 py-2.5 font-medium">
                     <table.FlexRender header={header} />
                   </th>
                 ))}
@@ -163,9 +163,12 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
               const isOpen = expanded.has(original.event.id);
               return (
                 <Fragment key={row.id}>
-                  <tr key={row.id} className="border-t border-border">
+                  <tr key={row.id} className="border-t border-border hover:bg-muted/50">
                     {row.getAllCells().map((cell) => (
-                      <td key={cell.id} className="px-3 py-2 align-middle [overflow-wrap:anywhere]">
+                      <td
+                        key={cell.id}
+                        className="px-4 py-2.5 align-middle [overflow-wrap:anywhere]"
+                      >
                         <table.FlexRender cell={cell} />
                       </td>
                     ))}
@@ -174,7 +177,7 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
                     <tr key={`${row.id}-diff`}>
                       <td
                         colSpan={row.getAllCells().length}
-                        className="border-t border-border px-3 py-2"
+                        className="border-t border-border px-4 py-2.5"
                       >
                         <DiffTable event={original.event} />
                       </td>
@@ -187,7 +190,7 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
         </table>
       </div>
 
-      <ul className="flex flex-col divide-y divide-border rounded-xl border border-border md:hidden">
+      <ul className="flex flex-col divide-y divide-border surface md:hidden">
         {rows.map((row) => {
           const isOpen = expanded.has(row.event.id);
           const href = entityHref(row.event);

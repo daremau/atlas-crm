@@ -25,13 +25,15 @@ pnpm infra:start && pnpm env:local && pnpm seed && pnpm dev
 
 These accounts exist only against the local stack and must never be used anywhere else ([CRM-089](https://github.com/daremau/atlas-crm/issues/89)).
 
+Use the sun or moon button in the header to switch between light and dark mode. Atlas remembers your choice in the browser.
+
 ## Screenshots
 
 Seeded demo, owner view:
 
-![Dashboard with pipeline figures, stage funnel and revenue chart](docs/images/01-dashboard.png)
-![Deal board with funnel-shaped columns](docs/images/02-board.png)
-![Deal detail with breadcrumb, tasks and activity timeline](docs/images/03-deal-detail.png)
+![Dashboard with pipeline figures, deal counts by stage, and monthly revenue](docs/images/01-dashboard.png)
+![Deal board with opportunities grouped by pipeline stage](docs/images/02-board.png)
+![Deal detail with related records, tasks, and activity logging](docs/images/03-deal-detail.png)
 
 More: [import form](docs/images/04-imports.png) · [automations](docs/images/05-automations.png) · [audit log](docs/images/06-audit.png).
 

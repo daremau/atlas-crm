@@ -50,7 +50,7 @@ export function TasksFilters({ params, members, currentUserId }: TasksFiltersPro
     members.some((member) => member.userId === params.assignee);
 
   return (
-    <div className="flex flex-col gap-3" aria-busy={pending}>
+    <div className="surface flex flex-col gap-3 p-3 sm:p-4" aria-busy={pending}>
       <SearchField
         id="task-search"
         label="Search tasks"
