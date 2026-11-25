@@ -1,7 +1,5 @@
 # Atlas CRM
 
-![CI](https://github.com/daremau/atlas-crm/actions/workflows/ci.yml)
-
 Atlas CRM is a multi-tenant B2B CRM for small sales teams: organizations, members and roles, companies, contacts, deals in pipelines, tasks, activities, search, CSV import, dashboards, simple automations, and audit history.
 
 It is a software-engineering portfolio project. The CRM is the vehicle; the real product is the engineering story behind it: tenant isolation via RBAC + RLS, atomic multi-table transactions, optimistic concurrency, the transactional outbox, idempotent workers, observability, and layered tests. The decisions are recorded in [PROGRESS.md](PROGRESS.md) (D-001…) and [docs/adr/](docs/adr/).
